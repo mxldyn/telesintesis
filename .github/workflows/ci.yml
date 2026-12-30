@@ -1,0 +1,52 @@
+# Lo que tiene que pasar cada pull request antes de entrar en `main`: los
+# tests y clippy sin avisos. Los nombres `tests` y `clippy` son los que pide
+# la protección de la rama: si cambian acá, hay que cambiarlos allá.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Fija: que un clippy nuevo no haga fallar un pull request que no lo tocó.
+  RUST: '1.100.1'
+
+jobs:
+  tests:
+    name: tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: tests-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - run: cargo test --workspace --locked
+
+  clippy:
+    name: clippy
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: clippy-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: rustup toolchain install "$RUST" --profile minimal --component clippy && rustup default "$RUST"
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings

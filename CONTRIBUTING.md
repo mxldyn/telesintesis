@@ -131,7 +131,7 @@ don't translate them. New comments can be in either, and they explain why, not w
 
 ## Send the pull request
 
-Run the same checks we do. Both must pass, with no warnings:
+GitHub runs these two checks on every pull request, and both must pass before it can be merged. Run them yourself first:
 
 ```sh
 cargo test --workspace
