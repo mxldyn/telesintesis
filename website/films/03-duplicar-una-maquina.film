@@ -1,0 +1,27 @@
+strip
+move 900,440
+say Una máquina armada, con su ritmo y sus samples || A finished machine, with its beat and its samples
+roll
+wait 2.8
+step 1
+say Un clic en su nombre la elige || One click on its name selects it
+click 100,56
+wait 1.6
+step 2
+say Cmd + d la duplica entera || Cmd + d duplicates all of it
+key M-d
+wait 2.2
+cam 1088 200 1.8 1.2
+say Mismo ritmo, mismos samples, y su propio canal || Same beat, same samples, and its own channel
+wait 3
+step 3
+say Se arrastra del nombre para acomodarla || Drag it by its name to place it
+cam 728 450 1 1.1
+drag 900,56 800,100 560,196 1.4
+wait 2
+step
+say Son independientes: cambiar una no toca la otra || They are independent: changing one leaves the other alone
+click 660,474
+wait 0.5
+click 736,474
+wait 3

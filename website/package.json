@@ -1,0 +1,22 @@
+{
+  "name": "telesintesis-website",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "description": "El sitio de telesintesis: qué es, descarga, documentación y tutoriales.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "shots": "sh tools/shots.sh",
+    "dmg": "sh tools/package-macos.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fastify/static": "^8.0.0",
+    "fastify": "^5.0.0",
+    "markdown-it": "^14.1.0"
+  }
+}

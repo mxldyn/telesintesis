@@ -1,0 +1,107 @@
+//! Tipos compartidos por el host y las máquinas: transporte, MIDI, contexto de
+//! proceso y el trait `Machine` (la mitad de tiempo real de cada máquina).
+//!
+//! Regla de oro: todo lo que se llama desde `Machine::process` corre en el
+//! callback de audio — sin allocations, sin locks, sin I/O.
+
+mod midi;
+pub mod thread;
+
+pub use midi::{MidiBuffer, MidiEvent, MidiMsg};
+
+/// Estado del transporte para un bloque de audio.
+#[derive(Clone, Copy, Debug)]
+pub struct Transport {
+    pub sample_rate: f32,
+    pub tempo: f64,
+    pub playing: bool,
+    /// Posición en negras al primer frame del bloque.
+    pub beat: f64,
+    /// Negras que avanza cada frame (0 si está detenido).
+    pub beats_per_frame: f64,
+}
+
+impl Transport {
+    /// Posición en negras del frame `i` del bloque.
+    #[inline]
+    pub fn beat_at(&self, i: usize) -> f64 {
+        self.beat + self.beats_per_frame * i as f64
+    }
+
+    /// Paso absoluto del secuenciador en el frame `i` (`steps_per_beat` = 4
+    /// para semicorcheas). El épsilon evita que el error acumulado del float
+    /// dispare un paso un frame tarde.
+    #[inline]
+    pub fn step_at(&self, i: usize, steps_per_beat: f64) -> i64 {
+        const STEP_EPSILON: f64 = 1e-7;
+        (self.beat_at(i) * steps_per_beat + STEP_EPSILON).floor() as i64
+    }
+}
+
+/// Lo que entra por la interfaz de audio en el bloque: todos sus canales,
+/// intercalados (`channels` muestras por frame).
+#[derive(Clone, Copy, Debug)]
+pub struct AudioIn<'a> {
+    pub data: &'a [f32],
+    pub channels: usize,
+}
+
+impl AudioIn<'_> {
+    /// Sin interfaz de entrada.
+    pub const NONE: AudioIn<'static> = AudioIn { data: &[], channels: 0 };
+
+    /// La muestra del canal `channel` (desde 0) en el frame `frame`; 0 si no está.
+    #[inline]
+    pub fn sample(&self, channel: usize, frame: usize) -> f32 {
+        if channel >= self.channels {
+            return 0.0;
+        }
+        self.data.get(frame * self.channels + channel).copied().unwrap_or(0.0)
+    }
+}
+
+/// Lo que recibe una máquina en cada bloque.
+pub struct ProcessContext<'a> {
+    pub transport: &'a Transport,
+    /// Salida estéreo principal. La máquina la sobrescribe (no suma).
+    pub out_l: &'a mut [f32],
+    pub out_r: &'a mut [f32],
+    /// MIDI entrante, ordenado por frame.
+    pub midi_in: &'a [MidiEvent],
+    /// MIDI saliente; el host lo rutea.
+    pub midi_out: &'a mut MidiBuffer,
+    /// Las entradas de la interfaz de audio, para la máquina que las use.
+    pub audio_in: AudioIn<'a>,
+}
+
+impl ProcessContext<'_> {
+    pub fn frames(&self) -> usize {
+        self.out_l.len()
+    }
+}
+
+/// Mitad de tiempo real de una máquina. La mitad de UI vive en `tele-ui` y se
+/// comunica con esta por un canal privado creado al instanciar la máquina.
+pub trait Machine: Send {
+    fn name(&self) -> &str;
+    /// Se llama antes del primer `process`, fuera del hilo de audio.
+    fn prepare(&mut self, sample_rate: f32, max_block: usize);
+    fn process(&mut self, ctx: &mut ProcessContext);
+    /// Suma en `l`/`r` lo que la máquina manda a la salida de escucha (CUE)
+    /// en este bloque. Se llama después de `process`, en el hilo de audio.
+    fn render_cue(&mut self, _l: &mut [f32], _r: &mut [f32]) {}
+    /// La máquina suena en vivo, por una interfaz: cada bloque tiene que
+    /// estar a tiempo, así que lo que pueda esperar un bloque, que espere.
+    /// Sin este aviso (tests, renders) hace todo en el momento.
+    fn realtime(&mut self, _on: bool) {}
+    /// Qué salidas propias (bit `k` = la salida `k`: en teletrack, la pista
+    /// `k`) se sacan aparte: dejan de sumarse a la salida principal y se
+    /// piden con [`Machine::render_output`]. Se llama en el hilo de audio.
+    fn split(&mut self, _mask: u32) {}
+    /// Escribe en `l`/`r` lo que dio la salida apartada `out` en el último
+    /// `process`. Se llama después de `process`, en el hilo de audio.
+    fn render_output(&mut self, _out: usize, l: &mut [f32], r: &mut [f32]) {
+        l.fill(0.0);
+        r.fill(0.0);
+    }
+}

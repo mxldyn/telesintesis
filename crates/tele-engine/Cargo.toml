@@ -1,0 +1,16 @@
+[package]
+name = "tele-engine"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+tele-core = { path = "../tele-core" }
+cpal = "0.18.2"
+rtrb = "0.4.1"
+midir = "0.11.2"
+mdns-sd = "0.23.1"
+teleplug = { version = "0.1.0", path = "../teleplug" }
+
+[dev-dependencies]
+tele-fx = { path = "../../plugins/tele-fx" }

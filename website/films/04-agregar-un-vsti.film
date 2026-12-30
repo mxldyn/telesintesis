@@ -1,0 +1,46 @@
+strip
+move 900,440
+say Un VST es una máquina más (éste es de ejemplo: no suena) || A VST is one more machine (this one is a silent example)
+roll
+wait 3.5
+step 1
+say + agregar, y ahí adentro «vst machine» || + add machine, and in there "vst machine"
+cam 1088 440 1.8 1.2
+click 1360,512
+wait 1
+key down
+wait 2.5
+key esc
+cam 1088 200 1.8 1.2
+step 2
+say Sus perillas, y un crossfader entre A y B || Its knobs, and a crossfader between A and B
+wait 3.5
+cam 728 450 1 1.2
+step 3
+say En la patchera, un cable MIDI le manda las notas || In the patch bay, a MIDI cable sends it the notes
+key S-tab
+wait 1.6
+drag 642,94 900,330 1200,300 1317,94 2.4
+wait 2.2
+key esc
+step 4
+say Las notas se escriben en una pista MIDI: m1 || The notes are written on a MIDI track: m1
+dclick 100,56
+wait 0.8
+click 778,90
+wait 1.2
+cam 404 420 1.8 1.2
+wait 0.6
+click 34,493
+click 100,493
+click 166,493
+click 254,493
+wait 0.6
+say Con «roll» se ven como un piano || With "roll" you see them as a piano roll
+click 228,438
+wait 2.5
+step
+say Y con espacio, a tocar || And with space, play
+cam 728 450 1 1.2
+key space
+wait 5

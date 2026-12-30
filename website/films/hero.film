@@ -1,0 +1,53 @@
+# El video del inicio: 28 segundos (catorce compases a 120) que vuelven a empezar.
+# Se filma un segundo de más, que `LOOP=1` funde con el final.
+
+# La pista 6 de la primera máquina, partida en 16 slices y sin trigs.
+dclick 100,56
+wait 0.3
+click 498,90
+click 1230,147
+click 1120,230
+key esc
+move 1000,440
+key space
+beat 6
+roll
+wait 1.3
+
+# El crossfader de la segunda, de una escena a la otra.
+cam 1088 200 1.9 1.8
+drag 1286,246 1395,246 1.4
+wait 0.5
+drag 1395,246 1286,246 0.8
+
+# Adentro de la primera: cortar el break con los trigs.
+cam 728 450 1 1.1
+dclick 100,56
+wait 0.2
+cam 380 420 1.8 1.4
+click 34,493
+click 100,493
+click 166,493
+click 254,493
+click 320,493
+drag 216,362 216,336 0.6
+drag 216,336 216,362 0.4
+cam 728 450 1 0.9
+wait 0.3
+
+# La parte de atrás: tres cables.
+key esc
+key S-tab
+drag 870,93 700,420 318,784 0.9
+drag 916,93 760,420 394,784 0.8
+drag 962,93 820,420 470,784 0.8
+wait 0.2
+
+# El mixer, con cada pista en su canal.
+key esc
+cam 330 720 1.9 1.4
+drag 199,692 199,668 0.6
+drag 280,692 280,716 0.5
+cam 728 450 1 1.5
+move 1000,440 1.2
+beat 64

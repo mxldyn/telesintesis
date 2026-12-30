@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>telecomposer · mockups 03</title>
+<style>
+  body { background: #050506; color: #c4c7cf; font: 14px/1.5 Menlo, Consolas, monospace; margin: 0; padding: 32px; }
+  h1 { font-size: 18px; color: #b8ff2e; margin: 0 0 4px; letter-spacing: 2px; }
+  h2 { font-size: 14px; color: #f2f3f5; margin: 48px 0 8px; letter-spacing: 1px; }
+  h2 span { color: #b8ff2e; }
+  p, li { max-width: 1200px; color: #8a909c; }
+  b { color: #c4c7cf; font-weight: normal; }
+  canvas { display: block; image-rendering: pixelated; border: 1px solid #2a2e36; }
+  ul { padding-left: 20px; }
+  .lang { position: sticky; top: 0; background: #050506; padding: 8px 0; z-index: 2; }
+  button { font: inherit; background: #101216; color: #8a909c; border: 1px solid #2a2e36; padding: 4px 14px; cursor: pointer; }
+  button.on { background: #b8ff2e; color: #0a0b0d; border-color: #b8ff2e; }
+</style>
+</head>
+<body>
+<h1>TELECOMPOSER · MOCKUPS 03</h1>
+<p>Tercera vuelta: vuelve el color por máquina, 16 canales + principal, cualquier canal puede ser retorno,
+interfaz en inglés con textos traducibles, pantalla que se adapta a la resolución, ventanas para otros monitores y la máquina teledj.</p>
+<div class="lang">Idioma de la interfaz: <button id="b-en" onclick="setLang('en')">English</button> <button id="b-es" onclick="setLang('es')">Español</button>
+<span style="color:#555b67">&nbsp;← los mockups se redibujan con la misma tabla de textos que usará la app</span></div>
+
+<h2><span>1</span> · PRIMERA VEZ</h2>
+<canvas id="s1" width="1200" height="800"></canvas>
+<p>16 canales + principal. Los canales 15 y 16 vienen de fábrica como retornos de los envíos A y B (reverb y delay), pero son canales comunes: se pueden cambiar.</p>
+
+<h2><span>2</span> · ELEGIR MÁQUINA</h2>
+<canvas id="s2" width="1200" height="800"></canvas>
+<p>La lista suma <b>teledj</b>: un reproductor tipo CDJ. Cada teledj es un deck; para mezclar dos temas se agregan dos.</p>
+
+<h2><span>3</span> · DOS MÁQUINAS</h2>
+<canvas id="s3" width="1200" height="800"></canvas>
+<p>El color de la máquina se repite en la etiqueta de su canal: se ve de un vistazo a dónde va cada una.</p>
+
+<h2><span>4</span> · CINCO MÁQUINAS, FOCO EN EL MIXER</h2>
+<canvas id="s4" width="1200" height="800"></canvas>
+<p>Dos filas de máquinas, con dos decks teledj. El <b>+</b> ocupa el lugar que queda en la fila; cuando el lienzo se llena, se desplaza. Los retornos tienen la marca <b>←A</b> / <b>←B</b> y conservan pan y envíos (un delay puede mandarse a la reverb).</p>
+
+<h2><span>5</span> · DETALLE DE UN CANAL</h2>
+<canvas id="s5" width="1200" height="800"></canvas>
+<p>En <b>INPUT</b> hay un grupo nuevo, <b>SEND BUS</b>: elegir Send A o Send B como entrada convierte el canal en retorno; elegir una máquina lo vuelve un canal normal. No hay un tipo especial de canal.</p>
+
+<h2><span>6</span> · LA MISMA PANTALLA EN 1920×1080</h2>
+<canvas id="s6" width="1920" height="1080"></canvas>
+<p>Nada se estira: el lienzo ocupa toda la pantalla y el diseño se reacomoda. Entran más máquinas por fila, los canales son más anchos y los sliders más largos.</p>
+
+<h2><span>7</span> · VENTANA PARA OTRO MONITOR: SÓLO EL MIXER</h2>
+<canvas id="s7" width="1200" height="800"></canvas>
+<p>Cualquier vista (el mixer, el detalle de una máquina o de un canal) se puede sacar a su propia ventana y llevarla a otro monitor.</p>
+
+<script src="font.js"></script>
+<script>
+// ---------- textos: una tabla por idioma, la app usará lo mismo ----------
+const STR = {
+  en: {
+    newProject: "new project", addMachine: "ADD MACHINE", stereo: "STEREO", ret: "RET",
+    hint: "arrows move focus · enter open · esc back · space play/stop · del remove machine · w new window · ctrl-s save",
+    hintMixer: "←→ channel · ↑↓ volume · p pan · a/b sends · m mute · enter channel detail · esc canvas",
+    hintPick: "↑↓ choose · enter add · esc cancel", hintDetail: "tab next panel · ↑↓ choose · enter confirm · esc back to canvas",
+    dTrack: "8-track sampler", dDrumz: "synthesized drums", dFemme: "4-operator FM synth", dTaur: "monophonic analog bass", dDj: "deck: full songs, pitch, loops", dExt: "MIDI gear + audio input", external: "external",
+    sTrack: "PTN 01 · PART 1 · 8 tracks · sampler", sDrumz: "PTN 01 · 8 voices · drums", sFemme: "PTN 01 · 16 tracks · 5/16 voices · FM 4 op", sTaur: "PTN 01 · mono · analog bass",
+    channel: "CHANNEL", back: "esc back", signal: "SIGNAL PATH", input: "INPUT", output: "OUTPUT", sends: "SENDS", effects: "EFFECTS", send: "SEND",
+    postFader: "sends are taken after the fader (post-fader)", machines: "MACHINES", sendBus: "SEND BUS (makes it a return)", ext: "EXTERNAL", otherCh: "OTHER CHANNEL", mix: "MIX",
+    tracksSep: "└ tracks T1…T8 ▸", noInput: "no input", noDest: "no destination", goesTo: "GOES TO", inputOf: "(input)", eq: "3-band EQ", comp: "COMPRESSOR", addFx: "+ ADD EFFECT",
+    fxKeys1: "enter edit · [ ] reorder", fxKeys2: "del remove", window: "window 2 · mixer", loop: "LOOP", remain: "remain",
+  },
+  es: {
+    newProject: "proyecto nuevo", addMachine: "AGREGAR MÁQUINA", stereo: "ESTÉREO", ret: "RET",
+    hint: "flechas mover foco · enter entrar · esc volver · espacio play/stop · del quitar máquina · w ventana nueva · ctrl-s guardar",
+    hintMixer: "←→ canal · ↑↓ volumen · p pan · a/b envíos · m mute · enter detalle del canal · esc lienzo",
+    hintPick: "↑↓ elegir · enter agregar · esc cancelar", hintDetail: "tab siguiente panel · ↑↓ elegir · enter confirmar · esc volver al lienzo",
+    dTrack: "sampler de 8 pistas", dDrumz: "batería sintetizada", dFemme: "sintetizador FM de 4 operadores", dTaur: "bajo analógico monofónico", dDj: "deck: temas enteros, pitch, loops", dExt: "equipo MIDI + entrada de audio", external: "externa",
+    sTrack: "PTN 01 · PART 1 · 8 pistas · sampler", sDrumz: "PTN 01 · 8 voces · batería", sFemme: "PTN 01 · 16 pistas · 5/16 voces · FM 4 op", sTaur: "PTN 01 · mono · bajo analógico",
+    channel: "CANAL", back: "esc volver", signal: "RECORRIDO DE LA SEÑAL", input: "ENTRADA", output: "SALIDA", sends: "ENVÍOS", effects: "EFECTOS", send: "ENVÍO",
+    postFader: "los envíos salen después del volumen (post-fader)", machines: "MÁQUINAS", sendBus: "BUS DE ENVÍO (lo hace retorno)", ext: "EXTERNAS", otherCh: "OTRO CANAL", mix: "MEZCLA",
+    tracksSep: "└ pistas T1…T8 ▸", noInput: "sin entrada", noDest: "sin destino", goesTo: "VA A", inputOf: "(entrada)", eq: "EQ 3 bandas", comp: "COMPRESOR", addFx: "+ AGREGAR EFECTO",
+    fxKeys1: "enter editar · [ ] reordenar", fxKeys2: "del quitar", window: "ventana 2 · mixer", loop: "LOOP", remain: "resta",
+  },
+};
+let LANG = "en";
+const t = k => STR[LANG][k] ?? STR.en[k] ?? k;
+
+// ---------- fuente 8×16 y primitivas (las mismas que tiene el Canvas de tele-gfx) ----------
+const FONT = new Map();
+for (const line of FONT_HEX.split("\n")) {
+  const [code, hex] = line.split(":");
+  if (!hex) continue;
+  const wide = hex.length === 64, d = wide ? 4 : 2, rows = [];
+  for (let i = 0; i < 16; i++) rows.push(parseInt(hex.slice(i * d, (i + 1) * d), 16) << (wide ? 0 : 8));
+  FONT.set(parseInt(code, 16), { wide, rows });
+}
+const C = {
+  bg: "#0a0b0d", panel: "#101216", panel2: "#15181d", line: "#2a2e36", dim: "#555b67", mid: "#8a909c",
+  fg: "#c4c7cf", bright: "#f2f3f5", acid: "#b8ff2e", red: "#ff4d3d", black: "#0a0b0d", off: "#1d2027",
+  green: "#39d353", yellow: "#ffd23d", greenOff: "#12301a", yellowOff: "#33290c", redOff: "#33120e",
+  track: "#ffb000", drumz: "#ff6a3d", femme: "#ff3dbe", taur: "#3df0e0", dj: "#8f9bff",
+};
+const DARK = { [C.track]: "#4a3300", [C.drumz]: "#4a1f12", [C.femme]: "#4a1238", [C.taur]: "#0f3f3b", [C.dj]: "#262b55" };
+let g, W, H;
+const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+const F = (x, y, w, h, c) => { R(x, y, w, 1, c); R(x, y + h - 1, w, 1, c); R(x, y, 1, h, c); R(x + w - 1, y, 1, h, c); };
+function T(x, y, s, c, k = 1) {
+  g.fillStyle = c; x = Math.round(x); y = Math.round(y);
+  for (const ch of s) {
+    const gl = FONT.get(ch.codePointAt(0)) || FONT.get(63), w = gl.wide ? 16 : 8;
+    for (let r = 0; r < 16; r++) for (let b = 0; b < w; b++)
+      if (gl.rows[r] >> (15 - b) & 1) g.fillRect(x + b * k, y + r * k, k, k);
+    x += w * k;
+  }
+  return x;
+}
+const TC = (cx, y, s, c, k = 1) => T(Math.round(cx - [...s].length * 4 * k), y, s, c, k);
+const TR = (xr, y, s, c) => T(xr - [...s].length * 8, y, s, c);
+function L(x0, y0, x1, y1, c) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let e = dx + dy;
+  for (;;) { R(x0, y0, 1, 1, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+function circle(cx, cy, r, c) { for (let a = 0; a < 360; a += 3) R(cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180), 1, 1, c); }
+function dashed(x, y, w, h, c) {
+  for (let i = 0; i < w; i += 8) { R(x + i, y, 4, 1, c); R(x + i, y + h - 1, 4, 1, c); }
+  for (let i = 0; i < h; i += 8) { R(x, y + i, 1, 4, c); R(x + w - 1, y + i, 1, 4, c); }
+}
+function knob(cx, cy, r, v, c, on = true) {
+  circle(cx, cy, r, on ? C.mid : C.line);
+  const a = (135 + 270 * v) * Math.PI / 180;
+  L(cx, cy, cx + (r - 1) * Math.cos(a), cy + (r - 1) * Math.sin(a), on ? c : C.dim);
+}
+function focusFrame(x, y, w, h) {
+  F(x - 2, y - 2, w + 4, h + 4, C.acid);
+  for (const [cx, cy, sx, sy] of [[x - 6, y - 6, 1, 1], [x + w + 5, y - 6, -1, 1], [x - 6, y + h + 5, 1, -1], [x + w + 5, y + h + 5, -1, -1]]) {
+    R(Math.min(cx, cx + sx * 9), cy, 10, 1, C.acid); R(cx, Math.min(cy, cy + sy * 9), 1, 10, C.acid);
+  }
+}
+
+// ---------- barra superior e inferior: siempre visibles ----------
+function header(playing, where) {
+  R(0, 0, W, 24, C.panel); R(0, 24, W, 1, C.line);
+  R(0, 0, 112, 24, C.acid); T(8, 4, "TELESINTESIS", C.black);
+  T(124, 4, where, C.fg);
+  const m = Math.round(W * 0.4 / 8) * 8;
+  R(m, 4, 64, 16, playing ? C.acid : C.line); T(m + 8, 4, playing ? "▶ PLAY" : "■ STOP", playing ? C.black : C.mid);
+  T(m + 80, 4, "126.0 BPM", C.bright); T(m + 168, 4, playing ? "  17.3" : "   -.-", C.mid);
+  TR(W - 8, 4, "CPU  3%   Scarlett 2i4 · 48 kHz", C.dim);
+}
+function footer(s) { R(0, H - 20, W, 1, C.line); T(8, H - 17, s, C.dim); }
+
+// ---------- máquinas en el lienzo ----------
+function tileFrame(x, y, w, h, name, color, ch, focus) {
+  R(x, y, w, h, C.panel); F(x, y, w, h, focus ? C.acid : C.line);
+  R(x + 1, y + 1, w - 2, 19, C.panel2); R(x + 1, y + 20, w - 2, 1, C.line);
+  R(x + 1, y + 1, name.length * 8 + 16, 19, color); T(x + 9, y + 3, name.toUpperCase(), C.black);
+  const tag = "→ CH " + String(ch).padStart(2, "0");
+  TR(x + w - 24, y + 3, tag, C.mid); R(x + w - 14, y + 7, 6, 6, color);
+  if (focus) focusFrame(x, y, w, h);
+}
+function steps(x, y, rows, pattern, color, s, gap) {
+  for (let r = 0; r < rows; r++) for (let i = 0; i < 16; i++)
+    R(x + i * (s + gap) + Math.floor(i / 4) * 4, y + r * (s + gap), s, s, pattern(r, i) ? color : C.off);
+}
+function djBody(seed, pos, bpm, pitch, title) {
+  return (x, y) => {
+    const c = C.dj, w = 368;
+    F(x + 16, y + 30, w, 58, C.line);
+    for (let i = 0; i < w - 4; i++) {
+      const sec = Math.floor(i / 46), env = [.25, .5, .9, .95, .4, .95, 1, .6][(sec + seed) % 8];
+      const a = Math.round(26 * env * (0.45 + 0.55 * Math.abs(Math.sin(i * 0.9 + seed) * Math.sin(i * 0.13 + seed * 2))));
+      R(x + 18 + i, y + 59 - a, 1, a * 2 + 1, i / (w - 4) < pos ? DARK[c] : c);
+    }
+    const px = x + 18 + Math.round((w - 4) * pos);
+    R(px, y + 31, 1, 56, C.bright); R(px - 2, y + 31, 5, 2, C.bright);
+    const lx = px + 40; R(lx, y + 84, 46, 3, C.acid);
+    T(x + 16, y + 96, title, C.fg);
+    T(x + 16, y + 118, bpm, C.bright, 1); T(x + 80, y + 118, "BPM", C.dim); T(x + 120, y + 118, pitch, C.fg);
+    T(x + 200, y + 118, t("loop") + " 4", C.acid); TR(x + 384, y + 118, "-3:42 " + t("remain"), C.mid);
+    for (const [i, n, on] of [[0, "CUE", 0], [1, "▶", 1], [2, "SYNC", 1], [3, "-4", 0], [4, "+4", 0]]) {
+      const bx = x + 16 + i * 52; F(bx, y + 142, 46, 22, on ? c : C.line); if (on) R(bx + 2, y + 144, 42, 18, DARK[c]); TC(bx + 23, y + 145, n, on ? C.bright : C.mid);
+    }
+    for (let i = 0; i < 9; i++) R(x + 300 + i * 9, y + 152 - (i === 4 ? 6 : 2), 1, i === 4 ? 12 : 4, C.mid);
+    R(x + 300, y + 152, 73, 1, C.line); R(x + 346, y + 146, 5, 13, C.fg);
+  };
+}
+const TILES = {
+  teletrack: { w: 384, h: 184, color: C.track, body(x, y) {
+    for (let r = 0; r < 8; r++) T(x + 12, y + 26 + r * 16, "T" + (r + 1), r < 3 ? C.fg : C.dim);
+    steps(x + 36, y + 31, 8, (r, i) => (r === 0 && i % 4 === 0) || (r === 1 && i % 8 === 4) || (r === 2 && i % 4 === 2) || (r === 4 && (i === 3 || i === 10)), C.track, 10, 6);
+    F(x + 312, y + 30, 60, 122, C.line);
+    for (let i = 0; i < 118; i++) { const a = Math.abs(Math.round(26 * Math.exp(-i / 34) * (0.55 + 0.45 * Math.sin(i * 1.7) * Math.sin(i * 0.31)))); R(x + 342 - a, y + 32 + i, a * 2 + 1, 1, C.track); }
+    T(x + 12, y + 162, t("sTrack"), C.dim);
+  } },
+  teledrumz: { w: 352, h: 168, color: C.drumz, body(x, y) {
+    ["BD", "SD", "CP", "CH", "OH", "LT", "HT", "CB"].forEach((n, i) => {
+      const px = x + 12 + (i % 4) * 34, py = y + 30 + Math.floor(i / 4) * 34;
+      F(px, py, 30, 30, i === 0 ? C.drumz : C.line); if (i === 0) R(px + 2, py + 2, 26, 26, DARK[C.drumz]);
+      T(px + 7, py + 7, n, i === 0 ? C.bright : C.mid);
+    });
+    steps(x + 156, y + 31, 8, (r, i) => (r === 0 && i % 4 === 0) || (r === 1 && i % 8 === 4) || (r === 3 && i % 2 === 0) || (r === 4 && i % 4 === 2) || (r === 2 && i === 12), C.drumz, 7, 4);
+    for (let i = 0; i < 16; i++) { const hh = i % 4 === 0 ? 20 : i % 2 ? 6 : 12; R(x + 12 + i * 8, y + 122 - hh, 6, hh, i % 4 === 0 ? C.drumz : DARK[C.drumz]); }
+    T(x + 12, y + 146, t("sDrumz"), C.dim);
+  } },
+  telefemme: { w: 384, h: 176, color: C.femme, body(x, y) {
+    for (let i = 0; i < 4; i++) {
+      const bx = x + 16 + i * 44;
+      F(bx, y + 40, 28, 28, i === 3 ? C.femme : C.mid); TC(bx + 14, y + 46, String(4 - i), i === 3 ? C.femme : C.fg);
+      if (i < 3) { R(bx + 28, y + 54, 16, 1, C.mid); T(bx + 32, y + 46, "›", C.mid); }
+    }
+    T(x + 16, y + 76, "ALGO 1   FBK 40", C.dim);
+    F(x + 204, y + 30, 168, 62, C.line);
+    let py = 0;
+    for (let i = 0; i < 164; i++) { const yy = Math.round(y + 61 - 26 * Math.sin(i * 0.115 + 2.4 * Math.sin(i * 0.345))); if (i) L(x + 205 + i, py, x + 206 + i, yy, C.femme); py = yy; }
+    for (let i = 0; i < 16; i++) { const on = i < 4, bx = x + 16 + i * 22 + Math.floor(i / 4) * 4; R(bx, y + 108, 18, 18, on ? DARK[C.femme] : C.off); if (on) F(bx, y + 108, 18, 18, C.femme); TC(bx + 9, y + 109, String((i + 1) % 10), on ? C.bright : C.dim); }
+    T(x + 16, y + 154, t("sFemme"), C.dim);
+  } },
+  teletaur: { w: 336, h: 160, color: C.taur, body(x, y) {
+    [["OSC", .2], ["SUB", .4], ["FREQ", .35], ["RESO", .6], ["ENV", .8], ["DRV", .3]].forEach(([n, v], i) => { knob(x + 34 + i * 54, y + 50, 14, v, C.taur); TC(x + 34 + i * 54, y + 70, n, C.mid); });
+    [0, -1, 12, 0, 3, -1, 0, -1, 7, 10, -1, 0, -1, -1, 12, -2].forEach((n, i) => { const sx = x + 16 + i * 19; R(sx, y + 126, 15, 1, C.off); if (n !== -1) R(sx, y + 120 - n * 2, 15, 4, [0, 6, 11].includes(i) ? C.bright : C.taur); });
+    T(x + 16, y + 138, t("sTaur"), C.dim);
+  } },
+  "teledj A": { w: 400, h: 176, color: C.dj, body: djBody(1, .38, "126.00", "+1.6%", "Surgeon — Magneze") },
+  "teledj B": { w: 400, h: 176, color: C.dj, body: djBody(4, .07, "126.00", "-0.8%", "Robert Hood — Minus") },
+};
+function plus(x, y, focus, w = 352) {
+  const h = 168, c = focus ? C.acid : C.dim;
+  dashed(x, y, w, h, c);
+  R(x + w / 2 - 4, y + 44, 8, 56, c); R(x + w / 2 - 28, y + 68, 56, 8, c);
+  TC(x + w / 2, y + 120, t("addMachine"), c);
+  if (focus) focusFrame(x, y, w, h);
+}
+// Coloca las máquinas en fila y baja de línea cuando no entran; el + va al final.
+function lienzo(machines, focus, bottom) {
+  for (let y = 40; y < bottom - 4; y += 16) for (let x = 16; x < W - 8; x += 16) R(x, y, 1, 1, "#1c1f25");
+  let x = 16, y = 44, rowH = 0;
+  const place = (w, h) => { if (x + w > W - 16) { x = 16; y += rowH + 20; rowH = 0; } const p = [x, y]; x += w + 16; rowH = Math.max(rowH, h); return p; };
+  machines.forEach((m, i) => { const tl = TILES[m], [px, py] = place(tl.w, tl.h); tileFrame(px, py, tl.w, tl.h, m, tl.color, i + 1, focus === i); tl.body(px, py); });
+  // El + usa el lugar que queda en la fila si alcanza; si no, baja.
+  const left = W - 16 - x, pw = left >= 200 ? Math.min(352, left) : 352;
+  const p = place(pw, 168); plus(p[0], p[1], focus === "+", pw);
+  return p;
+}
+
+// ---------- mixer: 16 canales + principal, se adapta al ancho y alto ----------
+function meter(x, y, h, level, w) {
+  const n = Math.floor(h / 4);
+  for (let i = 0; i < n; i++) {
+    const pos = i / n, zone = pos >= 0.9 ? "red" : pos >= 0.7 ? "yellow" : "green";
+    R(x, y + h - 4 - i * 4, w, 3, level > 0 && pos < level ? C[zone] : C[zone + "Off"]);
+  }
+}
+const dB = v => v <= 0 ? "-inf" : ((v - .75) * 48 > 0 ? "+" : "") + ((v - .75) * 48).toFixed(1);
+function strip(x, y, w, h, i, ch, focus) {
+  const on = !!ch.name, col = ch.color || C.bright;
+  R(x, y, w, h, C.panel); F(x, y, w, h, focus ? C.acid : C.line);
+  // etiqueta de dos líneas: zona de clic para entrar al canal
+  R(x + 1, y + 1, w - 2, 35, on ? col : C.panel2); R(x + 1, y + 36, w - 2, 1, C.line);
+  T(x + 4, y + 2, String(i + 1).padStart(2, "0"), on ? C.black : C.dim);
+  if (ch.ret) TR(x + w - 4, y + 2, (w < 80 ? "←" : t("ret") + " ") + ch.ret, C.black);
+  T(x + 4, y + 18, on ? ch.name : "—", on ? C.black : C.dim);
+  const kx = j => x + Math.round(w * (j * 2 + 1) / 6), r = Math.min(10, Math.floor(w / 6) - 2);
+  [["PAN", ch.pan ?? .5], ["A", ch.a ?? 0], ["B", ch.b ?? 0]].forEach(([n, v], j) => { knob(kx(j), y + 52, r, v, C.bright, on); TC(kx(j), y + 64, n, on ? C.mid : C.dim); });
+  const fy = y + 92, fh = h - 92 - 30, vol = ch.vol ?? .75, fx = x + Math.round(w * .32), mw = Math.max(8, Math.round(w * .15));
+  for (let k = 0; k <= 8; k++) R(fx - 14, fy + Math.round(k * fh / 8), k === 2 ? 8 : 4, 1, k === 2 ? C.mid : C.line);
+  R(fx, fy, 2, fh + 1, C.line);
+  const cy = fy + Math.round((1 - vol) * fh);
+  R(fx - 8, cy - 5, 18, 11, on ? C.fg : C.dim); R(fx - 8, cy, 18, 1, C.black);
+  const mx = x + w - 6 - mw * 2 - 2;
+  meter(mx, fy, fh, on ? ch.level ?? 0 : 0, mw); meter(mx + mw + 2, fy, fh, on ? (ch.level ?? 0) * .93 : 0, mw);
+  T(x + 3, y + h - 21, dB(vol), on ? C.fg : C.dim);
+  F(x + w - 20, y + h - 22, 17, 18, C.line); T(x + w - 16, y + h - 21, "M", C.dim);
+  if (focus) focusFrame(x, y, w, h);
+}
+function master(x, y, w, h, level) {
+  R(x, y, w, h, C.panel); F(x, y, w, h, C.mid);
+  R(x + 1, y + 1, w - 2, 35, C.bright); T(x + 4, y + 2, "MASTER", C.black); T(x + 4, y + 18, t("stereo"), C.black);
+  const fy = y + 92, fh = h - 92 - 30, fx = x + Math.round(w * .28), mw = Math.round(w * .16);
+  T(x + w - 10 - mw * 2, y + 60, "L", C.mid); TR(x + w - 8, y + 60, "R", C.mid);
+  for (let k = 0; k <= 8; k++) R(fx - 16, fy + Math.round(k * fh / 8), k === 2 ? 8 : 4, 1, k === 2 ? C.mid : C.line);
+  R(fx, fy, 2, fh + 1, C.line);
+  const cy = fy + Math.round(.25 * fh); R(fx - 11, cy - 5, 24, 11, C.bright); R(fx - 11, cy, 24, 1, C.black);
+  meter(x + w - 10 - mw * 2, fy, fh, level, mw); meter(x + w - 8 - mw, fy, fh, level * .96, mw);
+  T(x + 4, y + h - 21, "+0.0", C.fg); if (level > 1) TR(x + w - 6, y + h - 21, "CLIP", C.red);
+}
+function mixer(y, h, chs, focus, masterLevel = 0) {
+  R(0, y - 6, W, 1, C.line);
+  const N = 16, mw = Math.max(108, Math.round(W * .085)), pitch = Math.floor((W - 24 - mw - 12) / N), sw = pitch - 4;
+  const on = masterLevel ? 1 : 0;
+  chs = [...chs]; while (chs.length < 14) chs.push({});
+  chs[14] = { name: "REVERB", ret: "A", vol: .75, level: .42 * on, b: 0 };
+  chs[15] = { name: "DELAY", ret: "B", vol: .75, level: .3 * on, a: .25 };
+  for (let i = 0; i < N; i++) strip(12 + i * pitch, y, sw, h, i, chs[i], focus === i);
+  master(W - 12 - mw, y, mw, h, masterLevel);
+}
+const CH = {
+  track: { name: "TRACK", color: C.track, vol: .75, a: .3, b: .1, level: .78 },
+  drumz: { name: "DRUMZ", color: C.drumz, vol: .8, a: .15, level: .96 },
+  femme: { name: "FEMME", color: C.femme, vol: .62, pan: .35, a: .55, b: .4, level: .55 },
+  taur: { name: "TAUR", color: C.taur, vol: .78, level: .82 },
+  djA: { name: "DJ A", color: C.dj, vol: .75, level: .7, b: .2 },
+  djB: { name: "DJ B", color: C.dj, vol: 0, level: 0 },
+};
+// Reparto vertical: el mixer toma ~37% del alto, el lienzo el resto.
+const mixH = () => Math.max(296, Math.round(H * .37)), mixY = () => H - 24 - mixH();
+
+// ---------- pantallas ----------
+const SCREENS = [];
+function screen(id, draw) { SCREENS.push(() => { const cv = document.getElementById(id); g = cv.getContext("2d"); W = cv.width; H = cv.height; R(0, 0, W, H, C.bg); draw(); }); }
+function setLang(l) { LANG = l; for (const b of ["en", "es"]) document.getElementById("b-" + b).className = b === l ? "on" : ""; SCREENS.forEach(f => f()); }
+
+screen("s1", () => { header(false, t("newProject")); lienzo([], "+", mixY()); mixer(mixY(), mixH(), [], null); footer(t("hint")); });
+
+screen("s2", () => {
+  header(false, t("newProject")); const [px, py] = lienzo([], "+", mixY()); mixer(mixY(), mixH(), [], null);
+  const x = px + 40, y = py + 24, w = 472, h = 264;
+  R(x + 6, y + 6, w, h, "#000000"); R(x, y, w, h, C.panel2); F(x, y, w, h, C.acid);
+  R(x + 1, y + 1, w - 2, 19, C.acid); T(x + 8, y + 3, t("addMachine"), C.black);
+  [["teletrack", "dTrack", C.track], ["teledrumz", "dDrumz", C.drumz], ["telefemme", "dFemme", C.femme], ["teletaur", "dTaur", C.taur], ["teledj", "dDj", C.dj], [t("external"), "dExt", C.fg]].forEach(([n, d, c], i) => {
+    const iy = y + 32 + i * 32;
+    if (i === 4) { R(x + 8, iy - 4, w - 16, 26, "#1f2a10"); F(x + 8, iy - 4, w - 16, 26, C.acid); T(x + 14, iy, "▸", C.acid); }
+    R(x + 30, iy + 2, 10, 12, c); T(x + 50, iy, n, i === 4 ? C.bright : C.fg); T(x + 140, iy, t(d), C.mid);
+  });
+  T(x + 12, y + h - 22, t("hintPick"), C.dim);
+  footer(t("hint"));
+});
+
+screen("s3", () => { header(true, "tema-01.toml"); lienzo(["teletrack", "teledrumz"], 0, mixY()); mixer(mixY(), mixH(), [CH.track, CH.drumz], null, .88); footer(t("hint")); });
+
+const FIVE = ["teletrack", "teledrumz", "telefemme", "teledj A", "teledj B"], FIVE_CH = [CH.track, CH.drumz, CH.femme, CH.djA, CH.djB];
+screen("s4", () => { header(true, "tema-01.toml"); lienzo(FIVE, null, mixY()); mixer(mixY(), mixH(), FIVE_CH, 2, 1.02); footer(t("hintMixer")); });
+
+screen("s5", () => {
+  header(true, "tema-01.toml › " + t("channel").toLowerCase() + " 03");
+  R(0, 25, W, 28, C.panel2); R(0, 53, W, 1, C.line);
+  const tag = t("channel") + " 03"; R(16, 31, tag.length * 8 + 16, 17, C.femme); T(24, 31, tag, C.black); T(tag.length * 8 + 44, 31, "telefemme", C.bright); TR(W - 16, 31, t("back"), C.dim);
+  const sx = 16, sy = 70; R(sx, sy, 168, 694, C.panel); F(sx, sy, 168, 694, C.line);
+  [["PAN", .35, "L 30"], [t("send") + " A", .55, "-9.0"], [t("send") + " B", .4, "-14.0"]].forEach(([n, v, val], i) => { knob(sx + 40, sy + 40 + i * 64, 20, v, C.bright); T(sx + 76, sy + 24 + i * 64, n, C.mid); T(sx + 76, sy + 42 + i * 64, val, C.fg); });
+  const fy = sy + 220, fh = 420;
+  for (let k = 0; k <= 8; k++) R(sx + 20, fy + Math.round(k * fh / 8), k === 2 ? 12 : 6, 1, k === 2 ? C.mid : C.line);
+  T(sx + 4, fy + fh / 4 - 8, "0", C.mid);
+  R(sx + 50, fy, 2, fh + 1, C.line); R(sx + 35, fy + 150, 32, 15, C.fg); R(sx + 35, fy + 157, 32, 1, C.black);
+  meter(sx + 100, fy, fh, .55, 16); meter(sx + 120, fy, fh, .51, 16);
+  T(sx + 16, sy + 662, "-6.2 dB", C.bright); F(sx + 120, sy + 658, 28, 22, C.line); T(sx + 130, sy + 661, "M", C.dim);
+
+  const X = 208; T(X, 70, t("signal"), C.mid);
+  R(X, 92, 976, 148, C.panel); F(X, 92, 976, 148, C.line);
+  const box = (x, y, w, t1, t2, c) => { R(x, y, w, 44, C.panel2); F(x, y, w, 44, c); T(x + 8, y + 6, t1, C.mid); T(x + 8, y + 24, t2, C.bright); };
+  const arrow = (x0, x1, y) => { R(x0, y, x1 - x0, 1, C.mid); T(x1 - 8, y - 8, "▸", C.mid); };
+  box(X + 16, 108, 136, t("input"), "telefemme", C.femme); arrow(X + 152, X + 184, 130);
+  box(X + 184, 108, 104, "FX 1", t("eq"), C.fg); arrow(X + 288, X + 312, 130);
+  box(X + 312, 108, 104, "FX 2", t("comp"), C.fg); arrow(X + 416, X + 440, 130);
+  dashed(X + 440, 108, 60, 44, C.dim); TC(X + 470, 122, "+", C.dim); arrow(X + 500, X + 540, 130);
+  box(X + 540, 108, 120, "VOL · PAN", "-6.2  L 30", C.fg); arrow(X + 660, X + 800, 130);
+  box(X + 800, 108, 160, t("output"), "MASTER", C.bright);
+  R(X + 700, 130, 1, 82, C.mid); R(X + 700, 180, 28, 1, C.mid); R(X + 700, 212, 28, 1, C.mid);
+  T(X + 734, 172, t("send") + " A ▸ CH 15 REVERB", C.fg); T(X + 734, 204, t("send") + " B ▸ CH 16 DELAY", C.fg);
+  T(X + 16, 212, t("postFader"), C.dim);
+
+  const panel = (x, w, n, title, focus) => { R(x, 264, w, 500, C.panel); F(x, 264, w, 500, focus ? C.acid : C.line); R(x + 1, 265, w - 2, 19, focus ? C.acid : C.panel2); T(x + 8, 267, n + " " + title, focus ? C.black : C.fg); if (focus) focusFrame(x, 264, w, 500); };
+  const list = (x, w, y, group, items, sel) => {
+    T(x + 12, y, group, C.dim); y += 20;
+    items.forEach(([s, c]) => { const on = s === sel; if (on) { R(x + 8, y - 2, w - 16, 20, "#1f2a10"); F(x + 8, y - 2, w - 16, 20, C.acid); } if (c !== null) R(x + 16, y + 3, 8, 10, c || C.dim); T(x + 32, y, s, on ? C.bright : C.fg); if (on) T(x + w - 28, y, "●", C.acid); y += 22; });
+    return y + 10;
+  };
+  let px = X, pw = 250, y;
+  panel(px, pw, "1", t("input"), true);
+  y = list(px, pw, 296, t("machines"), [["teletrack · main", C.track], [t("tracksSep"), null], ["teledrumz", C.drumz], ["telefemme", C.femme]], "telefemme");
+  y = list(px, pw, y, t("sendBus"), [[t("send") + " A", C.bright], [t("send") + " B", C.bright]], "");
+  y = list(px, pw, y, t("ext"), [["Scarlett in 1/2"], ["Scarlett in 3/4"]], "");
+  y = list(px, pw, y, t("otherCh"), [["CH 01 TRACK", C.track], ["CH 02 DRUMZ", C.drumz], ["…", null]], "");
+  T(px + 12, 738, t("noInput"), C.dim);
+  px += pw + 12; pw = 218; panel(px, pw, "2", t("output"), false);
+  y = list(px, pw, 296, t("mix"), [["MASTER", C.bright]], "MASTER");
+  y = list(px, pw, y, t("otherCh"), [["CH 15 REVERB"], ["CH 16 DELAY"], ["…", null]], "");
+  y = list(px, pw, y, t("ext"), [["Scarlett out 3/4"]], "");
+  y = list(px, pw, y, t("machines"), [["teletrack " + t("inputOf"), C.track]], "");
+  px += pw + 12; panel(px, pw, "3", t("sends"), false);
+  const dests = [["CH 15 REVERB"], ["CH 16 DELAY"], ["Scarlett out 3/4"], [t("noDest")]];
+  T(px + 12, 296, t("send") + " A", C.bright); knob(px + 190, 304, 10, .55, C.bright);
+  y = list(px, pw, 322, t("goesTo"), dests, "CH 15 REVERB");
+  R(px + 8, y, pw - 16, 1, C.line);
+  T(px + 12, y + 14, t("send") + " B", C.bright); knob(px + 190, y + 22, 10, .4, C.bright);
+  list(px, pw, y + 40, t("goesTo"), dests, "CH 16 DELAY");
+  px += pw + 12; pw = X + 976 - px; panel(px, pw, "4", t("effects"), false);
+  const fx = (y, n, name, draw) => { R(px + 8, y, pw - 16, 96, C.panel2); F(px + 8, y, pw - 16, 96, C.line); T(px + 16, y + 6, n, C.dim); T(px + 40, y + 6, name, C.bright); draw(px + 16, y + 28, pw - 32, 58); };
+  fx(296, "1", t("eq"), (x, y, w, h) => { F(x, y, w, h, C.line); R(x + 1, y + h / 2, w - 2, 1, C.off); let p = 0; for (let i = 0; i < w - 2; i++) { const u = i / w; const v = -14 * Math.exp(-((u - .08) ** 2) / .004) + 9 * Math.exp(-((u - .45) ** 2) / .02) + 5 * Math.exp(-((u - .9) ** 2) / .03); const yy = Math.round(y + h / 2 - v); if (i) L(x + i, p, x + 1 + i, yy, C.acid); p = yy; } });
+  fx(400, "2", t("comp"), (x, y, w, h) => { F(x, y, h, h, C.line); L(x + 1, y + h - 2, x + 28, y + 30, C.acid); L(x + 28, y + 30, x + h - 2, y + 18, C.acid); T(x + 68, y + 2, "THR -18 RAT 4:1", C.fg); T(x + 68, y + 20, "ATK 10 REL 120", C.mid); T(x + 68, y + 38, "GR", C.dim); for (let i = 0; i < 12; i++) R(x + 92 + i * 7, y + 42, 5, 10, i < 4 ? C.yellow : C.yellowOff); });
+  dashed(px + 8, 504, pw - 16, 56, C.dim); TC(px + pw / 2, 524, t("addFx"), C.dim);
+  T(px + 12, 720, t("fxKeys1"), C.dim); T(px + 12, 738, t("fxKeys2"), C.dim);
+  footer(t("hintDetail"));
+});
+
+screen("s6", () => { header(true, "tema-01.toml"); lienzo([...FIVE, "teletaur"], 1, mixY()); mixer(mixY(), mixH(), [...FIVE_CH, CH.taur], null, .9); footer(t("hint")); });
+
+screen("s7", () => { header(true, "tema-01.toml · " + t("window")); mixer(40, H - 68, [...FIVE_CH, CH.taur], 0, .9); footer(t("hintMixer")); });
+
+setLang("en");
+</script>
+</body>
+</html>

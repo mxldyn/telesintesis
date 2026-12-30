@@ -1,0 +1,16 @@
+[package]
+name = "televst"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+ratatui = "0.30.2"
+rtrb = "0.4.1"
+serde = { version = "1", features = ["derive"] }
+tele-core = { version = "0.1.0", path = "../../crates/tele-core" }
+tele-gfx = { version = "0.1.0", path = "../../crates/tele-gfx" }
+tele-ui = { version = "0.1.0", path = "../../crates/tele-ui" }
+tele-vst = { version = "0.1.0", path = "../../crates/tele-vst" }
+teleplug = { version = "0.1.0", path = "../../crates/teleplug" }
+toml = "1.2.3"

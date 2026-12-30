@@ -1,0 +1,59 @@
+# --machine 1
+strip
+move 900,440
+say Este ritmo es el pattern a01 || This beat is pattern a01
+key space
+beat 8
+roll
+wait 3
+key space
+step 1
+say Tab abre la vista de patterns || Tab opens the patterns view
+key tab
+wait 1
+cam 404 250 1.8 1.2
+wait 1.8
+step 2
+say Copiar a01 y pegarlo en a02 || Copy a01 and paste it into a02
+key M-c
+wait 1
+key right
+wait 0.7
+key M-v
+wait 1.8
+step 3
+say Enter lo elige y tab vuelve a la máquina || Enter picks it and tab goes back to the machine
+key enter
+wait 1.2
+key tab
+cam 728 450 1 1.2
+wait 1.2
+step 4
+say Una variación: dos golpes más del redoblante || A variation: two more snare hits
+click 146,90
+cam 404 420 1.8 1.2
+wait 0.5
+click 188,493
+click 364,493
+wait 1.6
+step 5
+say Shift + enter los encadena, de a uno || Shift + enter chains them, one by one
+key tab
+cam 300 190 2.4 0.8
+wait 0.8
+key left
+wait 0.5
+key S-enter
+wait 0.8
+key right
+wait 0.5
+key S-enter
+wait 1.6
+say Y suenan uno después del otro || And they play one after the other
+key space
+wait 8.6
+key space
+step
+say Listo: dos patterns y una cadena || Done: two patterns and a chain
+cam 728 450 1 1.2
+wait 2.6

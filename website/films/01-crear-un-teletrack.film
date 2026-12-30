@@ -1,0 +1,60 @@
+# nuevo.teleproj
+strip
+move 900,440
+say Un proyecto nuevo trae una teletrack vacía || A new project comes with an empty teletrack
+roll
+wait 2.5
+step 1
+say Para sumar otra máquina: + agregar || To add another machine: + add machine
+cam 1088 440 1.8 1.2
+click 1360,512
+wait 1.6
+say Elegí teletrack con enter || Choose teletrack with enter
+wait 1.6
+key enter
+wait 1.4
+cam 728 450 1 1.2
+say Entra sola en el primer canal libre del mixer || It goes into the first free mixer channel by itself
+wait 3
+step 2
+say Doble clic en su nombre para abrirla || Double-click its name to open it
+dclick 800,56
+wait 2
+step 3
+say La tecla l abre los samples || The l key opens the samples
+key l
+cam 640 250 1.5 1.2
+wait 1.6
+key down
+wait 0.4
+key right
+wait 0.6
+say Escribí para buscar y enter para cargar || Type to search, enter to load
+type kick
+wait 1.4
+key enter
+wait 0.6
+step 4
+say Un clic en cada paso: 1, 5, 9 y 13 || Click the steps: 1, 5, 9 and 13
+cam 404 420 1.8 1.2
+wait 0.6
+click 34,493
+click 122,493
+click 210,493
+click 298,493
+wait 1
+step 5
+say La barra espaciadora arranca y detiene || The space bar starts and stops
+key space
+wait 4
+say Se puede cambiar el ritmo mientras suena || You can change the beat while it plays
+click 254,493
+wait 0.4
+click 342,493
+wait 4.5
+key space
+wait 0.5
+step
+say Listo: tu primer ritmo || Done: your first beat
+cam 728 450 1 1.4
+wait 3

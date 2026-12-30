@@ -1,0 +1,6 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "machines/*", "apps/*", "plugins/tele-fx", "plugins/bitcrush"]
+
+[profile.dev]
+opt-level = 1   # audio en debug sin crujidos

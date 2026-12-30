@@ -1,0 +1,43 @@
+strip
+move 900,440
+key space
+beat 8
+say Todas las pistas salen juntas por el canal 01 || Every track comes out together on channel 01
+roll
+wait 3.5
+step 1
+say Shift + tab da vuelta el rack: la patchera || Shift + tab turns the rack around: the patch bay
+key S-tab
+wait 3.5
+step 2
+say Tomá la salida T5, donde está el bajo… || Grab the T5 output, where the bass is…
+cam 404 250 1.8 1.2
+move 335,93 0.8
+wait 1.2
+cam 728 450 1 1.6
+say …y llevala hasta la entrada del canal 02 || …and take it to the channel 02 input
+drag 335,93 420,330 330,600 241,783 2.8
+wait 2.5
+say Ahora el bajo tiene su propio canal || Now the bass has its own channel
+step 3
+key esc
+cam 404 660 1.8 1.4
+wait 2
+say Con su volumen… || With its own volume…
+drag 118,680 118,800 1
+wait 1.2
+drag 118,800 118,672 1
+wait 0.8
+say …y sus envíos: acá, a la reverb || …and its own sends: here, to the reverb
+drag 131,595 131,550 1.1
+wait 3
+step
+say Cmd + z deshace todo, cables incluidos || Cmd + z undoes everything, cables included
+cam 728 450 1 1.4
+wait 1.8
+key M-z
+wait 0.7
+key M-z
+wait 0.7
+key M-z
+wait 2.2

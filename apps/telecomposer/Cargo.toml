@@ -1,0 +1,28 @@
+[package]
+name = "telecomposer"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+tele-core = { path = "../../crates/tele-core" }
+tele-dsp = { path = "../../crates/tele-dsp" }
+tele-engine = { path = "../../crates/tele-engine" }
+tele-link = { path = "../../crates/tele-link" }
+tele-ui = { path = "../../crates/tele-ui" }
+teletrack = { path = "../../machines/teletrack" }
+ratatui = "0.30.2"
+toml = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+teleplug = { version = "0.1.0", path = "../../crates/teleplug" }
+tele-fx = { version = "0.1.0", path = "../../plugins/tele-fx" }
+teleplug-wasm = { version = "0.1.0", path = "../../crates/teleplug-wasm" }
+teledrumz = { version = "0.1.0", path = "../../machines/teledrumz" }
+telefemme = { version = "0.1.0", path = "../../machines/telefemme" }
+teletaur = { version = "0.1.0", path = "../../machines/teletaur" }
+televst = { version = "0.1.0", path = "../../machines/televst" }
+tele-gfx = { version = "0.1.0", path = "../../crates/tele-gfx" }
+tele-vst = { version = "0.1.0", path = "../../crates/tele-vst" }
+
+[dev-dependencies]
+midir = "0.11.2"

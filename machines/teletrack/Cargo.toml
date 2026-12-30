@@ -1,0 +1,23 @@
+[package]
+name = "teletrack"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+tele-core = { path = "../../crates/tele-core" }
+tele-dsp = { path = "../../crates/tele-dsp" }
+tele-ui = { path = "../../crates/tele-ui" }
+tele-gfx = { path = "../../crates/tele-gfx" }
+ratatui = "0.30.2"
+rtrb = "0.4.1"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.3"
+teleplug = { version = "0.1.0", path = "../../crates/teleplug" }
+tele-vst = { version = "0.1.0", path = "../../crates/tele-vst" }
+timestretch = "0.17"
+ot-tools-io = "0.11.3"
+
+[dev-dependencies]
+tele-fx = { path = "../../plugins/tele-fx" }
+toml = "1.2.3"

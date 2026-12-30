@@ -1,0 +1,4 @@
+node_modules/
+.demo/
+downloads/*.dmg
+downloads/*.app

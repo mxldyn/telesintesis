@@ -1,0 +1,28 @@
+---
+title: APC40 mkII
+---
+
+With an Akai APC40 mkII plugged in, the composer takes it over on its own (there is no need to choose it anywhere, and it does not take up one of the project's MIDI ports) and drives its lights. On exit it leaves it as it was.
+
+For the composer, always:
+
+- **Faders 1-8 and MASTER**: the volume of mixer channels 1-8 and of the master.
+- **Buttons 1-8 (ACTIVATOR) and SOLO**: mute and solo for those channels. The number lit = the channel sounds.
+- **DEVICE ← →** (1 and 2): the previous and the next machine on the main screen. Inside the detail of a teletrack they step through its tracks: the eight audio ones and then the eight MIDI ones, wrapping around (in the other machines, they move to the neighbouring machine). With the PATTERNS view open, they move to the PATTERNS view of the neighbouring teletrack (machines that do not have that view are skipped).
+- **DETAIL VIEW** (8): the next view of the mixer, like `Tab`.
+- **CLIP/DEV. VIEW** (7): enters the detail of the chosen machine, or leaves it. Lit = inside.
+- **SESSION**: goes to the PATTERNS view of the chosen teletrack (it enters the machine if needed). Pressed again, it returns to its main view. Lit = PATTERNS is showing.
+- **PLAY**: play / stop.
+- **The TEMPO knob**: the global tempo, in steps of 1 bpm; with **SHIFT** held, in steps of 0.1.
+- **NUDGE −** and **NUDGE +**: like the `nudge −` `nudge +` keys of the small tempo window: while they are
+  held, the transport runs 3% slower or faster (with **SHIFT**, 1%).
+- **TRACK SELECTION 1-8**: chooses a mixer channel for the knobs (the same button again releases it). With a channel chosen, knobs 1, 2 and 3 are the low, mid and high of its equalizer, 4 is the pan, and 5 and 6 are sends A and B (the equalizer and the pan snap to the centre). Both rows of knobs do the same thing.
+
+For the chosen machine (the one on view or, on the main screen, the one with the focus; with the focus on the mixer, the last one that had it). With a teletrack:
+
+- **The pads**: the patterns, one row per bank (the first at the top) and eight per row. Pressing one switches to that pattern, like `Enter` in the grid (if it is playing, according to its change rule). Each pad carries the colour of its pattern: dimmed for those that have something, lit for the chosen one, pulsing for the one that is playing and blinking for the one that is queued. The **BANK SELECT** arrows scroll the grid: ← → between patterns 1-8 and 9-16, ↑ ↓ one bank at a time.
+- **CLIP STOP 1-8**: trigger slices 1-8 of the chosen track's sample (with no slices, 1 plays the whole sample). Lit where there is a slice; the one that is sounding blinks. The ← → arrows of BANK SELECT move on to slices 9-16 and to those that follow (the same arrows scroll the patterns of the grid). **STOP ALL CLIPS** stops whatever is sounding on that track.
+- **The knobs** (with no channel chosen with TRACK SELECTION): the eight DEVICE CONTROL knobs and the eight at the top move the eight knobs of the thumbnail (both rows do the same thing); the ring shows the value, and stays unlit on those that have nothing assigned.
+- **The A-B slider**: the crossfader.
+
+The colour of a pattern is chosen on its card (PATTERNS view, COLOR row; with several chosen it goes to all of them). It is saved with the project.

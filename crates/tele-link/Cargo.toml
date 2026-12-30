@@ -1,0 +1,10 @@
+[package]
+name = "tele-link"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+tele-engine = { path = "../tele-engine" }
+# Ableton Link (GPL v2 o posterior).
+rusty_link = "0.4.9"

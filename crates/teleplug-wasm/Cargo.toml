@@ -1,0 +1,13 @@
+[package]
+name = "teleplug-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+teleplug = { version = "0.1.0", path = "../teleplug" }
+wasmtime = { version = "51.0.1", default-features = false, features = ["cranelift", "runtime", "std"] }
+
+[dev-dependencies]
+tele-bitcrush = { path = "../../plugins/bitcrush" }
+wat = "1.264.0"

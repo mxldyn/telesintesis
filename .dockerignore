@@ -1,0 +1,8 @@
+# La única imagen del repositorio es la del sitio: sólo necesita `website/`
+# y el manual (de ahí sale la referencia).
+*
+!docs/MANUAL.md
+!website
+website/node_modules
+website/.demo
+website/downloads/*.app

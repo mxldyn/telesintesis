@@ -1,0 +1,30 @@
+---
+title: The patch bay
+---
+
+`Shift-Tab` from the composer (or `F3`) opens the patch bay: the back of the rack. There is one panel per
+machine, one for each audio interface in the system (with its name, its pairs of inputs and of outputs; those that are not open look unlit), one for the `CLOCK`, one per external machine and,
+at the bottom, the mixer: the inputs of its 16 channels above and its outputs below, with the master's (`MAIN`) at the end. The round metal jacks are audio (stereo) and the
+five-pin ones are MIDI.
+
+- **Running a cable**: drag from an output to an input (or the other way round). While dragging, the jacks
+  where it can go light up; the cable comes out in a random colour, hangs and swings until it comes to rest.
+  The colour is saved in the project.
+- **Pulling it out**: pull the plug that is in the input and drop it anywhere (or take it to another
+  input). `⌫` with the mouse over a jack pulls out all of its cables.
+- **One input, one cable** (audio or MIDI): the new one replaces the one that was there. An output can go to
+  several inputs. It is the same thing as the channel's input: what is changed here shows there.
+- **teletrack** has one output per audio track (`T1`…`T8`) besides `MAIN`. A track plugged into a
+  channel **stops sounding through `MAIN`**: it comes out only through its channel, with its track volume, pan and effects, so
+  that it is not heard twice. When unplugged it returns to `MAIN`.
+- **Mixer outputs**: `MAIN` always goes to a pair of interface outputs (it is changed by taking its plug
+  to another pair). A channel with no cable in its output goes to the master; plugged into a pair of the interface it goes
+  straight out through there, without passing through the master. Channels cannot be plugged into the master's pair.
+- **Cables belong to the interface they were made with.** If that interface is not there (it was unplugged, or the
+  project is opened on another computer), its cables are neither lost nor moved to whichever one is there: they stay saved in
+  the project, look unlit on that interface's panel and come back on their own when it is opened again. A
+  new cable in the same input (or in the same mixer output) replaces the saved one.
+- **MIDI**: each machine has `IN`, `OUT` and `THRU`. `OUT` is what the machine plays; `THRU` repeats what
+  arrives at its `IN` (this is how devices are chained). An external machine shows the `MIDI IN` and the `MIDI OUT` of its
+  ports. They are the same routes as in each machine's MIDI menu. A machine cannot be plugged into itself.
+- With the mouse over a jack, the bottom line says where it goes, and its cables stay lit above the rest.
