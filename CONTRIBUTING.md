@@ -134,9 +134,13 @@ don't translate them. New comments can be in either, and they explain why, not w
 GitHub runs these two checks on every pull request, and both must pass before it can be merged. Run them yourself first:
 
 ```sh
+rustup target add wasm32-unknown-unknown   # once: a test builds a WASM plugin
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
+
+GitHub runs them on Linux, so it does not check the code that is only for macOS (loading VSTs and their windows). If you
+change that code, run both on a Mac and say so in the pull request.
 
 **Commits** name the crates they touch and say what changes for whoever uses it:
 

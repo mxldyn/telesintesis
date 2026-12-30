@@ -1,9 +1,14 @@
 //! Prueba a mano de la ventana: `window <bundle> [segundos]`.
+#[cfg(target_os = "macos")]
 use objc2::runtime::AnyObject;
+#[cfg(target_os = "macos")]
 use objc2::{class, msg_send};
+#[cfg(target_os = "macos")]
 use std::path::Path;
+#[cfg(target_os = "macos")]
 use tele_vst::{Plugin, scan};
 
+#[cfg(target_os = "macos")]
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let secs: f32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(3.0);
@@ -36,3 +41,7 @@ fn main() {
         println!("closed");
     }
 }
+
+/// La ventana de un plugin es, por ahora, sólo de macOS.
+#[cfg(not(target_os = "macos"))]
+fn main() {}

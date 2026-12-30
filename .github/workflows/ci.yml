@@ -1,6 +1,10 @@
 # Lo que tiene que pasar cada pull request antes de entrar en `main`: los
-# tests y clippy sin avisos. El nombre `tests and clippy` es el que pide la
-# protección de la rama: si cambia acá, hay que cambiarlo allá.
+# tests y clippy sin avisos. Los nombres `tests` y `clippy` son los que pide
+# la protección de la rama: si cambian acá, hay que cambiarlos allá.
+#
+# Corre en Linux porque a GitHub le faltan máquinas macOS y las corridas se
+# cancelaban sin empezar. Lo que es sólo de macOS (la ventana y la carga de
+# los VST) no se comprueba acá: quien lo toca, lo prueba en una Mac.
 name: ci
 
 on:
@@ -21,11 +25,9 @@ env:
   RUST: '1.100.1'
 
 jobs:
-  # Un solo trabajo: a GitHub a veces le faltan máquinas macOS, y pedir dos
-  # por pull request duplica la espera.
-  checks:
-    name: tests and clippy
-    runs-on: macos-15
+  tests:
+    name: tests
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -34,9 +36,23 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: checks-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          key: tests-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: sudo apt-get update -q && sudo apt-get install -yq libasound2-dev cmake libclang-dev
+      - run: rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown && rustup default "$RUST"
+      - run: cargo test --workspace --locked --no-fail-fast
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: clippy-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: sudo apt-get update -q && sudo apt-get install -yq libasound2-dev cmake libclang-dev
       - run: rustup toolchain install "$RUST" --profile minimal --component clippy && rustup default "$RUST"
-      - run: cargo test --workspace --locked
-      # Aunque fallen los tests: que quien manda el cambio vea todo de una vez.
-      - if: success() || failure()
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings

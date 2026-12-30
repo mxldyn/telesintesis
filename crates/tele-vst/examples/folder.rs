@@ -1,8 +1,11 @@
 //! Prueba a mano del diálogo de carpeta: `folder [segundos]` (con segundos,
 //! se cancela solo).
+#[cfg(target_os = "macos")]
 use objc2::runtime::AnyObject;
+#[cfg(target_os = "macos")]
 use objc2::{class, msg_send, sel};
 
+#[cfg(target_os = "macos")]
 fn main() {
     let secs: Option<f64> = std::env::args().nth(1).and_then(|s| s.parse().ok());
     unsafe {
@@ -16,3 +19,7 @@ fn main() {
     }
     println!("{:?}", tele_vst::choose_folder(Some(std::path::Path::new("/Library/Audio/Plug-Ins"))));
 }
+
+/// La ventana de un plugin es, por ahora, sólo de macOS.
+#[cfg(not(target_os = "macos"))]
+fn main() {}
