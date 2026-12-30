@@ -46,9 +46,9 @@ Around the machines there are:
 - **APC40 mkII** support, with its lights.
 - **An interface in English and Spanish.**
 
-telesintesis is under active development. It is developed and published for macOS on Apple Silicon. The code is meant to
-build on Linux and Windows too, but nobody has properly tested it there, and VST hosting is macOS only. Reports from those
-systems are one of the [most useful contributions](#contribute) you can make.
+telesintesis is under active development. It is developed and published for macOS on Apple Silicon. It also builds
+on Linux, where every change runs the tests, but nobody has properly used it there. Windows is untested, and VST hosting is
+macOS only. Reports from those systems are one of the [most useful contributions](#contribute) you can make.
 
 ## Install
 
