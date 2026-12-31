@@ -44,7 +44,7 @@ Around the machines there are:
 - **Sync** with MIDI clock and Ableton Link, and MIDI over the local network.
 - **Octatrack projects**, imported and exported.
 - **APC40 mkII** support, with its lights.
-- **Eight colour palettes**, dark and light, and an interface in English and Spanish.
+- **Nine colour palettes**, dark and light, and an interface in English and Spanish.
 
 telesintesis is under active development. It is developed and published for macOS on Apple Silicon. It also builds
 on Linux, where every change runs the tests, but nobody has properly used it there. Windows is untested, and VST hosting is

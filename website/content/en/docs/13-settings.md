@@ -56,7 +56,7 @@ This is the number of frames per block requested from the interface: `auto` (wha
 
 ## Colors
 
-Under **color palette**, at the bottom left, there are eight swatches. Click one and the whole interface changes right away:
+Under **color palette**, at the bottom left, there are nine swatches. Click one and the whole interface changes right away:
 
 | Palette | What it looks like |
 |---|---|
@@ -68,10 +68,11 @@ Under **color palette**, at the bottom left, there are eight swatches. Click one
 | paper | light and warm, with teal ink |
 | mist | light and cool, with blue ink |
 | high contrast | black, white and full colors |
+| monochrome | grays only, from black to white |
 
 ![The "paper" palette, with the settings sheet open.](/img/shots/en/config-paleta.png)
 
-Each color means the same in all of them: what's lit, MIDI, loops, solo and what's recording can always be told apart. This guide names them as they look in graphite.
+Each color means the same in all of them: what's lit, MIDI, loops, solo and what's recording can always be told apart (in monochrome, by how bright it is). This guide names them as they look in graphite.
 
 > **Tip:** to play in bright light, try one of the two light ones or high contrast.
 

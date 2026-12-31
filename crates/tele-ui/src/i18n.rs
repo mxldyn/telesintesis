@@ -261,6 +261,7 @@ const TABLE: &[(&str, [&str; 2])] = &[
     ("palette.graphite", ["graphite", "grafito"]),
     ("palette.midnight", ["midnight", "medianoche"]),
     ("palette.mist", ["mist", "niebla"]),
+    ("palette.mono", ["monochrome", "monocromo"]),
     ("palette.paper", ["paper", "papel"]),
     ("palette.petrol", ["petrol", "petróleo"]),
     ("palette.wine", ["wine", "vino"]),

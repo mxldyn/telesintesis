@@ -27,9 +27,9 @@ sample rate) and is saved automatically.
   audio one, and the heavy background jobs (stretching samples, reading them) run in the background.
 - **Cue**: the pair of physical outputs it leaves through and its level (0–127, 100 =
   unity; click, drag or wheel on the bar).
-- **COLOR PALETTE**: the colours of the whole interface. There are eight, each with its swatch:
-  graphite (the factory one), petrol, midnight, forest, wine, paper and mist (the two light ones) and
-  high contrast. Above the swatches you read the name of the one in use, or of the one that has the
+- **COLOR PALETTE**: the colours of the whole interface. There are nine, each with its swatch:
+  graphite (the factory one), petrol, midnight, forest, wine, paper and mist (the two light ones),
+  high contrast and monochrome (greys only: there, things are told apart by how bright they are). Above the swatches you read the name of the one in use, or of the one that has the
   focus. Each colour means the same in all of them; this manual names them as they look in graphite
   (what is lit, sky blue; MIDI, violet; loops, coral). The patch bay cables, the colours given to
   patterns and the lights of the APC40 do not change.

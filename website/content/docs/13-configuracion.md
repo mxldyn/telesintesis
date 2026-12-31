@@ -56,7 +56,7 @@ Son los cuadros por bloque que se le piden a la interfaz: `auto` (los que tenga)
 
 ## Los colores
 
-En **paleta de colores**, abajo a la izquierda, hay ocho muestras. Tocá una y toda la interfaz cambia en el momento:
+En **paleta de colores**, abajo a la izquierda, hay nueve muestras. Tocá una y toda la interfaz cambia en el momento:
 
 | Paleta | Cómo es |
 |---|---|
@@ -68,10 +68,11 @@ En **paleta de colores**, abajo a la izquierda, hay ocho muestras. Tocá una y t
 | papel | clara y cálida, con tinta verde azulada |
 | niebla | clara y fría, con tinta azul |
 | alto contraste | negro, blanco y colores plenos |
+| monocromo | sólo grises, del negro al blanco |
 
 ![La paleta «papel», con la hoja de configuración abierta.](/img/shots/config-paleta.png)
 
-Cada color significa lo mismo en todas: lo encendido, lo MIDI, los loops, el solo y lo que graba se distinguen siempre. Esta guía los nombra como se ven en grafito.
+Cada color significa lo mismo en todas: lo encendido, lo MIDI, los loops, el solo y lo que graba se distinguen siempre (en monocromo, por su claridad). Esta guía los nombra como se ven en grafito.
 
 > **Idea:** para tocar con mucha luz, probá una de las dos claras o la de alto contraste.
 

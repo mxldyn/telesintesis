@@ -747,7 +747,7 @@ fn lfo_index(n: usize, field: usize) -> usize {
 }
 /// Teclas del piano que quedan fuera de la escala elegida.
 fn key_out() -> (u32, u32) {
-    (0x7b929b, 0x35505c)
+    (0x8c8c8c, 0x474747)
 }
 /// Las otras notas del acorde, un tono más oscuro que la principal.
 fn key_chord() -> u32 {
@@ -5185,7 +5185,7 @@ impl TeletrackUi {
                 let n = n as i32;
                 let outside = key != 0 && quantize(n, key, scale) != n;
                 let plain = match (black, outside) {
-                    (false, false) => 0xdbe9e8,
+                    (false, false) => 0xe4e4e4,
                     // Las negras, oscuras también en una paleta clara.
                     (true, false) => if skin::is_light() { tok::ink() } else { tok::frame() },
                     (false, true) => key_out().0,

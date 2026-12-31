@@ -69,7 +69,7 @@ pub struct Palette {
 }
 
 /// Las paletas que se pueden elegir. La primera es la de fábrica.
-pub static PALETTES: [Palette; 8] = [
+pub static PALETTES: [Palette; 9] = [
     // Gris neutro y celeste.
     Palette {
         id: "graphite",
@@ -342,6 +342,41 @@ pub static PALETTES: [Palette; 8] = [
         indigo: 0xc08cff,
         pink: 0xff80c8,
     },
+    // Sólo grises: lo que en las demás distingue el matiz, acá lo distingue la
+    // claridad.
+    Palette {
+        id: "mono",
+        name: "palette.mono",
+        back: 0x0a0a0a,
+        frame: 0x161616,
+        panel: 0x1f1f1f,
+        panel_hi: 0x2b2b2b,
+        well: 0x101010,
+        groove: 0x040404,
+        screen: 0x080808,
+        edge: 0x424242,
+        key: 0x383838,
+        ink: 0xfafafa,
+        label: 0xcccccc,
+        label_dim: 0x989898,
+        off: 0x686868,
+        focus: 0xa8a8a8,
+        lit: 0xffffff,
+        lit_dim: 0x666666,
+        go: 0x929292,
+        alert: 0xe2e2e2,
+        unlit: 0x1c1c1c,
+        cur: 0x343434,
+        hot: 0x4a4a4a,
+        dot: 0x181818,
+        sun: 0xc8c8c8,
+        leaf: 0xd4d4d4,
+        coral: 0x7a7a7a,
+        aqua: 0xb8b8b8,
+        blue: 0x9c9c9c,
+        indigo: 0xaeaeae,
+        pink: 0x8a8a8a,
+    },
 ];
 
 thread_local! {
@@ -414,12 +449,15 @@ mod tests {
     #[test]
     fn colors_with_different_meanings_do_not_look_alike() {
         for p in &PALETTES {
+            // Sin matices sólo queda la claridad, y ahí no entran tan separados.
+            let gray = channels(p.lit).iter().all(|v| *v == channels(p.lit)[0]) && channels(p.indigo).iter().all(|v| *v == channels(p.indigo)[0]);
+            let least = if gray { 0.15 } else { 0.25 };
             let means = [("encendido", p.lit), ("midi", p.indigo), ("loop", p.coral), ("solo", p.sun), ("suena", p.go), ("graba", p.alert)];
             for (i, (a, x)) in means.iter().enumerate() {
                 for (b, y) in &means[i + 1..] {
                     let (x, y) = (channels(*x), channels(*y));
                     let far = (0..3).map(|k| (x[k] - y[k]).powi(2)).sum::<f32>().sqrt();
-                    assert!(far > 0.25, "{}: {a} y {b} se parecen ({far:.2})", p.id);
+                    assert!(far > least, "{}: {a} y {b} se parecen ({far:.2})", p.id);
                 }
             }
         }

@@ -226,7 +226,7 @@ const VST_RESCAN: usize = 3;
 /// Las partes de la columna de la izquierda (las primeras de [`ORDER`]).
 const LEFT_SECS: usize = 7;
 /// El ancho de la muestra de una paleta.
-const SWATCH_W: i32 = 62;
+const SWATCH_W: i32 = 54;
 /// Las partes que son listas, en el orden de `top` y de `Zones::lists`.
 const LISTS: [Sec; 4] = [Sec::Output, Sec::Input, Sec::ClockOut, Sec::ClockIn];
 /// Filas a la vista de cada lista de interfaces (con más, la lista corre).
@@ -444,8 +444,8 @@ fn draw_swatch(c: &mut Canvas, r: Rect, p: &palettes::Palette, worn: bool) {
     skin::round_fill(c, r, 3, p.panel);
     let glass = Rect { x: r.x + 6, y: r.y + 5, w: r.w - 12, h: r.h - 10 };
     c.rect(glass.x, glass.y, glass.w, glass.h, p.screen);
-    for (k, (color, w)) in [(p.lit, 20), (p.indigo, 10), (p.coral, 6)].into_iter().enumerate() {
-        c.rect(glass.x + 4 + [0, 23, 36][k], glass.y + 3, w, 4, color);
+    for (k, (color, w)) in [(p.lit, 17), (p.indigo, 8), (p.coral, 5)].into_iter().enumerate() {
+        c.rect(glass.x + 4 + [0, 20, 31][k], glass.y + 3, w, 4, color);
     }
     skin::round_frame(c, r, 3, if worn { tok::ink() } else { tok::edge() });
 }

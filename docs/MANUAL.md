@@ -724,9 +724,9 @@ frecuencia) y se guarda solo.
   de audio, y los trabajos pesados de fondo (estirar samples, leerlos) en segundo plano.
 - **Escucha (CUE)**: el par de salidas físicas por donde sale y su nivel (0–127, 100 =
   unidad; clic, arrastre o rueda sobre la barra).
-- **PALETA DE COLORES**: los colores de toda la interfaz. Hay ocho, cada una con su muestra:
-  grafito (la de fábrica), petróleo, medianoche, bosque, vino, papel y niebla (las dos claras) y
-  alto contraste. Arriba de las muestras se lee el nombre de la puesta, o el de la que tiene el
+- **PALETA DE COLORES**: los colores de toda la interfaz. Hay nueve, cada una con su muestra:
+  grafito (la de fábrica), petróleo, medianoche, bosque, vino, papel y niebla (las dos claras),
+  alto contraste y monocromo (sólo grises: ahí las cosas se distinguen por su claridad). Arriba de las muestras se lee el nombre de la puesta, o el de la que tiene el
   foco. Cada color significa lo mismo en todas; este manual los nombra como se ven en grafito
   (lo encendido, celeste; lo MIDI, violeta; los loops, coral). No cambian los cables de la patchera,
   los colores que se les ponen a los patterns ni las luces del APC40.
