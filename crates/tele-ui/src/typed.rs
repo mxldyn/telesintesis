@@ -59,13 +59,13 @@ impl Field {
         let fw = (text_w(&inside) + 20).max(56).min(max_w);
         let r = Rect { x: cx - fw / 2, y: top, w: fw, h };
         skin::screen(c, r);
-        skin::round_frame(c, r, 2, tok::FOCUS);
+        skin::round_frame(c, r, 2, tok::focus());
         if self.untouched {
             let tw = text_w(shown) + 4;
-            c.rect(cx - tw / 2, top + 2, tw, h - 4, skin::CUR);
-            text_c(c, cx, top + 2, shown, tok::LIT);
+            c.rect(cx - tw / 2, top + 2, tw, h - 4, skin::cur());
+            text_c(c, cx, top + 2, shown, tok::lit());
         } else {
-            c.text(cx - text_w(&inside) / 2, top + 2, &inside, tok::LIT);
+            c.text(cx - text_w(&inside) / 2, top + 2, &inside, tok::lit());
         }
     }
 }

@@ -97,7 +97,7 @@ la pista y no sólo sobre el deslizador. La pista cuyo nivel se toca pasa a ser 
 vista, el cursor va a su `VOL`: la perilla se mueve junto con el deslizador. La línea de abajo dice el valor. Con el
 deslizador tocado (un clic en él), `⌫` lo vuelve a su valor inicial (100).
 
-La luz de la esquina de cada pista la mutea (encendida, menta en las de audio e índigo en las MIDI = suena; apagada = muteada); **`⌘`+clic la pone en solo**: se callan todas las demás. `⌘`+clic en
+La luz de la esquina de cada pista la mutea (encendida, celeste en las de audio y violeta en las MIDI = suena; apagada = muteada); **`⌘`+clic la pone en solo**: se callan todas las demás. `⌘`+clic en
 otra la suma al grupo (sin sacar a la primera), así se arman grupos de pistas en solo, y en una que ya está la saca. El
 su luz queda amarilla en las del grupo y apagada en las que calla el solo; al sacar la última vuelven los
 mutes que había (el solo no se guarda con el proyecto). En modo solo, un clic simple en cualquiera de esas luces sale del
@@ -481,7 +481,7 @@ pasos comparten lo que no cambió, así que cada uno cuesta sólo lo que se edit
 
 **La miniatura de teletrack** (en el lienzo de máquinas) se maneja con el ratón, como el frente de un Octatrack: ocho
 botones de pista (T1–T4 a la izquierda, T5–T8 a la derecha); un clic elige la pista, `⌘`+clic (o su número, `1`…`8`, en el teclado) la
-mutea o la desmutea y `Shift`+clic la pone en solo (la elegida queda apretada; encendida lleva la luz menta (índigo en las MIDI); muteada, la luz y la leyenda apagadas; en solo, la luz amarilla); `MIDI` pasa los ocho botones a las pistas MIDI (M1–M8) y vuelve. Un botón se enciende con cada
+mutea o la desmutea y `Shift`+clic la pone en solo (la elegida queda apretada; encendida lleva la luz celeste (violeta en las MIDI); muteada, la luz y la leyenda apagadas; en solo, la luz amarilla); `MIDI` pasa los ocho botones a las pistas MIDI (M1–M8) y vuelve. Un botón se enciende con cada
 trig de su pista. La pantalla del medio muestra el pattern que suena (y, titilando, el que está en cola), los niveles de
 lo que **entra** (`IN`) y **sale** (`OUT`) del canal, y la onda del sample de la pista elegida (o de su slice, si tiene
 `SLIC`, o el slice que está sonando, también si se lo toca con el teclado) o, si es MIDI, el roll de sus trigs, con una línea que marca por dónde pasa. En la cabecera, al lado de la luz del matiz de la máquina que mutea el canal, una índigo calla todo el MIDI de la máquina (apagada = callado; es la misma llave de la ventana). A la izquierda: `MIDI`, el **transporte de la máquina** (grabar, play y stop, como en el Octatrack: stop detiene su secuenciador aunque el del host siga, y play lo arranca desde el principio del pattern en el próximo compás del host —mientras espera, titila—; con el host detenido, arranca con él; grabar, ver **Grabar** más abajo), `BANK` y `PTN` (el banco y el pattern que suenan los dice la pantalla), y `<` y `>`, que van al pattern
@@ -501,7 +501,7 @@ aprietan con un clic y quedan apretadas (otro clic en la misma, o `Esc`, las sue
   pasan a ser sus patterns.
 
 A la derecha hay **ocho perillas** (`A`…`H`) que mueven lo que les asignes de cualquier pista: en la ventana de
-teletrack, doble clic en una perilla abre un menú con las ocho y lo que tiene cada una (la fila bajo el ratón queda apretada, en menta); un clic en una fila la asigna
+teletrack, doble clic en una perilla abre un menú con las ocho y lo que tiene cada una (la fila bajo el ratón queda apretada, en celeste); un clic en una fila la asigna
 (en la que ya la tiene, la suelta), y la última fila vuelve la perilla a su valor inicial. Un parámetro va en una sola
 perilla, y las asignaciones son de cada part (se guardan con ella; las de un proyecto de antes valen para todas). La perilla asignada lleva su letra al lado en la ventana; en la miniatura muestra el nombre del parámetro y, en
 la esquina, el número de su pista. Se arrastran (hacia arriba o a la derecha suben; mientras tanto se lee el valor
@@ -724,6 +724,12 @@ frecuencia) y se guarda solo.
   de audio, y los trabajos pesados de fondo (estirar samples, leerlos) en segundo plano.
 - **Escucha (CUE)**: el par de salidas físicas por donde sale y su nivel (0–127, 100 =
   unidad; clic, arrastre o rueda sobre la barra).
+- **PALETA DE COLORES**: los colores de toda la interfaz. Hay ocho, cada una con su muestra:
+  grafito (la de fábrica), petróleo, medianoche, bosque, vino, papel y niebla (las dos claras) y
+  alto contraste. Arriba de las muestras se lee el nombre de la puesta, o el de la que tiene el
+  foco. Cada color significa lo mismo en todas; este manual los nombra como se ven en grafito
+  (lo encendido, celeste; lo MIDI, violeta; los loops, coral). No cambian los cables de la patchera,
+  los colores que se les ponen a los patterns ni las luces del APC40.
 - **MIDI CLOCK OUT** (columna de la derecha): los puertos de salida a los que va el MIDI
   clock del composer (24 ppq con start/stop); se marcan de a varios. Un puerto marcado que
   no está conectado sigue en la lista, para poder quitarlo.

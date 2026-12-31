@@ -326,13 +326,17 @@ impl Patch {
     }
 }
 
+/// El hueco de un conector: los jacks son de metal y plástico negro en
+/// cualquier paleta.
+const HOLE: u32 = 0x081015;
+
 /// El jack de audio: la tuerca, el cuello y el agujero.
 fn audio_jack(c: &mut Canvas, x: f32, y: f32) {
     disc(c, x, y + 1.0, 12.0, 0x000000, 0.5);
     disc(c, x, y, 11.0, 0x4a626c, 1.0);
     disc(c, x - 0.8, y - 0.8, 9.6, 0xa3b9bf, 1.0);
     disc(c, x, y, 8.0, 0x5b757d, 1.0);
-    disc(c, x, y, 6.0, tok::GROOVE, 1.0);
+    disc(c, x, y, 6.0, HOLE, 1.0);
     disc(c, x, y, 4.0, 0x000000, 1.0);
 }
 
@@ -341,7 +345,7 @@ fn midi_jack(c: &mut Canvas, x: f32, y: f32) {
     disc(c, x, y + 1.0, 13.0, 0x000000, 0.5);
     disc(c, x, y, 12.0, 0x4a626c, 1.0);
     disc(c, x - 0.6, y - 0.6, 11.0, 0x8ba2a9, 1.0);
-    disc(c, x, y, 9.8, tok::GROOVE, 1.0);
+    disc(c, x, y, 9.8, HOLE, 1.0);
     for k in 0..5 {
         let a = std::f32::consts::PI * k as f32 / 4.0;
         disc(c, x + 6.0 * a.cos(), y + 6.0 * a.sin(), 1.3, 0x86a0a6, 1.0);
@@ -353,8 +357,8 @@ fn midi_jack(c: &mut Canvas, x: f32, y: f32) {
 fn plug(c: &mut Canvas, x: f32, y: f32, midi: bool, color: u32) {
     if midi {
         disc(c, x + 1.0, y + 2.0, 11.0, 0x000000, 0.45);
-        disc(c, x, y, 10.2, tok::FRAME, 1.0);
-        disc(c, x - 0.6, y - 0.6, 8.8, tok::KEY, 1.0);
+        disc(c, x, y, 10.2, tok::frame(), 1.0);
+        disc(c, x - 0.6, y - 0.6, 8.8, tok::key(), 1.0);
         ring(c, x, y, 7.0, 2.0, color, 1.0);
         disc(c, x, y, 2.6, color, 1.0);
     } else {
@@ -408,10 +412,10 @@ impl App {
             }
             if !jacks.is_empty() {
                 let live = jacks.iter().any(|(j, _)| !matches!(j, Jack::Idle(_)));
-                io.push((p.name.chars().take(28).collect::<String>().to_uppercase(), if live { tok::LIT } else { tok::OFF }, jacks));
+                io.push((p.name.chars().take(28).collect::<String>().to_uppercase(), if live { tok::lit() } else { tok::off() }, jacks));
             }
         }
-        io.push(("CLOCK".into(), tok::LIT, vec![(Jack::MidiOut(setup::CLOCK.into()), "MIDI OUT".into())]));
+        io.push(("CLOCK".into(), tok::lit(), vec![(Jack::MidiOut(setup::CLOCK.into()), "MIDI OUT".into())]));
         for e in &self.setup.external {
             let mut jacks = Vec::new();
             if e.audio_in.is_some() {
@@ -425,7 +429,7 @@ impl App {
                 jacks.push((Jack::MidiOut(e.name.clone()), "MIDI OUT".to_string()));
             }
             if !jacks.is_empty() {
-                io.push((e.name.chars().take(22).collect::<String>().to_uppercase(), col::FG, jacks));
+                io.push((e.name.chars().take(22).collect::<String>().to_uppercase(), col::fg(), jacks));
             }
         }
         let width = |p: &IoPanel| (p.2.len() as i32 * PITCH_IO + 20).max(skin::spaced_w(&p.0, 1) + 24 + 18);
@@ -495,7 +499,7 @@ impl App {
             spots.push(Spot { jack: Jack::ChanOut(ch), x, y: out_y, label: format!("{:02}", ch + 1), over: String::new() });
         }
         spots.push(Spot { jack: Jack::ChanOut(MASTER), x: x0 + pitch / 2 + CHANNELS as i32 * pitch, y: out_y, label: "MAIN".into(), over: String::new() });
-        panels.push(Panel { r: mixer, title: "MIXER".into(), color: tok::INK, plate: true, groups: vec![(x0 + 4, 6, "CHANNEL INPUTS"), (x0 + 4, out_y - mixer.y - 42, "OUTPUTS")] });
+        panels.push(Panel { r: mixer, title: "MIXER".into(), color: tok::ink(), plate: true, groups: vec![(x0 + 4, 6, "CHANNEL INPUTS"), (x0 + 4, out_y - mixer.y - 42, "OUTPUTS")] });
         Bay { panels, spots, floor: (h - 28) as f32 }
     }
 
@@ -739,10 +743,10 @@ impl App {
         let (mx, my) = self.patch.mouse;
         let hover = bay.at(mx, my).map(|s| s.jack.clone());
 
-        c.fill(col::BG);
+        c.fill(col::bg());
         for y in (40..h - 24).step_by(16) {
             for x in (16..w - 8).step_by(16) {
-                c.pixel(x, y, col::DOT);
+                c.pixel(x, y, col::dot());
             }
         }
         for p in &bay.panels {
@@ -751,20 +755,20 @@ impl App {
             skin::panel(c, r);
             // Los tornillos del rack.
             for (sx, sy) in [(r.x + 7, r.y + 7), (r.x + r.w - 8, r.y + 7), (r.x + 7, r.y + r.h - 8), (r.x + r.w - 8, r.y + r.h - 8)] {
-                disc(c, sx as f32, sy as f32, 3.2, tok::GROOVE, 1.0);
-                disc(c, sx as f32, sy as f32, 2.4, tok::KEY, 1.0);
-                c.rect(sx - 2, sy, 5, 1, tok::GROOVE);
+                disc(c, sx as f32, sy as f32, 3.2, tok::groove(), 1.0);
+                disc(c, sx as f32, sy as f32, 2.4, tok::key(), 1.0);
+                c.rect(sx - 2, sy, 5, 1, tok::groove());
             }
             if p.plate {
                 c.rect(r.x + 16, r.y + 14, 3, r.h - 28, p.color);
-                skin::spaced(c, r.x + 26, r.y + r.h / 2 - 8, &p.title, 1, tok::INK);
-                c.rect(r.x + PLATE - 8, r.y + 10, 1, r.h - 20, skin::RULE);
+                skin::spaced(c, r.x + 26, r.y + r.h / 2 - 8, &p.title, 1, tok::ink());
+                c.rect(r.x + PLATE - 8, r.y + 10, 1, r.h - 20, skin::rule());
             } else {
                 c.rect(r.x + 16, r.y + 8, 3, 12, p.color);
-                skin::spaced(c, r.x + 24, r.y + 6, &p.title, 1, if p.color == tok::OFF { tok::OFF } else { tok::INK });
+                skin::spaced(c, r.x + 24, r.y + 6, &p.title, 1, if p.color == tok::off() { tok::off() } else { tok::ink() });
             }
             for (x, dy, legend) in &p.groups {
-                c.text_small(*x, r.y + dy, legend, tok::OFF);
+                c.text_small(*x, r.y + dy, legend, tok::off());
             }
         }
         let dragging = self.patch.drag.as_ref().map(|d| d.fixed.clone());
@@ -773,18 +777,18 @@ impl App {
             // Dónde puede ir la punta que está en la mano.
             let target = dragging.as_ref().is_some_and(|d| d.fits(&s.jack));
             if target {
-                ring(c, x, y, 15.0, 2.0, tok::LIT, if hover.as_ref() == Some(&s.jack) { 1.0 } else { 0.35 });
+                ring(c, x, y, 15.0, 2.0, tok::lit(), if hover.as_ref() == Some(&s.jack) { 1.0 } else { 0.35 });
             } else if dragging.is_none() && hover.as_ref() == Some(&s.jack) {
-                ring(c, x, y, 15.0, 2.0, tok::INK, 0.7);
+                ring(c, x, y, 15.0, 2.0, tok::ink(), 0.7);
             }
             if s.jack.midi() { midi_jack(c, x, y) } else { audio_jack(c, x, y) }
             let idle = s.jack.class().is_none();
             if idle {
-                disc(c, x, y, 13.0, tok::PANEL, 0.6);
+                disc(c, x, y, 13.0, tok::panel(), 0.6);
             }
-            small_c(c, s.x, s.y - 28, &s.label, if idle || (dragging.is_some() && !target) { tok::OFF } else { tok::LABEL });
+            small_c(c, s.x, s.y - 28, &s.label, if idle || (dragging.is_some() && !target) { tok::off() } else { tok::label() });
             if !s.over.is_empty() {
-                small_c(c, s.x, s.y - 41, &s.over, tok::LABEL_DIM);
+                small_c(c, s.x, s.y - 41, &s.over, tok::label_dim());
             }
         }
 
@@ -828,7 +832,7 @@ impl App {
         // Los que no son del jack que se mira quedan atrás, apagados.
         for pass in [false, true] {
             for (_, bob, a, b, midi, color, lit) in lines.iter().filter(|l| l.6 == pass) {
-                let color = if *lit { *color } else { skin::mix(*color, col::BG, 0.72) };
+                let color = if *lit { *color } else { skin::mix(*color, col::bg(), 0.72) };
                 patch.cable(c, &curve(*a, bob.pos, *b), *midi, color, false);
                 plug(c, a.0, a.1, *midi, color);
                 plug(c, b.0, b.1, *midi, color);
@@ -871,7 +875,7 @@ impl App {
             }
             _ => t("hint.patch").to_string(),
         };
-        text(c, 12, h - 18, &hint, if hover.is_some() && dragging.is_none() { tok::LABEL } else { tok::LABEL_DIM });
+        text(c, 12, h - 18, &hint, if hover.is_some() && dragging.is_none() { tok::label() } else { tok::label_dim() });
     }
 }
 

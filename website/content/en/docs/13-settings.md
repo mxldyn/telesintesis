@@ -10,7 +10,7 @@ The global settings fit on a single sheet. They don't belong to the project: the
 
 Click the **config** button in the top bar, or press `⌘;` (also `⌘,`) from any screen. If something was open on top, it closes.
 
-![The settings sheet: audio on the left; MIDI clock, the metronome and VST plugins on the right.](/img/shots/en/config-hoja.png)
+![The settings sheet: audio and the color palette on the left; MIDI clock, the metronome and VST plugins on the right.](/img/shots/en/config-hoja.png)
 
 Two things to know before you touch anything:
 
@@ -53,6 +53,27 @@ This is the number of frames per block requested from the interface: `auto` (wha
 - **cue level**: 0 to 127; 100 is unity. Click, drag or scroll over the bar to move it.
 
 > **Tip:** with an interface that has four outputs or more, send the cue to a different pair from the master and you get pre-listening in your headphones.
+
+## Colors
+
+Under **color palette**, at the bottom left, there are eight swatches. Click one and the whole interface changes right away:
+
+| Palette | What it looks like |
+|---|---|
+| graphite | the factory one: neutral gray and sky blue |
+| petrol | petrol blue and mint |
+| midnight | dark violet and pink |
+| forest | dark green and lime |
+| wine | burgundy and peach |
+| paper | light and warm, with teal ink |
+| mist | light and cool, with blue ink |
+| high contrast | black, white and full colors |
+
+![The "paper" palette, with the settings sheet open.](/img/shots/en/config-paleta.png)
+
+Each color means the same in all of them: what's lit, MIDI, loops, solo and what's recording can always be told apart. This guide names them as they look in graphite.
+
+> **Tip:** to play in bright light, try one of the two light ones or high contrast.
 
 ## The metronome
 

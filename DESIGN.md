@@ -215,7 +215,7 @@ Decisiones tomadas con los mockups 01–03:
   salida física); un canal es retorno si recibe envíos. De fábrica todos mandan el envío A al
   15 (reverb) y el B al 16 (delay), y el delay puede mandarse a la reverb.
 - **Una máquina entra por su salida estéreo principal**; teletrack además ofrece pistas sueltas.
-- **Un color por máquina**, repetido en la etiqueta de su canal; menta = foco y selección.
+- **Un color por máquina**, repetido en la etiqueta de su canal; celeste = foco y selección.
 - **Multilenguaje:** todos los textos salen de una tabla por idioma con claves (inglés primero;
   después español, francés, alemán, italiano; si falta una clave se usa la inglesa). Los nombres
   de máquinas y las etiquetas cortas de parámetros (FREQ, RESO…) no se traducen. El diseño no

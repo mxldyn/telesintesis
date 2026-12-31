@@ -126,7 +126,7 @@ function layout({ site, alt, title, description, path, body, wide = false }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(full)}</title>
 <meta name="description" content="${esc(description || t.description)}">
-<meta name="theme-color" content="#0b151b">
+<meta name="theme-color" content="#121314">
 <link rel="alternate" hreflang="es" href="${esc(es)}">
 <link rel="alternate" hreflang="en" href="${esc(en)}">
 <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">

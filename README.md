@@ -44,7 +44,7 @@ Around the machines there are:
 - **Sync** with MIDI clock and Ableton Link, and MIDI over the local network.
 - **Octatrack projects**, imported and exported.
 - **APC40 mkII** support, with its lights.
-- **An interface in English and Spanish.**
+- **Eight colour palettes**, dark and light, and an interface in English and Spanish.
 
 telesintesis is under active development. It is developed and published for macOS on Apple Silicon. It also builds
 on Linux, where every change runs the tests, but nobody has properly used it there. Windows is untested, and VST hosting is
@@ -141,7 +141,7 @@ The audio half never allocates, locks or touches the disk. Most of our rules fol
 | `crates/tele-core` | the `Machine` trait, transport and MIDI types |
 | `crates/tele-engine` | the audio engine: mixer, MIDI router, clock, audio and MIDI ports |
 | `crates/tele-ui` | the `MachineUi` trait and the interface texts (`i18n.rs`) |
-| `crates/tele-gfx` | the CPU-drawn canvas, fonts, controls (`skin.rs`) and window |
+| `crates/tele-gfx` | the CPU-drawn canvas, fonts, controls (`skin.rs`), colour palettes (`palettes.rs`) and window |
 | `crates/tele-dsp` | samples and voices |
 | `crates/tele-link` | Ableton Link |
 | `crates/tele-vst` | the VST 2 and VST 3 host |

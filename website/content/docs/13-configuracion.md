@@ -10,7 +10,7 @@ La configuración general es una sola hoja. No es del proyecto: vale para todos.
 
 Tocá el botón **config** de la barra de arriba, o `⌘;` (también `⌘,`) desde cualquier pantalla. Si había algo abierto encima, lo cierra.
 
-![La hoja de configuración: a la izquierda el audio; a la derecha el MIDI clock, el metrónomo y los plugins VST.](/img/shots/config-hoja.png)
+![La hoja de configuración: a la izquierda el audio y la paleta de colores; a la derecha el MIDI clock, el metrónomo y los plugins VST.](/img/shots/config-hoja.png)
 
 Dos cosas para saber antes de tocar nada:
 
@@ -53,6 +53,27 @@ Son los cuadros por bloque que se le piden a la interfaz: `auto` (los que tenga)
 - **nivel de escucha (cue)**: de 0 a 127; 100 es la unidad. Se mueve con un clic, arrastrando o con la rueda sobre la barra.
 
 > **Idea:** con una interfaz de cuatro salidas o más, mandá la escucha a un par distinto del principal y tenés preescucha en los auriculares.
+
+## Los colores
+
+En **paleta de colores**, abajo a la izquierda, hay ocho muestras. Tocá una y toda la interfaz cambia en el momento:
+
+| Paleta | Cómo es |
+|---|---|
+| grafito | la de fábrica: gris neutro y celeste |
+| petróleo | azul petróleo y menta |
+| medianoche | violeta oscuro y rosa |
+| bosque | verde oscuro y lima |
+| vino | borravino y durazno |
+| papel | clara y cálida, con tinta verde azulada |
+| niebla | clara y fría, con tinta azul |
+| alto contraste | negro, blanco y colores plenos |
+
+![La paleta «papel», con la hoja de configuración abierta.](/img/shots/config-paleta.png)
+
+Cada color significa lo mismo en todas: lo encendido, lo MIDI, los loops, el solo y lo que graba se distinguen siempre. Esta guía los nombra como se ven en grafito.
+
+> **Idea:** para tocar con mucha luz, probá una de las dos claras o la de alto contraste.
 
 ## El metrónomo
 

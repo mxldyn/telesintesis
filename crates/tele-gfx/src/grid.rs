@@ -12,49 +12,87 @@ pub const CELL_H: usize = 16;
 /// colores de las pantallas de texto, con los de [`crate::skin`].
 pub mod palette {
     use crate::skin::{hue, tok};
-    pub const BG: u32 = tok::BACK;
-    pub const FG: u32 = tok::LABEL;
-    pub const BRIGHT: u32 = tok::INK;
-    pub const BLACK: u32 = tok::BACK;
-    pub const RED: u32 = tok::ALERT;
-    pub const GREEN: u32 = tok::GO;
-    pub const YELLOW: u32 = tok::LIT;
-    pub const BLUE: u32 = hue::BLUE;
-    pub const MAGENTA: u32 = hue::INDIGO;
-    pub const CYAN: u32 = hue::AQUA;
-    pub const GRAY: u32 = tok::LABEL_DIM;
-    pub const DARK_GRAY: u32 = tok::OFF;
-    pub const LIGHT_RED: u32 = hue::PINK;
-    pub const LIGHT_GREEN: u32 = hue::LEAF;
-    pub const LIGHT_YELLOW: u32 = hue::SUN;
-    pub const LIGHT_BLUE: u32 = 0x9ec6ff;
-    pub const LIGHT_MAGENTA: u32 = 0xc3c9ff;
-    pub const LIGHT_CYAN: u32 = 0x9be2f4;
-    pub const BORDER: u32 = tok::GROOVE;
+    pub fn bg() -> u32 {
+        tok::back()
+    }
+    pub fn fg() -> u32 {
+        tok::label()
+    }
+    pub fn bright() -> u32 {
+        tok::ink()
+    }
+    pub fn black() -> u32 {
+        tok::back()
+    }
+    pub fn red() -> u32 {
+        tok::alert()
+    }
+    pub fn green() -> u32 {
+        tok::go()
+    }
+    pub fn yellow() -> u32 {
+        tok::lit()
+    }
+    pub fn blue() -> u32 {
+        hue::blue()
+    }
+    pub fn magenta() -> u32 {
+        hue::indigo()
+    }
+    pub fn cyan() -> u32 {
+        hue::aqua()
+    }
+    pub fn gray() -> u32 {
+        tok::label_dim()
+    }
+    pub fn dark_gray() -> u32 {
+        tok::off()
+    }
+    pub fn light_red() -> u32 {
+        hue::pink()
+    }
+    pub fn light_green() -> u32 {
+        hue::leaf()
+    }
+    pub fn light_yellow() -> u32 {
+        hue::sun()
+    }
+    pub fn light_blue() -> u32 {
+        crate::skin::mix(hue::blue(), tok::ink(), 0.5)
+    }
+    pub fn light_magenta() -> u32 {
+        crate::skin::mix(hue::indigo(), tok::ink(), 0.5)
+    }
+    pub fn light_cyan() -> u32 {
+        crate::skin::mix(hue::aqua(), tok::ink(), 0.5)
+    }
+    pub fn border() -> u32 {
+        tok::groove()
+    }
 }
 
 fn rgb(c: Color, default: u32) -> u32 {
     use palette::*;
     match c {
         Color::Reset => default,
-        Color::Black => BLACK,
-        Color::Red => RED,
-        Color::Green => GREEN,
-        Color::Yellow => YELLOW,
-        Color::Blue => BLUE,
-        Color::Magenta => MAGENTA,
-        Color::Cyan => CYAN,
-        Color::Gray => GRAY,
-        Color::DarkGray => DARK_GRAY,
-        Color::LightRed => LIGHT_RED,
-        Color::LightGreen => LIGHT_GREEN,
-        Color::LightYellow => LIGHT_YELLOW,
-        Color::LightBlue => LIGHT_BLUE,
-        Color::LightMagenta => LIGHT_MAGENTA,
-        Color::LightCyan => LIGHT_CYAN,
-        Color::White => BRIGHT,
+        Color::Black => black(),
+        Color::Red => red(),
+        Color::Green => green(),
+        Color::Yellow => yellow(),
+        Color::Blue => blue(),
+        Color::Magenta => magenta(),
+        Color::Cyan => cyan(),
+        Color::Gray => gray(),
+        Color::DarkGray => dark_gray(),
+        Color::LightRed => light_red(),
+        Color::LightGreen => light_green(),
+        Color::LightYellow => light_yellow(),
+        Color::LightBlue => light_blue(),
+        Color::LightMagenta => light_magenta(),
+        Color::LightCyan => light_cyan(),
+        Color::White => bright(),
         Color::Rgb(r, g, b) => (r as u32) << 16 | (g as u32) << 8 | b as u32,
-        Color::Indexed(i) => [BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, GRAY][i as usize % 8],
+        Color::Indexed(i) => [black(), red(), green(), yellow(), blue(), magenta(), cyan(), gray()][i as usize % 8],
     }
 }
 
@@ -93,13 +131,13 @@ impl Grid {
             // Primera vez o cambió el tamaño: todo de nuevo.
             self.prev = vec![Look { c: '\0', ..Look::default() }; cells];
             self.cols = area.width;
-            canvas.fill(palette::BG);
+            canvas.fill(palette::bg());
         }
         let mut changed = 0;
         for (i, cell) in buf.content.iter().enumerate() {
             let m = cell.modifier;
-            let mut fg = rgb(cell.fg, if m.contains(Modifier::BOLD) { palette::BRIGHT } else { palette::FG });
-            let mut bg = rgb(cell.bg, palette::BG);
+            let mut fg = rgb(cell.fg, if m.contains(Modifier::BOLD) { palette::bright() } else { palette::fg() });
+            let mut bg = rgb(cell.bg, palette::bg());
             if m.contains(Modifier::REVERSED) {
                 (fg, bg) = (bg, fg);
             }
@@ -148,7 +186,7 @@ mod tests {
         let mut grid = Grid::default();
         buf.set_string(0, 0, "hola", Style::new().fg(Color::Red));
         assert_eq!(grid.draw(&buf, &mut canvas, false), 20);
-        assert!(canvas.px.contains(&palette::RED));
+        assert!(canvas.px.contains(&palette::red()));
         assert_eq!(grid.draw(&buf, &mut canvas, false), 0);
         buf.set_string(3, 1, "x", Style::new());
         assert_eq!(grid.draw(&buf, &mut canvas, false), 1);
@@ -160,6 +198,6 @@ mod tests {
         buf.set_string(0, 0, " ", Style::new().fg(Color::Green).add_modifier(Modifier::REVERSED));
         let mut canvas = Canvas::new(8, 16);
         Grid::default().draw(&buf, &mut canvas, false);
-        assert!(canvas.px.iter().all(|p| *p == palette::GREEN));
+        assert!(canvas.px.iter().all(|p| *p == palette::green()));
     }
 }

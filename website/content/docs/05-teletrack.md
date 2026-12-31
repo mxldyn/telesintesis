@@ -12,7 +12,7 @@ Un proyecto nuevo ya trae una teletrack vacía. Para entrar, hacé clic en la pa
 
 ![La ventana de teletrack con la pista «break» elegida: arriba las dieciséis pistas, después la onda partida en 16 slices, las perillas de la página SRC y el secuenciador.](/img/shots/teletrack.png)
 
-La ventana se lee de arriba abajo: las pistas (menta las de audio, índigo las MIDI), la onda del sample, las perillas y el secuenciador, con los p-locks y las scenes debajo. Un clic elige una pista y `←` `→` pasan a la de al lado. `Shift` + `Tab` recorre las zonas con el teclado.
+La ventana se lee de arriba abajo: las pistas (celeste las de audio, violeta las MIDI), la onda del sample, las perillas y el secuenciador, con los p-locks y las scenes debajo. Un clic elige una pista y `←` `→` pasan a la de al lado. `Shift` + `Tab` recorre las zonas con el teclado.
 
 ## Cargar un sample
 

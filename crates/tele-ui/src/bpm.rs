@@ -240,19 +240,19 @@ impl BpmField {
         let glass = Rect { x: x - 6, y: y - 2, w: Self::width(scale) + 17, h: 16 * scale + 4 };
         skin::screen(c, glass);
         if self.edit.is_some() {
-            skin::round_frame(c, glass, 2, tok::FOCUS);
+            skin::round_frame(c, glass, 2, tok::focus());
         }
         let selected = self.edit.as_ref().is_some_and(|e| e.selected);
         if selected {
-            c.rect(tx - 2, top, tw + 4, tall, skin::CUR);
+            c.rect(tx - 2, top, tw + 4, tall, skin::cur());
         }
         // El halo de las cifras encendidas.
         for (ox, oy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-            text_big(c, tx + ox, y + oy, &shown, scale, skin::mix(if selected { skin::CUR } else { tok::SCREEN }, tok::LIT, 0.22));
+            text_big(c, tx + ox, y + oy, &shown, scale, skin::mix(if selected { skin::cur() } else { tok::screen() }, tok::lit(), 0.22));
         }
-        text_big(c, tx, y, &shown, scale, tok::LIT);
+        text_big(c, tx, y, &shown, scale, tok::lit());
         if self.edit.as_ref().is_some_and(|e| e.since.elapsed().as_millis() / 500 % 2 == 0) {
-            c.rect(x + Self::width(scale) + 5, top, 3, tall, tok::LIT);
+            c.rect(x + Self::width(scale) + 5, top, 3, tall, tok::lit());
         }
     }
 }

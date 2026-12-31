@@ -2,7 +2,7 @@
 //! regla de cambio de cada pattern, y la cadena.
 
 use crate::file::{bank_label, pattern_label};
-use crate::gui::{AUDIO, PLAY, View, panel};
+use crate::gui::{audio_tint, play_ink, View, panel};
 use crate::model::*;
 use crate::ui::TeletrackUi;
 use crate::CHAIN_MAX;
@@ -75,7 +75,9 @@ impl Cfg {
 }
 
 /// Lo que se lee en el visor, apagado: tenue.
-const LIT_DIM: u32 = tok::LIT_DIM;
+fn lit_dim() -> u32 {
+    tok::lit_dim()
+}
 
 /// Una llave de teclas pegadas, con una trabada (apretada, y su leyenda en
 /// ámbar): devuelve la zona de cada una. Las de `dead` llevan la leyenda
@@ -88,11 +90,11 @@ fn switch(c: &mut Canvas, x: i32, y: i32, labels: &[&str], on: Option<usize>, de
         let lit = on == Some(i);
         let dy = skin::chip(c, r, lit);
         let ink = if lit {
-            AUDIO.0
+            audio_tint().0
         } else if dead.contains(&i) {
-            tok::OFF
+            tok::off()
         } else {
-            tok::LABEL
+            tok::label()
         };
         text(c, r.x + 6, r.y + 1 + dy, &label.to_lowercase(), ink);
         zones.push(r);
@@ -108,9 +110,9 @@ fn readout(c: &mut Canvas, r: Rect, value: &str, lit: bool) {
     skin::screen(c, r);
     let x = r.cx() - text_w(value) / 2;
     if lit {
-        c.text(x, r.y + 2, value, tok::LIT);
+        c.text(x, r.y + 2, value, tok::lit());
     } else {
-        text(c, x, r.y + 2, value, LIT_DIM);
+        text(c, x, r.y + 2, value, lit_dim());
     }
 }
 
@@ -184,7 +186,7 @@ impl TeletrackUi {
     /// El color con el que se ve un pattern: el que se le puso, o el de la máquina.
     pub(crate) fn pattern_hue(&self, id: usize) -> u32 {
         match self.song.colors[id] as usize {
-            0 => AUDIO.0,
+            0 => audio_tint().0,
             n => tele_ui::PAD_COLORS[n % tele_ui::PAD_COLORS.len()].1,
         }
     }
@@ -525,9 +527,9 @@ impl TeletrackUi {
             let on = focus == Some(row);
             if on {
                 // La fila en foco: el contorno fino de las marcas.
-                skin::round_frame(c, Rect { x: x + 2, y: row_y(row) - 3, w: CFG_W - 4, h: CFG_ROW_H }, 3, tok::FOCUS);
+                skin::round_frame(c, Rect { x: x + 2, y: row_y(row) - 3, w: CFG_W - 4, h: CFG_ROW_H }, 3, tok::focus());
             }
-            text(c, x + 8, row_y(row) + 2, &label.to_lowercase(), if on { tok::INK } else { tok::LABEL });
+            text(c, x + 8, row_y(row) + 2, &label.to_lowercase(), if on { tok::ink() } else { tok::label() });
         }
         let cx = x + CFG_LABEL;
         // El nombre: un visor donde se escribe.
@@ -536,12 +538,12 @@ impl TeletrackUi {
         skin::screen(c, field);
         match typing {
             Some(name) => {
-                skin::round_frame(c, Rect { x: field.x - 2, y: field.y - 2, w: field.w + 4, h: field.h + 4 }, 3, tok::FOCUS);
-                c.text(field.x + 6, field.y + 2, &format!("{name}_"), tok::LIT);
+                skin::round_frame(c, Rect { x: field.x - 2, y: field.y - 2, w: field.w + 4, h: field.h + 4 }, 3, tok::focus());
+                c.text(field.x + 6, field.y + 2, &format!("{name}_"), tok::lit());
             }
-            None if self.song.names[id].is_empty() => text(c, field.x + 6, field.y + 2, "—", LIT_DIM),
+            None if self.song.names[id].is_empty() => text(c, field.x + 6, field.y + 2, "—", lit_dim()),
             None => {
-                c.text(field.x + 6, field.y + 2, &self.song.names[id], tok::LIT);
+                c.text(field.x + 6, field.y + 2, &self.song.names[id], tok::lit());
             }
         }
         zones.push((field, Cfg::Name));
@@ -570,7 +572,7 @@ impl TeletrackUi {
         readout(c, number, &shown.to_string(), !auto);
         for (bx, label, step) in [(sx, "-", -1), (sx + 58, "+", 1)] {
             let r = Rect { x: bx, y: ly, w: 20, h: 20 };
-            skin::chip_label(c, r, label, false, tok::LABEL);
+            skin::chip_label(c, r, label, false, tok::label());
             zones.push((r, Cfg::LengthStep(step)));
         }
         // La velocidad.
@@ -597,7 +599,7 @@ impl TeletrackUi {
         readout(c, number, &quant_label(p.retrig_quant).to_lowercase(), true);
         for (bx, label, step) in [(cx, "-", -1), (cx + 66, "+", 1)] {
             let r = Rect { x: bx, y: ry, w: 20, h: 20 };
-            skin::chip_label(c, r, label, false, tok::LABEL);
+            skin::chip_label(c, r, label, false, tok::label());
             zones.push((r, Cfg::RetrigStep(step)));
         }
         // El color: una pastilla por cada uno (la primera, el de la máquina);
@@ -605,10 +607,10 @@ impl TeletrackUi {
         let chosen = self.song.colors[id] as usize;
         for (n, (_, rgb)) in tele_ui::PAD_COLORS.iter().enumerate() {
             let r = Rect { x: cx + n as i32 * 21, y: row_y(ROW_COLOR) + 1, w: 18, h: 18 };
-            let rgb = if n == 0 { AUDIO.0 } else { *rgb };
+            let rgb = if n == 0 { audio_tint().0 } else { *rgb };
             skin::round_fill(c, r, 3, rgb);
             if n == chosen {
-                skin::round_frame(c, Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 4, tok::INK);
+                skin::round_frame(c, Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 4, tok::ink());
             }
             zones.push((r, Cfg::Color(n as u8)));
         }
@@ -834,7 +836,7 @@ impl TeletrackUi {
         let side_w = CFG_W + 8;
         let grid = Rect { x: 16, y: top + 10, w: w - 32, h: h - 30 - (top + 10) };
         panel(c, grid, "patterns", true);
-        text_r(c, grid.x + grid.w - 8, grid.y + 3, &format!("{} banks", self.song.banks), tok::LABEL_DIM);
+        text_r(c, grid.x + grid.w - 8, grid.y + 3, &format!("{} banks", self.song.banks), tok::label_dim());
         // Con algún banco con nombre (o escribiéndolo), la columna de las
         // letras se ensancha para que entre debajo de la letra.
         let named = self.gui.patterns.bank_rename.is_some() || self.song.bank_names[..self.song.banks].iter().any(|n| !n.is_empty());
@@ -842,7 +844,7 @@ impl TeletrackUi {
         let (cw, ch) = ((grid.w - gutter - 8) / PATTERNS as i32, 38);
         let gx = grid.x + gutter;
         for i in 0..PATTERNS {
-            text(c, gx + i as i32 * cw + 4, grid.y + 24, &(i + 1).to_string(), tok::LABEL_DIM);
+            text(c, gx + i as i32 * cw + 4, grid.y + 24, &(i + 1).to_string(), tok::label_dim());
         }
         let rows = ((grid.h - 44 - 24) / ch).max(1) as usize;
         // El cursor siempre a la vista.
@@ -867,14 +869,14 @@ impl TeletrackUi {
         for row in 0..rows.min(self.song.banks - scroll) {
             let b = scroll + row;
             let y = grid.y + 44 + row as i32 * ch;
-            let lit = if b == current / PATTERNS { PLAY } else { tok::LABEL };
+            let lit = if b == current / PATTERNS { play_ink() } else { tok::label() };
             let label = Rect { x: grid.x + 6, y, w: gutter - 12, h: ch - 3 };
             match (self.gui.patterns.bank_rename.as_ref().filter(|r| r.0 == b), self.song.bank_names[b].as_str()) {
                 (Some((_, typed)), _) => {
                     let field = Rect { x: label.x + 2, y: y + 9, w: label.w - 4, h: 17 };
                     skin::screen(c, field);
-                    skin::round_frame(c, field, 2, tok::FOCUS);
-                    c.text(field.x + 4, field.y, &format!("{typed}_"), tok::LIT);
+                    skin::round_frame(c, field, 2, tok::focus());
+                    c.text(field.x + 4, field.y, &format!("{typed}_"), tok::lit());
                 }
                 (None, "") => text(c, grid.x + 12, y + 10, &bank_label(b).to_lowercase(), lit),
                 // Con nombre, el nombre va en lugar de la letra.
@@ -884,11 +886,11 @@ impl TeletrackUi {
             // Arrastrando un banco: su letra marcada, y la raya donde va a caer.
             if let Some((from, _, Some(to))) = self.gui.patterns.bank_drag {
                 if b == from {
-                    marks.push((label, 3, tok::FOCUS));
+                    marks.push((label, 3, tok::focus()));
                 }
                 if b == to && to != from {
                     let edge = if to > from { y + ch - 3 } else { y - 3 };
-                    c.rect(grid.x + 6, edge, gutter - 12 + PATTERNS as i32 * cw, 2, tok::FOCUS);
+                    c.rect(grid.x + 6, edge, gutter - 12 + PATTERNS as i32 * cw, 2, tok::focus());
                 }
             }
             for i in 0..PATTERNS {
@@ -910,36 +912,36 @@ impl TeletrackUi {
                 let chars = ((r.w - 6) / 8).max(1) as usize;
                 let name = &self.song.names[id];
                 // El número de un pattern vacío y sin nombre va apagado.
-                let (shown, top): (String, u32) = if name.is_empty() { (format!("{:02}", i + 1), if is_cur || filled { ink } else { tok::OFF }) } else { (name.chars().take(chars).collect(), ink) };
+                let (shown, top): (String, u32) = if name.is_empty() { (format!("{:02}", i + 1), if is_cur || filled { ink } else { tok::off() }) } else { (name.chars().take(chars).collect(), ink) };
                 text(c, r.x + 4, r.y + 1, &shown, top);
                 // Abajo: la part (la 1 también, si el pattern tiene algo) y
                 // el lugar en la cadena.
                 if (p.part != 0 || filled || !name.is_empty()) && r.w >= 40 {
-                    text(c, r.x + 4, r.y + 14, &format!("p{}", p.part + 1), if is_cur { ink } else { tok::LABEL_DIM });
+                    text(c, r.x + 4, r.y + 14, &format!("p{}", p.part + 1), if is_cur { ink } else { tok::label_dim() });
                 }
                 if let Some(n) = self.song.chain.iter().position(|e| e.0 as usize == id) {
                     let on = self.song.chain_on;
-                    text_r(c, r.x + r.w - 4, r.y + 14, &format!("#{}", n + 1), if is_cur { ink } else if on { tok::LIT } else { tok::OFF });
+                    text_r(c, r.x + r.w - 4, r.y + 14, &format!("#{}", n + 1), if is_cur { ink } else if on { tok::lit() } else { tok::off() });
                 }
                 // La lámpara, al pie: verde el que suena, amarilla el que está en cola.
                 if is_cur || is_q {
                     let lamp = Rect { x: r.x + 5, y: r.y + r.h - 4, w: r.w - 10, h: 2 };
-                    c.rect(lamp.x - 1, lamp.y - 1, lamp.w + 2, lamp.h + 2, tok::GROOVE);
-                    c.rect(lamp.x, lamp.y, lamp.w, lamp.h, if is_cur { PLAY } else { hue::SUN });
+                    c.rect(lamp.x - 1, lamp.y - 1, lamp.w + 2, lamp.h + 2, tok::groove());
+                    c.rect(lamp.x, lamp.y, lamp.w, lamp.h, if is_cur { play_ink() } else { hue::sun() });
                 }
                 // Su color, si se le puso uno: un punto en la esquina.
                 if self.song.colors[id] != 0 && !is_cur {
                     c.rect(r.x + r.w - 10, r.y + 5, 5, 5, self.pattern_hue(id));
                 }
                 if is_q {
-                    marks.push((r, 3, hue::SUN));
+                    marks.push((r, 3, hue::sun()));
                 }
                 if picked {
-                    marks.push((r, 3, tok::FOCUS));
+                    marks.push((r, 3, tok::focus()));
                 }
                 if id == cursor {
                     // El foco: el contorno fino, separado del pad.
-                    marks.push((Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 5, tok::FOCUS));
+                    marks.push((Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 5, tok::focus()));
                 }
                 self.gui.patterns.hits.push((r, PHit::Cell(id)));
             }
@@ -954,9 +956,9 @@ impl TeletrackUi {
             if first < end {
                 let y = grid.y + 44 + (first - scroll) as i32 * ch;
                 let r = Rect { x: gx + col0 as i32 * cw - 3, y: y - 3, w: cols.min(PATTERNS - col0) as i32 * cw + 3, h: (end - first) as i32 * ch + 3 };
-                skin::round_frame(c, r, 4, tok::INK);
-                skin::round_frame(c, Rect { x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 }, 3, tok::INK);
-                c.text_small(r.x + r.w - 26, r.y - 9, "pads", tok::INK);
+                skin::round_frame(c, r, 4, tok::ink());
+                skin::round_frame(c, Rect { x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 }, 3, tok::ink());
+                c.text_small(r.x + r.w - 26, r.y - 9, "pads", tok::ink());
             }
         }
         for (r, rad, color) in marks {
@@ -966,7 +968,7 @@ impl TeletrackUi {
         if self.song.banks < MAX_BANKS {
             let label = t("tt.add_bank");
             let r = Rect { x, y: grid.y + grid.h - 24, w: text_w(label) + 16, h: 18 };
-            skin::chip_label(c, r, label, false, tok::LABEL);
+            skin::chip_label(c, r, label, false, tok::label());
             self.gui.patterns.hits.push((r, PHit::AddBank));
             x += r.w + 8;
         }
@@ -982,11 +984,11 @@ impl TeletrackUi {
         ];
         for (label, hit) in chips {
             let r = Rect { x, y: grid.y + grid.h - 24, w: text_w(label) + 16, h: 18 };
-            skin::chip_label(c, r, label, hit == PHit::DeleteBank && self.gui.patterns.doomed.is_some(), tok::LABEL);
+            skin::chip_label(c, r, label, hit == PHit::DeleteBank && self.gui.patterns.doomed.is_some(), tok::label());
             self.gui.patterns.hits.push((r, hit));
             x += r.w + 8;
         }
-        text_r(c, grid.x + grid.w - 12, grid.y + grid.h - 22, if host.playing { t("tt.pt.playing") } else { t("tt.pt.stopped") }, tok::LABEL_DIM);
+        text_r(c, grid.x + grid.w - 12, grid.y + grid.h - 22, if host.playing { t("tt.pt.playing") } else { t("tt.pt.stopped") }, tok::label_dim());
 
         // El cajón con la ficha del pattern bajo el cursor: sale del lado
         // que no tapa a ese pattern.
@@ -998,20 +1000,20 @@ impl TeletrackUi {
         let side = Rect { x: if left { 16 } else { w - 16 - side_w }, y: top + 10, w: side_w, h: grid.h };
         let title = if many { format!("patterns {}", selection_label(&targets)) } else { format!("pattern {}", pattern_label(cursor)) }.to_lowercase();
         // Una sombra en el borde que da a la rejilla.
-        c.rect(if left { side.x + side.w } else { side.x - 6 }, side.y, 6, side.h, tok::GROOVE);
+        c.rect(if left { side.x + side.w } else { side.x - 6 }, side.y, 6, side.h, tok::groove());
         panel(c, side, &title, true);
         self.gui.patterns.hits.push((side, PHit::Drawer));
         let label = t("tt.pt.save");
         let save = Rect { x: side.x + side.w - 10 - text_w(label) - 16, y: side.y + 1, w: text_w(label) + 16, h: 18 };
-        skin::chip_label(c, save, label, false, tok::GO);
+        skin::chip_label(c, save, label, false, tok::go());
         self.gui.patterns.hits.push((save, PHit::Save));
         for (r, cfg) in self.draw_cfg(c, side.x + 4, side.y + 32, cursor, None) {
             self.gui.patterns.hits.push((r, PHit::Cfg(cfg)));
         }
         // La cadena: debajo de una línea, su llave y la lista en un visor.
         let mut y = side.y + 32 + CFG_ROWS as i32 * CFG_ROW_H + 6;
-        c.rect(side.x + 4, y - 2, side.w - 8, 1, skin::RULE);
-        text(c, side.x + 12, y + 6, t("tt.pt.chain"), tok::LABEL);
+        c.rect(side.x + 4, y - 2, side.w - 8, 1, skin::rule());
+        text(c, side.x + 12, y + 6, t("tt.pt.chain"), tok::label());
         let on = self.song.chain_on;
         let keys = switch(c, side.x + 4 + CFG_LABEL, y + 4, &["off", "on"], Some(on as usize), &[]);
         let after = keys.last().map_or(0, |r| r.x + r.w) + 8;
@@ -1023,7 +1025,7 @@ impl TeletrackUi {
             let label = t("tt.pt.chain_sel");
             let r = Rect { x: after, y: y + 4, w: text_w(label) + 12, h: 20 };
             let dy = skin::chip(c, r, false);
-            text(c, r.x + 6, r.y + 1 + dy, label, tok::FOCUS);
+            text(c, r.x + 6, r.y + 1 + dy, label, tok::focus());
             self.gui.patterns.hits.push((r, PHit::ChainSelection));
         }
         y += 38;
@@ -1036,12 +1038,12 @@ impl TeletrackUi {
         } else {
             t("tt.pt.chain_help")
         };
-        text(c, side.x + 12, y, hint, tok::LABEL_DIM);
+        text(c, side.x + 12, y, hint, tok::label_dim());
         // Vaciarla de una vez (⌫ saca sólo el último).
         if !self.song.chain.is_empty() {
             let label = t("tt.pt.chain_clear");
             let r = Rect { x: side.x + side.w - 12 - text_w(label) - 12, y: y + 20, w: text_w(label) + 12, h: 20 };
-            skin::chip_label(c, r, label, false, tok::LABEL);
+            skin::chip_label(c, r, label, false, tok::label());
             self.gui.patterns.hits.push((r, PHit::ChainClear));
         }
         y += 22;
@@ -1056,12 +1058,12 @@ impl TeletrackUi {
                 let here = at == i as i32;
                 let id = id as usize;
                 let ink = skin::row(c, Rect { x: glass.x + 1, y: y - 2, w: glass.w - 2, h: 20 }, here);
-                text(c, side.x + 12, y, &format!("{:>2}.", i + 1), LIT_DIM);
+                text(c, side.x + 12, y, &format!("{:>2}.", i + 1), lit_dim());
                 text(c, side.x + 44, y, &pattern_label(id).to_lowercase(), ink);
-                text(c, side.x + 84, y, &format!("×{reps}"), LIT_DIM);
-                text(c, side.x + 132, y, &self.song.names[id], LIT_DIM);
+                text(c, side.x + 84, y, &format!("×{reps}"), lit_dim());
+                text(c, side.x + 132, y, &self.song.names[id], lit_dim());
                 if here {
-                    skin::led(c, Rect { x: glass.x + glass.w - 12, y: y + 6, w: 5, h: 5 }, Some(PLAY));
+                    skin::led(c, Rect { x: glass.x + glass.w - 12, y: y + 6, w: 5, h: 5 }, Some(play_ink()));
                 }
                 y += 20;
             }

@@ -10,7 +10,7 @@ El composer es la pantalla a la que siempre se vuelve. Arriba, la barra del tran
 
 ![El composer con dos máquinas: una teletrack y una máquina VST, cada una en su canal del mixer.](/img/shots/composer-dos-maquinas.png)
 
-En la cabecera de cada miniatura están su nombre y el canal del mixer por el que entra (`→ ch 01`). La que tiene el borde menta es la **elegida**: las teclas van a ella.
+En la cabecera de cada miniatura están su nombre y el canal del mixer por el que entra (`→ ch 01`). La que tiene el borde celeste es la **elegida**: las teclas van a ella.
 
 ## Mover las miniaturas
 

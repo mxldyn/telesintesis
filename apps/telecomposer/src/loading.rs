@@ -129,22 +129,22 @@ impl App {
     pub(crate) fn draw_loading(&self, c: &mut Canvas) {
         let Some(job) = &self.loading else { return };
         let (what, frac) = job.status();
-        c.rect(0, 0, c.w as i32, c.h as i32, tok::BACK);
+        c.rect(0, 0, c.w as i32, c.h as i32, tok::back());
         let w = 560.min(c.w as i32 - 32);
         let r = Rect { x: (c.w as i32 - w) / 2, y: (c.h as i32 - 110) / 2, w, h: 110 };
         let name = job.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         sheet(c, r, &format!("opening {name}"));
         let fit = |s: &str| -> String { s.chars().take(((r.w - 40) / 8).max(1) as usize).collect() };
         skin::screen(c, Rect { x: r.x + 12, y: r.y + 32, w: r.w - 24, h: 22 });
-        c.text(r.x + 20, r.y + 35, &fit(&what), tok::LIT);
+        c.text(r.x + 20, r.y + 35, &fit(&what), tok::lit());
         let bar = Rect { x: r.x + 12, y: r.y + 66, w: r.w - 24, h: 16 };
-        skin::inlay(c, bar, 2, tok::GROOVE);
+        skin::inlay(c, bar, 2, tok::groove());
         let n = (bar.w - 6) / 6;
         let lit = (n as f32 * frac.clamp(0.0, 1.0)).round() as i32;
         for k in 0..n {
-            c.rect(bar.x + 4 + k * 6, bar.y + 4, 4, bar.h - 8, if k < lit { tok::LIT } else { tok::UNLIT });
+            c.rect(bar.x + 4 + k * 6, bar.y + 4, 4, bar.h - 8, if k < lit { tok::lit() } else { tok::unlit() });
         }
-        text_c(c, r.cx(), r.y + 87, &format!("{}%", (frac * 100.0).round() as i32), tok::LABEL_DIM);
+        text_c(c, r.cx(), r.y + 87, &format!("{}%", (frac * 100.0).round() as i32), tok::label_dim());
     }
 }
 

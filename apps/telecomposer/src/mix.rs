@@ -198,10 +198,10 @@ impl App {
         }
     }
 
-    /// Color del canal: el de su máquina, o blanco si no tiene entrada.
+    /// Color del canal: el de su máquina, o el de la tinta si no tiene entrada.
     pub(crate) fn channel_color(&self, ch: usize) -> u32 {
         let c = self.chan(ch);
-        if c.input.is_empty() { 0xf2f3f5 } else { kind(&c.input).2 }
+        if c.input.is_empty() { tele_gfx::skin::tok::ink() } else { kind(&c.input).2 }
     }
 
     /// Canal por el que entra una máquina, si entra por alguno.

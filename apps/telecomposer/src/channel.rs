@@ -353,7 +353,7 @@ fn pan_text(pan: u8) -> String {
 fn panel(c: &mut Canvas, r: Rect, title: &str, focus: bool) {
     skin::frame(c, r);
     skin::panel(c, Rect { x: r.x + 3, y: r.y + 21, w: r.w - 6, h: r.h - 24 });
-    text(c, r.x + 8, r.y + 3, &title.to_lowercase(), if focus { tok::INK } else { tok::LABEL });
+    text(c, r.x + 8, r.y + 3, &title.to_lowercase(), if focus { tok::ink() } else { tok::label() });
 }
 
 /// Un nodo de la cadena, como una tecla: su papel arriba y, en un visor, lo
@@ -369,12 +369,12 @@ fn node(c: &mut Canvas, r: Rect, label: &str, name: &str, on: bool, stripe: Opti
         c.rect(r.x + 7, r.y + 7 + dy, 2, 12, color);
     }
     let lx = r.x + if stripe.is_some() { 14 } else { 10 };
-    text(c, lx, r.y + 5 + dy, &label.to_lowercase(), if on { tok::INK } else { tok::LABEL_DIM });
+    text(c, lx, r.y + 5 + dy, &label.to_lowercase(), if on { tok::ink() } else { tok::label_dim() });
     let window = Rect { x: r.x + 6, y: r.y + 24 + dy, w: r.w - 12, h: 20 };
     skin::screen(c, window);
     let shown: String = name.to_lowercase().chars().take(((r.w - 24) / 8) as usize).collect();
     if live {
-        c.text(window.x + 5, window.y + 2, &shown, tok::LIT);
+        c.text(window.x + 5, window.y + 2, &shown, tok::lit());
     } else {
         text(c, window.x + 5, window.y + 2, &shown, glass(0.35));
     }
@@ -387,16 +387,16 @@ fn scale_meter(c: &mut Canvas, x: i32, y: i32, h: i32, [left, right]: [f32; 2]) 
     meter(c, x + 18, y, 14, h, right);
     for db in [0, -12, -24, -36, -48] {
         let ty = y + h - ((db as f32 + 54.0) / 60.0 * h as f32).round() as i32;
-        c.rect(x + 37, ty, 4, 1, if db == 0 { tok::FOCUS } else { skin::mix(tok::PANEL, tok::LABEL, 0.35) });
-        text(c, x + 47, ty - 8, &db.to_string(), tok::LABEL_DIM);
+        c.rect(x + 37, ty, 4, 1, if db == 0 { tok::focus() } else { skin::mix(tok::panel(), tok::label(), 0.35) });
+        text(c, x + 47, ty - 8, &db.to_string(), tok::label_dim());
     }
 }
 
 /// Una leyenda y, al lado, su valor en un visor (en rojo si `hot`).
 fn labelled(c: &mut Canvas, x: i32, y: i32, label: &str, value: &str, hot: bool) {
-    text(c, x, y, label, tok::LABEL_DIM);
+    text(c, x, y, label, tok::label_dim());
     let vx = x + if label.is_empty() { 0 } else { text_w(label) + 8 };
-    readout(c, vx, y - 1, value, if hot { tok::ALERT } else { tok::LIT });
+    readout(c, vx, y - 1, value, if hot { tok::alert() } else { tok::lit() });
 }
 
 impl App {
@@ -1013,7 +1013,7 @@ impl App {
                 // En su visor, del ancho de la cifra.
                 let w = (text_w(&shown) + 14).max(56).min(zone.w - 6);
                 skin::screen(c, Rect { x: zone.cx() - w / 2, y: zone.y, w, h: zone.h });
-                c.text(zone.cx() - text_w(&shown) / 2, zone.y + 2, &shown, tok::LIT);
+                c.text(zone.cx() - text_w(&shown) / 2, zone.y + 2, &shown, tok::lit());
             }
         }
         self.detail.hits.push((zone, hit));
@@ -1277,52 +1277,52 @@ impl App {
         self.detail.width = w;
         self.detail.hits.clear();
         self.update_meters(ch);
-        c.fill(tok::BACK);
+        c.fill(tok::back());
         self.draw_header(c, host);
         let chan = self.chan(ch).clone();
         let main = ch == MASTER;
         let color = if main {
-            tok::INK
+            tok::ink()
         } else if self.channel_live(ch) {
             self.channel_color(ch)
         } else {
-            tok::LABEL_DIM
+            tok::label_dim()
         };
         let chosen = self.detail.node;
 
         // Barra de título: el canal, con la raya de su matiz, y a la derecha
         // las teclas de mute y de solo (el principal no las tiene).
         for y in 0..28 {
-            c.rect(0, 25 + y, w, 1, skin::mix(tok::FRAME, tok::FRAME, y as f32 / 27.0));
+            c.rect(0, 25 + y, w, 1, skin::mix(tok::frame(), tok::frame(), y as f32 / 27.0));
         }
-        c.rect(0, 53, w, 1, tok::GROOVE);
+        c.rect(0, 53, w, 1, tok::groove());
         let tag = if main { "master".to_string() } else { format!("{} {:02}", t("channel"), ch + 1) };
         c.rect(16, 33, 3, 12, color);
-        let end = skin::spaced(c, 25, 31, &tag, 1, tok::INK);
+        let end = skin::spaced(c, 25, 31, &tag, 1, tok::ink());
         let label = if main { out_label(self.main_pair()) } else { self.channel_label(ch, 24) };
         if main {
-            text(c, end + 14, 31, &label.to_lowercase(), tok::LABEL);
+            text(c, end + 14, 31, &label.to_lowercase(), tok::label());
         } else {
             // El nombre del canal, en un visor: un clic lo deja escribir.
             let tx = end + 14 + text_w(t("ch.name")) + 8;
-            text(c, end + 14, 31, t("ch.name"), tok::LABEL_DIM);
+            text(c, end + 14, 31, t("ch.name"), tok::label_dim());
             let field = Rect { x: tx, y: 29, w: 24 * 8 + 16, h: 20 };
             skin::screen(c, field);
             match self.detail.rename.clone() {
                 Some(name) => {
-                    c.text(field.x + 6, field.y + 1, &name.to_lowercase(), tok::LIT);
-                    c.rect(field.x + 7 + text_w(&name), field.y + 3, 2, 14, tok::LIT);
+                    c.text(field.x + 6, field.y + 1, &name.to_lowercase(), tok::lit());
+                    c.rect(field.x + 7 + text_w(&name), field.y + 3, 2, 14, tok::lit());
                     skin::focus(c, field);
-                    text(c, field.x + field.w + 12, 31, t("ch.name_hint"), tok::LABEL_DIM);
+                    text(c, field.x + field.w + 12, 31, t("ch.name_hint"), tok::label_dim());
                 }
                 // Sin nombre propio se ve, apagado, el de la entrada.
-                None => text(c, field.x + 6, field.y + 1, &label.to_lowercase(), if chan.name.is_empty() { tok::OFF } else { tok::LIT }),
+                None => text(c, field.x + 6, field.y + 1, &label.to_lowercase(), if chan.name.is_empty() { tok::off() } else { tok::lit() }),
             }
             self.detail.hits.push((field, Hit::Name));
         }
-        text_r(c, w - 16, 31, t("back"), tok::LABEL_DIM);
+        text_r(c, w - 16, 31, t("back"), tok::label_dim());
         let mut x = w - 16 - text_w(t("back")) - 20;
-        for (label, on, lit, hit) in [("solo", chan.solo, tok::ALERT, Hit::Solo), ("mute", chan.mute, hue::AQUA, Hit::Mute)] {
+        for (label, on, lit, hit) in [("solo", chan.solo, tok::alert(), Hit::Solo), ("mute", chan.mute, hue::aqua(), Hit::Mute)] {
             if main {
                 break;
             }
@@ -1335,16 +1335,16 @@ impl App {
         // El recorrido de la señal.
         let area = chain_area(w, ch != MASTER);
         panel(c, area, t("signal"), false);
-        text_r(c, area.x + area.w - 8, area.y + 3, t("ch.chain_hint"), tok::LABEL_DIM);
+        text_r(c, area.x + area.w - 8, area.y + 3, t("ch.chain_hint"), tok::label_dim());
         let pre = [chan.send_a_pre, chan.send_b_pre];
         let lay = chain_layout(area, chan.fx.len(), pre);
         let row: Vec<Rect> = std::iter::once(lay.input).chain(lay.fx.iter().copied()).chain(lay.add).chain([lay.output]).collect();
         let my = lay.input.y + NODE_H / 2;
         for pair in row.windows(2) {
             let (from, to) = (pair[0].x + pair[0].w, pair[1].x);
-            c.line(from + 3, my, to - 4, my, tok::LABEL_DIM);
-            c.line(to - 4, my, to - 9, my - 4, tok::LABEL_DIM);
-            c.line(to - 4, my, to - 9, my + 4, tok::LABEL_DIM);
+            c.line(from + 3, my, to - 4, my, tok::label_dim());
+            c.line(to - 4, my, to - 9, my - 4, tok::label_dim());
+            c.line(to - 4, my, to - 9, my + 4, tok::label_dim());
         }
         // Cada envío cuelga del nodo del que se toma. Si comparten el tramo
         // de arriba, queda encima el elegido (del color del foco) y, si no,
@@ -1357,11 +1357,11 @@ impl App {
             }
             let (tap, send) = (lay.taps[k], lay.sends[k]);
             let ink = if chosen == Node::Send(k) {
-                tok::FOCUS
+                tok::focus()
             } else if live[k] {
-                tok::LABEL_DIM
+                tok::label_dim()
             } else {
-                skin::RULE
+                skin::rule()
             };
             let (x0, x1, top, bottom) = (tap.x + 24, send.x + 24, tap.y + tap.h + 3, send.y - 4);
             let turn = top + (bottom - top) / 2;
@@ -1375,7 +1375,7 @@ impl App {
         let source = self.input_name(ch);
         let dy = node(c, lay.input, t("input"), &source, chosen == Node::Input, Some(color), main || !chan.input.is_empty());
         if chan.gain != 64 {
-            text_r(c, lay.input.x + lay.input.w - 8, lay.input.y + 5 + dy, &format!("{:+.1}", gain_db(chan.gain)), tok::LABEL);
+            text_r(c, lay.input.x + lay.input.w - 8, lay.input.y + 5 + dy, &format!("{:+.1}", gain_db(chan.gain)), tok::label());
         }
         self.detail.hits.push((lay.input, Hit::Node(Node::Input)));
         for (slot, (r, fx)) in lay.fx.iter().zip(&chan.fx).enumerate() {
@@ -1384,26 +1384,26 @@ impl App {
             let dy = node(c, *r, &format!("fx {}", slot + 1), &name, on, None, true);
             self.detail.hits.push((*r, Hit::Node(Node::Fx(slot))));
             let del = Rect { x: r.x + r.w - 20, y: r.y + 3, w: 17, h: 17 };
-            text_c(c, del.x + del.w / 2, del.y + 2 + dy, "×", if on { tok::INK } else { tok::LABEL_DIM });
+            text_c(c, del.x + del.w / 2, del.y + 2 + dy, "×", if on { tok::ink() } else { tok::label_dim() });
             self.detail.hits.push((del, Hit::Remove(slot)));
         }
         // El + de la cadena: una tecla.
         if let Some(r) = lay.add {
             let dy = skin::key(c, r, false);
             let (cx, cy) = (r.cx(), r.y + r.h / 2 - 1 + dy);
-            c.rect(cx - 5, cy - 1, 11, 2, tok::LABEL);
-            c.rect(cx - 1, cy - 5, 2, 11, tok::LABEL);
+            c.rect(cx - 5, cy - 1, 11, 2, tok::label());
+            c.rect(cx - 1, cy - 5, 2, 11, tok::label());
             self.detail.hits.push((r, Hit::Add));
         }
         let out = lay.output;
         let dest = if main { out_label(self.main_pair()) } else { self.dest_label(&chan.output) };
         let dy = node(c, out, t("output"), &dest, chosen == Node::Output, None, chan.output != "none");
         let (state, ink) = if chan.mute {
-            ("mute".to_string(), hue::AQUA)
+            ("mute".to_string(), hue::aqua())
         } else if chan.solo {
-            ("solo".to_string(), tok::ALERT)
+            ("solo".to_string(), tok::alert())
         } else {
-            (db(chan.volume), tok::LABEL)
+            (db(chan.volume), tok::label())
         };
         text_r(c, out.x + out.w - 8, out.y + 5 + dy, &state, ink);
         self.detail.hits.push((out, Hit::Node(Node::Output)));
@@ -1412,7 +1412,7 @@ impl App {
             let name = if live[k] { self.dest_label(chan.send_to(k)) } else { "—".to_string() };
             let label = format!("{} {}", t("send"), ["a", "b"][k]);
             let dy = node(c, r, &label, &name, chosen == Node::Send(k), None, live[k]);
-            text_r(c, r.x + r.w - 8, r.y + 5 + dy, if pre[k] { "pre" } else { "post" }, if live[k] { tok::LABEL } else { tok::OFF });
+            text_r(c, r.x + r.w - 8, r.y + 5 + dy, if pre[k] { "pre" } else { "post" }, if live[k] { tok::label() } else { tok::off() });
             self.detail.hits.push((r, Hit::Node(Node::Send(k))));
         }
 
@@ -1428,7 +1428,7 @@ impl App {
         self.draw_fx_menu(c, ch);
 
         // La barra de ayudas, hundida, al pie.
-        c.rect(0, h - 22, w, 22, tok::FRAME);
+        c.rect(0, h - 22, w, 22, tok::frame());
         skin::footer(c, Rect { x: 4, y: h - 19, w: w - 8, h: 17 });
         let hint = match chosen {
             Node::Fx(slot) if self.vst_of(ch, slot).is_some() => t("hint.vst"),
@@ -1438,9 +1438,9 @@ impl App {
             _ => t("hint.detail"),
         };
         if self.message.is_empty() {
-            text(c, 12, h - 18, hint, tok::LABEL_DIM);
+            text(c, 12, h - 18, hint, tok::label_dim());
         } else {
-            text(c, 12, h - 18, &self.message, tok::LABEL);
+            text(c, 12, h - 18, &self.message, tok::label());
         }
     }
 
@@ -1470,7 +1470,7 @@ impl App {
         let node = self.detail.node;
         let (options, current) = (self.options(ch, node), self.current(ch, node));
         let list = Rect { x: p.x + 16, y: p.y + 32, w: LIST_W, h: p.h - 40 };
-        text(c, list.x, list.y, caption, tok::LABEL_DIM);
+        text(c, list.x, list.y, caption, tok::label_dim());
         // En columnas, si no entran en una.
         let top = list.y + 24;
         let per_col = ((list.y + list.h - top) / ROW).max(1) as usize;
@@ -1495,9 +1495,9 @@ impl App {
             } else {
                 let lamp = Rect { x: row.x + 9, y: row.y + 7, w: 7, h: 7 };
                 if is_current {
-                    skin::led(c, lamp, Some(tok::GO));
+                    skin::led(c, lamp, Some(tok::go()));
                 } else {
-                    c.rect(lamp.x, lamp.y, lamp.w, lamp.h, tok::UNLIT);
+                    c.rect(lamp.x, lamp.y, lamp.w, lamp.h, tok::unlit());
                 }
             }
             if let Some(color) = o.swatch {
@@ -1506,7 +1506,7 @@ impl App {
             let ink = if o.dim {
                 glass(0.3)
             } else if is_current {
-                tok::LIT
+                tok::lit()
             } else {
                 ink
             };
@@ -1517,7 +1517,7 @@ impl App {
             text_r(c, row.x + row.w - 8, row.y + 2, &o.tag, glass(0.4));
         }
         let rule = list.x + list.w + 16;
-        c.rect(rule, p.y + 28, 1, p.h - 36, skin::RULE);
+        c.rect(rule, p.y + 28, 1, p.h - 36, skin::rule());
         rule + 28
     }
 
@@ -1525,8 +1525,8 @@ impl App {
     /// visor, abajo. Agarrada, la leyenda va encendida.
     fn draw_knob(&mut self, c: &mut Canvas, (x, y): (i32, i32), which: usize, caption: &str, value: &str, v: u8) {
         let active = self.home.held == Some(which) || matches!(self.home.drag, Some(Drag::Knob { knob, .. }) if knob == which);
-        text(c, x, y, caption, if active { tok::LIT } else { tok::LABEL_DIM });
-        skin::knob(c, x + 40, y + 68, 32, v as f32 / 127.0, tok::LIT, tok::INK);
+        text(c, x, y, caption, if active { tok::lit() } else { tok::label_dim() });
+        skin::knob(c, x + 40, y + 68, 32, v as f32 / 127.0, tok::lit(), tok::ink());
         self.detail.hits.push((Rect { x: x - 8, y: y + 26, w: 96, h: 106 }, Hit::Knob(which)));
         self.value_field(c, Rect { x: x - 8, y: y + 110, w: 96, h: 20 }, Hit::KnobValue(which), value);
     }
@@ -1542,15 +1542,15 @@ impl App {
         let x = self.draw_list_panel(c, p, &title, t(if main { "ch.feeds" } else { "ch.source" }), ch);
         let top = p.y + 32;
         self.draw_knob(c, (x, top), GAIN, t("ch.gain"), &gain_text(chan.gain), chan.gain);
-        text(c, x, top + 140, t("ch.reset_db"), tok::LABEL_DIM);
+        text(c, x, top + 140, t("ch.reset_db"), tok::label_dim());
         // Lo que entra a la cadena, después de la ganancia.
         let (mx, mh) = (x + 190, Self::meter_height(p.h));
-        text(c, mx, top, t("ch.in_level"), tok::LABEL_DIM);
+        text(c, mx, top, t("ch.in_level"), tok::label_dim());
         scale_meter(c, mx, top + 36, mh, self.detail.meters[0]);
         let peak = self.detail.holds[0].map_or(0.0, |(v, _)| v);
         labelled(c, mx, top + 48 + mh, t("ch.peak"), &peak_text(peak).to_lowercase(), peak >= 1.0);
         if self.engine.in_channels == 0 && !main {
-            text(c, x, p.y + p.h - 28, t("ch.no_input"), tok::LABEL_DIM);
+            text(c, x, p.y + p.h - 28, t("ch.no_input"), tok::label_dim());
         }
     }
 
@@ -1561,13 +1561,13 @@ impl App {
         let top = p.y + 32;
         // Volumen y, al lado, lo que sale.
         let (fy, fh) = (top + 36, Self::meter_height(p.h));
-        text(c, x, top, t("ch.volume"), tok::LABEL_DIM);
-        fader(c, x + 28, fy, fh, chan.volume as f32 / 127.0, 32, if chan.mute { tok::LABEL_DIM } else { tok::INK });
+        text(c, x, top, t("ch.volume"), tok::label_dim());
+        fader(c, x + 28, fy, fh, chan.volume as f32 / 127.0, 32, if chan.mute { tok::label_dim() } else { tok::ink() });
         self.detail.fader = (fy, fh);
         self.detail.hits.push((Rect { x: x + 4, y: fy - 8, w: 52, h: fh + 16 }, Hit::Fader));
         labelled(c, x, fy + fh + 12, "", &format!("{} db", db(chan.volume)), false);
         let mx = x + 110;
-        text(c, mx, top, t("ch.out_level"), tok::LABEL_DIM);
+        text(c, mx, top, t("ch.out_level"), tok::label_dim());
         scale_meter(c, mx, fy, fh, self.detail.meters[1]);
         let peak = self.detail.holds[1].map_or(0.0, |(v, _)| v);
         labelled(c, mx, fy + fh + 12, t("ch.peak"), &peak_text(peak).to_lowercase(), peak >= 1.0);
@@ -1577,9 +1577,9 @@ impl App {
         }
         let px = mx + 210;
         self.draw_knob(c, (px, top), PAN, "pan", &pan_text(chan.pan), chan.pan);
-        text(c, px, top + 140, t("ch.reset_pan"), tok::LABEL_DIM);
+        text(c, px, top + 140, t("ch.reset_pan"), tok::label_dim());
         // Dos teclas: apretadas, con la leyenda en azul (mute) o en rojo (solo).
-        for (i, (label, on, lit, hit)) in [("mute", chan.mute, hue::AQUA, Hit::Mute), ("solo", chan.solo, tok::ALERT, Hit::Solo)].into_iter().enumerate() {
+        for (i, (label, on, lit, hit)) in [("mute", chan.mute, hue::aqua(), Hit::Mute), ("solo", chan.solo, tok::alert(), Hit::Solo)].into_iter().enumerate() {
             let r = Rect { x: px + i as i32 * 72, y: top + 176, w: 64, h: 24 };
             key_label(c, r, label, on, lit);
             self.detail.hits.push((r, hit));
@@ -1592,18 +1592,18 @@ impl App {
         let x = self.draw_list_panel(c, p, &title, t("ch.send_dest"), ch);
         let top = p.y + 32;
         self.draw_knob(c, (x, top), k + 1, t("ch.send_level"), &format!("{} dB", db(chan.send(k))), chan.send(k));
-        text(c, x, top + 140, t("ch.reset_db"), tok::LABEL_DIM);
+        text(c, x, top + 140, t("ch.reset_db"), tok::label_dim());
         // De dónde se toma: antes o después del fader. Dos teclas; la que
         // vale queda apretada.
         let sx = x + 190;
-        text(c, sx, top, "pre / post fader", tok::LABEL_DIM);
+        text(c, sx, top, "pre / post fader", tok::label_dim());
         let is_pre = chan.send_pre(k);
         for (i, (label, pre)) in [("pre", true), ("post", false)].into_iter().enumerate() {
             let b = Rect { x: sx + i as i32 * 70, y: top + 30, w: 66, h: 24 };
-            key_label(c, b, label, is_pre == pre, tok::LIT);
+            key_label(c, b, label, is_pre == pre, tok::lit());
             self.detail.hits.push((b, Hit::Pre(k, pre)));
         }
-        text(c, sx, top + 68, t(if is_pre { "ch.pre_note" } else { "ch.post_note" }), tok::LABEL);
+        text(c, sx, top + 68, t(if is_pre { "ch.pre_note" } else { "ch.post_note" }), tok::label());
     }
 
     /// Recuadro de un efecto: sus perillas en fila, la curva que lo describe
@@ -1615,13 +1615,13 @@ impl App {
         }
         let Some(d) = self.descriptor(&fx.plugin) else {
             panel(c, p, &format!("fx {} · {}", slot + 1, fx.plugin), true);
-            text(c, p.x + 16, p.y + 40, t("ch.no_plugin"), tok::ALERT);
+            text(c, p.x + 16, p.y + 40, t("ch.no_plugin"), tok::alert());
             return;
         };
         let title = format!("fx {} · {}", slot + 1, d.name);
         panel(c, p, &title, true);
         let about: String = d.description.to_lowercase().chars().take(((p.w - 48 - text_w(&title)) / 8).max(0) as usize).collect();
-        text_r(c, p.x + p.w - 8, p.y + 3, &about, tok::LABEL_DIM);
+        text_r(c, p.x + p.w - 8, p.y + 3, &about, tok::label_dim());
         let values: Vec<f32> = (0..d.params.len()).map(|i| self.fx_value(&fx, i)).collect();
         let n = d.params.len() as i32;
         let cw = ((p.w - 16) / n.max(8)).min(128);
@@ -1636,18 +1636,18 @@ impl App {
             let (sel, active, value) = (self.detail.param == i, dragged == Some(i), values[i]);
             // El elegido, con el contorno del foco; agarrado, la leyenda encendida.
             if sel {
-                skin::round_frame(c, zone, 4, tok::FOCUS);
+                skin::round_frame(c, zone, 4, tok::focus());
             }
-            text_c(c, cx, zone.y + 4, &info.label.to_lowercase(), if active { tok::LIT } else if sel { tok::INK } else { tok::LABEL_DIM });
+            text_c(c, cx, zone.y + 4, &info.label.to_lowercase(), if active { tok::lit() } else if sel { tok::ink() } else { tok::label_dim() });
             self.detail.hits.push((zone, Hit::Param(i)));
             match &info.kind {
                 // Sí o no: una llave, con su dibujo si se lo conoce.
                 ParamKind::Toggle => {
                     let on = value >= 0.5;
-                    let drawn = fx_icon(c, cx - 32, zone.y + 39, &info.id, if on { tok::LIT } else { tok::LABEL_DIM });
+                    let drawn = fx_icon(c, cx - 32, zone.y + 39, &info.id, if on { tok::lit() } else { tok::label_dim() });
                     let b = Rect { x: if drawn { cx - 12 } else { cx - 20 }, y: zone.y + 35, w: 40, h: 18 };
-                    switch(c, b, on, tok::LIT);
-                    text_c(c, cx, zone.y + 70, &info.format(value).to_lowercase(), if on { tok::INK } else { tok::LABEL_DIM });
+                    switch(c, b, on, tok::lit());
+                    text_c(c, cx, zone.y + 70, &info.format(value).to_lowercase(), if on { tok::ink() } else { tok::label_dim() });
                     let zone = Rect { x: b.x - 22, y: b.y - 4, w: b.w + 24, h: b.h + 8 };
                     self.detail.hits.push((zone, Hit::Choice(i, if on { 0.0 } else { 1.0 })));
                 }
@@ -1661,7 +1661,7 @@ impl App {
                         let b = Rect { x: cx - bw / 2, y: top + o as i32 * 20, w: bw, h: 18 };
                         let on = o == value.round() as usize;
                         let dy = skin::chip(c, b, on);
-                        let ink = if on { tok::LIT } else { tok::LABEL };
+                        let ink = if on { tok::lit() } else { tok::label() };
                         let known = !slope && fx_icon(c, b.x + (b.w - 16 - text_w(name)).max(4) / 2, b.y + 4 + dy, name, ink);
                         let room = if slope || known { 16 } else { 0 };
                         let lx = b.x + (b.w - room - text_w(name)).max(4) / 2;
@@ -1676,7 +1676,7 @@ impl App {
                     }
                 }
                 _ => {
-                    skin::knob(c, cx, zone.y + 44, 18, info.to_norm(value), tok::LIT, tok::INK);
+                    skin::knob(c, cx, zone.y + 44, 18, info.to_norm(value), tok::lit(), tok::ink());
                     let shown: String = fx_text(info, value, tempo).chars().take((zone.w / 8) as usize).collect();
                     self.value_field(c, Rect { x: zone.x, y: zone.y + 68, w: zone.w, h: 20 }, Hit::ParamValue(i), &shown);
                 }
@@ -1694,13 +1694,13 @@ impl App {
                 let q = value(reso).map_or(0.0, |(_, v)| v / 100.0);
                 let steep = value(slope).is_some_and(|(_, v)| v >= 0.5);
                 let r = Rect { x: right - gw, y: p.y + 30, w: gw, h: (p.h - 42).clamp(94, 220) };
-                filter_response(c, r, hp_hz, lp_hz, q, steep, tok::LIT);
+                filter_response(c, r, hp_hz, lp_hz, q, steep, tok::lit());
                 right = r.x - 24;
             }
         }
         // Qué es cada parámetro y cuánto vale: una lista en su visor.
         let table = Rect { x: p.x + 12, y: p.y + 144, w: (right - p.x - 12).min(640), h: 0 };
-        text(c, table.x + 8, table.y, t("ch.params"), tok::LABEL_DIM);
+        text(c, table.x + 8, table.y, t("ch.params"), tok::label_dim());
         let fit = ((p.y + p.h - 8 - (table.y + 24)) / ROW).clamp(0, d.params.len() as i32);
         if fit > 0 && table.w >= 200 {
             skin::screen(c, Rect { x: table.x - 1, y: table.y + 22, w: table.w + 2, h: fit * ROW + 4 });
@@ -1715,8 +1715,8 @@ impl App {
             let value = fx_text(info, values[i], tempo).to_lowercase();
             let about: String = info.name.to_lowercase().chars().take(((row.w - 72 - text_w(&value) - 24) / 8).max(0) as usize).collect();
             text(c, row.x + 8, row.y + 2, &info.label.to_lowercase(), ink);
-            text(c, row.x + 72, row.y + 2, &about, skin::mix(tok::SCREEN, ink, 0.6));
-            text_r(c, row.x + row.w - 8, row.y + 2, &value, tok::LIT);
+            text(c, row.x + 72, row.y + 2, &about, skin::mix(tok::screen(), ink, 0.6));
+            text_r(c, row.x + row.w - 8, row.y + 2, &value, tok::lit());
             self.detail.hits.push((row, Hit::Legend(i)));
         }
     }
@@ -1729,11 +1729,11 @@ impl App {
         panel(c, p, &title, true);
         let format = fx.plugin.split(':').next().unwrap_or_default();
         let about = if v.vendor.is_empty() { format.to_string() } else { format!("{} · {format}", v.vendor.to_lowercase()) };
-        text_r(c, p.x + p.w - 8, p.y + 3, &about, tok::LABEL_DIM);
+        text_r(c, p.x + p.w - 8, p.y + 3, &about, tok::label_dim());
         let Some(live) = self.vst.live.get(&v.key) else {
             let why = self.vst.errors.get(&v.key).cloned().unwrap_or_else(|| t("ch.no_plugin").to_string());
-            text(c, p.x + 16, p.y + 40, &format!("{} · {why}", t("vst.not_loaded")), tok::ALERT);
-            text(c, p.x + 16, p.y + 60, &v.path, tok::LABEL_DIM);
+            text(c, p.x + 16, p.y + 40, &format!("{} · {why}", t("vst.not_loaded")), tok::alert());
+            text(c, p.x + 16, p.y + 60, &v.path, tok::label_dim());
             return;
         };
         let (open, assign) = (live.plugin.editor_open(), live.assign);
@@ -1745,7 +1745,7 @@ impl App {
         let mut x = p.x + 16;
         for (label, hit, on) in [("open", Hit::VstOpen, open), ("assign", Hit::VstAssign, assign), ("save", Hit::VstSave, naming.is_some())] {
             let r = Rect { x, y: top, w: text_w(label) + 24, h: 22 };
-            skin::chip_label(c, r, label, on, if hit == Hit::VstAssign { tok::ALERT } else { tok::LIT });
+            skin::chip_label(c, r, label, on, if hit == Hit::VstAssign { tok::alert() } else { tok::lit() });
             self.detail.hits.push((r, hit));
             x += r.w + 6;
         }
@@ -1755,15 +1755,15 @@ impl App {
         skin::screen(c, preset_box);
         match &naming {
             Some(name) => {
-                skin::round_frame(c, preset_box, 2, tok::FOCUS);
+                skin::round_frame(c, preset_box, 2, tok::focus());
                 let shown: String = name.chars().rev().take(30).collect::<Vec<_>>().into_iter().rev().collect();
-                c.text(preset_box.x + 6, preset_box.y + 2, &format!("{shown}_"), tok::LIT);
-                text(c, preset_box.x + preset_box.w + 10, top + 3, t("vst.name_hint"), tok::LABEL_DIM);
+                c.text(preset_box.x + 6, preset_box.y + 2, &format!("{shown}_"), tok::lit());
+                text(c, preset_box.x + preset_box.w + 10, top + 3, t("vst.name_hint"), tok::label_dim());
             }
             None => {
                 let name = if v.preset.is_empty() { "preset —".to_string() } else { v.preset.to_lowercase() };
                 let shown: String = name.chars().take(29).collect();
-                c.text(preset_box.x + 6, preset_box.y + 2, &shown, if v.preset.is_empty() { glass(0.4) } else { tok::LIT });
+                c.text(preset_box.x + 6, preset_box.y + 2, &shown, if v.preset.is_empty() { glass(0.4) } else { tok::lit() });
                 text_r(c, preset_box.x + preset_box.w - 6, preset_box.y + 2, "▾", glass(0.6));
                 self.detail.hits.push((preset_box, Hit::VstPreset));
             }
@@ -1777,19 +1777,19 @@ impl App {
             let cx = zone.x + zone.w / 2;
             let (sel, active) = (self.detail.param == i, dragged == Some(i));
             if sel {
-                skin::round_frame(c, zone, 4, if assign { tok::ALERT } else { tok::FOCUS });
+                skin::round_frame(c, zone, 4, if assign { tok::alert() } else { tok::focus() });
             }
             let label: String = name.to_lowercase().chars().take(((zone.w - 8) / 8).max(1) as usize).collect();
-            text_c(c, cx, zone.y + 4, &label, if active { tok::LIT } else if sel { tok::INK } else { tok::LABEL_DIM });
+            text_c(c, cx, zone.y + 4, &label, if active { tok::lit() } else if sel { tok::ink() } else { tok::label_dim() });
             self.detail.hits.push((zone, Hit::Param(i)));
-            skin::knob(c, cx, zone.y + 44, 18, *value, tok::LIT, tok::INK);
+            skin::knob(c, cx, zone.y + 44, 18, *value, tok::lit(), tok::ink());
             let shown: String = shown.chars().take((zone.w / 8).max(1) as usize).collect();
             self.value_field(c, Rect { x: zone.x, y: zone.y + 68, w: zone.w, h: 20 }, Hit::ParamValue(i), &shown);
         }
         // Debajo: la perilla elegida con su nombre entero, y qué se puede hacer.
         let note_y = top + 144;
         if let Some((name, _, shown)) = knobs.get(self.detail.param) {
-            text(c, p.x + 16, note_y, &format!("{} = {}", name.to_lowercase(), shown.to_lowercase()), tok::LABEL);
+            text(c, p.x + 16, note_y, &format!("{} = {}", name.to_lowercase(), shown.to_lowercase()), tok::label());
         }
         let hint = if assign {
             t("vst.assigning")
@@ -1798,8 +1798,8 @@ impl App {
         } else {
             ""
         };
-        text(c, p.x + 16, note_y + 20, hint, if assign { tok::ALERT } else { tok::LABEL_DIM });
-        text_r(c, p.x + p.w - 16, note_y, &format!("{} / {}", knobs.len(), crate::vst::MAX_KNOBS), tok::LABEL_DIM);
+        text(c, p.x + 16, note_y + 20, hint, if assign { tok::alert() } else { tok::label_dim() });
+        text_r(c, p.x + p.w - 16, note_y, &format!("{} / {}", knobs.len(), crate::vst::MAX_KNOBS), tok::label_dim());
 
         // La lista de presets, colgando de su visor.
         if let Some(cursor) = self.detail.presets {
@@ -1816,10 +1816,10 @@ impl App {
                 let on = *name == v.preset;
                 let ink = skin::row(c, row, cursor == i);
                 if on {
-                    skin::led(c, Rect { x: row.x + row.w - 14, y: row.y + 7, w: 7, h: 7 }, Some(tok::GO));
+                    skin::led(c, Rect { x: row.x + row.w - 14, y: row.y + 7, w: 7, h: 7 }, Some(tok::go()));
                 }
                 let shown: String = name.to_lowercase().chars().take(28).collect();
-                text(c, row.x + 8, row.y + 2, &shown, if on { tok::LIT } else { ink });
+                text(c, row.x + 8, row.y + 2, &shown, if on { tok::lit() } else { ink });
                 self.detail.hits.push((row, Hit::VstPresetPick(i)));
             }
         }
@@ -1848,9 +1848,9 @@ impl App {
             Level::Vendors => "vst".to_string(),
             Level::Plugins(v) => vendors.get(v).filter(|v| !v.is_empty()).map_or_else(|| "vst".to_string(), |v| v.to_lowercase().chars().take(22).collect()),
         };
-        skin::spaced(c, x + 10, y + 4, &title, 1, tok::INK);
+        skin::spaced(c, x + 10, y + 4, &title, 1, tok::ink());
         if rows.len() > fit {
-            text_r(c, x + w - 8, y + 4, &format!("{}–{} / {}", menu.top + 1, menu.top + fit, rows.len()), tok::LABEL_DIM);
+            text_r(c, x + w - 8, y + 4, &format!("{}–{} / {}", menu.top + 1, menu.top + fit, rows.len()), tok::label_dim());
         }
         skin::screen(c, Rect { x: x + 3, y: y + 23, w: w - 6, h: h - 27 });
         for (line, (i, (action, name, tag))) in rows.iter().enumerate().skip(menu.top).take(fit).enumerate() {
@@ -1863,14 +1863,14 @@ impl App {
             let ink = skin::row(c, row, menu.cursor == i);
             let ink = match action {
                 MenuRow::Note => glass(0.4),
-                _ if on => tok::LIT,
+                _ if on => tok::lit(),
                 _ => ink,
             };
             let room = ((row.w - 16 - if tag.is_empty() { 0 } else { text_w(tag) + 12 }) / 8).max(4) as usize;
             let shown: String = name.to_lowercase().chars().take(room).collect();
             text(c, row.x + 8, row.y + 2, &shown, ink);
             if on {
-                skin::led(c, Rect { x: row.x + row.w - 14, y: row.y + 7, w: 7, h: 7 }, Some(tok::GO));
+                skin::led(c, Rect { x: row.x + row.w - 14, y: row.y + 7, w: 7, h: 7 }, Some(tok::go()));
             } else {
                 text_r(c, row.x + row.w - 8, row.y + 2, tag, glass(0.45));
             }

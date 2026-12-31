@@ -21,7 +21,9 @@ use tele_ui::i18n::t;
 
 const ROW: i32 = 20;
 /// Lo que se lee en el visor, apagado.
-const LIT_DIM: u32 = tok::LIT_DIM;
+fn lit_dim() -> u32 {
+    tok::lit_dim()
+}
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub(crate) enum OtMode {
@@ -702,8 +704,8 @@ impl TeletrackUi {
         let n = full.chars().count();
         let title = if n > max { format!("…{}", full.chars().skip(n + 1 - max).collect::<String>()) } else { full.into_owned() };
         panel(c, list, "", true);
-        text(c, list.x + 8, list.y + 3, &title, tok::LABEL);
-        c.rect(list.x + 4, list.y + 20, list.w - 8, 1, skin::RULE);
+        text(c, list.x + 8, list.y + 3, &title, tok::label());
+        c.rect(list.x + 4, list.y + 20, list.w - 8, 1, skin::rule());
         skin::screen(c, Rect { x: list.x + 4, y: list.y + 24, w: list.w - 8, h: list.h - 28 });
         let rows = ((list.h - 30) / ROW).max(1) as usize;
         v.rows = rows;
@@ -721,10 +723,10 @@ impl TeletrackUi {
             skin::row(c, Rect { x: r.x + 1, y: r.y, w: r.w - 2, h: r.h }, on);
             let label: String = name.chars().take(chars).collect();
             // Los proyectos del Octatrack resaltan entre las carpetas.
-            let color = if on || *project { tok::LIT } else { skin::mix(tok::SCREEN, tok::LIT, 0.5) };
-            text(c, r.x + 8, r.y + 2, &format!("{label}/"), if on { tok::LIT } else { color });
+            let color = if on || *project { tok::lit() } else { skin::glass(0.5) };
+            text(c, r.x + 8, r.y + 2, &format!("{label}/"), if on { tok::lit() } else { color });
             if *project {
-                tele_gfx::widgets::text_r(c, r.x + r.w - 8, r.y + 2, if v.mode.bank() { "bank" } else { "octatrack" }, if on { tok::LIT } else { LIT_DIM });
+                tele_gfx::widgets::text_r(c, r.x + r.w - 8, r.y + 2, if v.mode.bank() { "bank" } else { "octatrack" }, if on { tok::lit() } else { lit_dim() });
             }
             v.hits.push((r, OHit::Row(i)));
         }
@@ -737,15 +739,15 @@ impl TeletrackUi {
         let half = (side.w - 30) / 2;
         for (k, (mode, label)) in v.mode.pair().into_iter().zip([t("tt.ot.import"), t("tt.ot.export")]).enumerate() {
             let r = Rect { x: side.x + 10 + k as i32 * (half + 10), y, w: half, h: 24 };
-            skin::chip_label(c, r, label, v.mode == mode, tok::LIT);
+            skin::chip_label(c, r, label, v.mode == mode, tok::lit());
             v.hits.push((r, OHit::Mode(mode)));
         }
         y += 38;
         let option = |c: &mut Canvas, hits: &mut Vec<(Rect, OHit)>, y: i32, key: &str, label: &str, value: &str, hit: OHit| {
             let r = Rect { x: side.x + 10, y, w: side.w - 20, h: 24 };
-            skin::chip_label(c, Rect { x: r.x, y: r.y, w: 28, h: 24 }, key, false, tok::LIT);
-            text(c, r.x + 38, r.y + 4, label, tok::LABEL);
-            tele_gfx::widgets::text_r(c, r.x + r.w - 4, r.y + 4, value, tok::INK);
+            skin::chip_label(c, Rect { x: r.x, y: r.y, w: 28, h: 24 }, key, false, tok::lit());
+            text(c, r.x + 38, r.y + 4, label, tok::label());
+            tele_gfx::widgets::text_r(c, r.x + r.w - 4, r.y + 4, value, tok::ink());
             hits.push((r, hit));
         };
         let samples = match (v.mode, v.copy) {
@@ -778,7 +780,7 @@ impl TeletrackUi {
             OtMode::BankOut => (format!("{} {}/", t("tt.ot.export_as"), crate::bank::folder_name(&self.song, self.gui.patterns.cursor / PATTERNS)), true),
         };
         let go = Rect { x: side.x + 10, y: y + 6, w: side.w - 20, h: 28 };
-        skin::chip_label(c, go, &action.chars().take(chars - 2).collect::<String>(), ready, tok::GO);
+        skin::chip_label(c, go, &action.chars().take(chars - 2).collect::<String>(), ready, tok::go());
         if ready {
             v.hits.push((go, OHit::Go));
         }
@@ -794,21 +796,21 @@ impl TeletrackUi {
             let frac = if p.total == 0 { 1.0 } else { p.done.load(Ordering::Relaxed) as f32 / p.total as f32 };
             let what = t(if matches!(job.work, Work::Import { .. } | Work::BankIn { .. }) { "tt.ot.working_in" } else { "tt.ot.working_out" });
             let file = p.current.lock().map(|c| c.clone()).unwrap_or_default();
-            c.text(report.x + 8, line_y, &format!("{what} {}/{}", p.done.load(Ordering::Relaxed), p.total), tok::LIT);
-            text(c, report.x + 8, line_y + 20, &file.chars().take(width).collect::<String>(), skin::mix(tok::SCREEN, tok::LIT, 0.7));
+            c.text(report.x + 8, line_y, &format!("{what} {}/{}", p.done.load(Ordering::Relaxed), p.total), tok::lit());
+            text(c, report.x + 8, line_y + 20, &file.chars().take(width).collect::<String>(), skin::glass(0.7));
             let bar = Rect { x: report.x + 8, y: line_y + 46, w: report.w - 16, h: 16 };
-            skin::inlay(c, bar, 2, tok::GROOVE);
+            skin::inlay(c, bar, 2, tok::groove());
             let n = (bar.w - 6) / 6;
             let lit = (n as f32 * frac.clamp(0.0, 1.0)).round() as i32;
             for k in 0..n {
-                c.rect(bar.x + 4 + k * 6, bar.y + 4, 4, bar.h - 8, if k < lit { tok::LIT } else { tok::UNLIT });
+                c.rect(bar.x + 4 + k * 6, bar.y + 4, 4, bar.h - 8, if k < lit { tok::lit() } else { tok::unlit() });
             }
             return;
         }
         if !v.report.is_empty() {
             let label = t("tt.ot.copy");
             let r = Rect { x: report.x + report.w - text_w(label) - 22, y: report.y + report.h - 24, w: text_w(label) + 16, h: 18 };
-            skin::chip_label(c, r, label, false, tok::LABEL);
+            skin::chip_label(c, r, label, false, tok::label());
             v.hits.push((r, OHit::Copy));
         }
         let lines: Vec<String> = if v.report.is_empty() {
@@ -832,7 +834,7 @@ impl TeletrackUi {
                 // Corta en el último espacio que entra.
                 let take = rest.char_indices().nth(width - 2).map_or(rest.len(), |(at, _)| rest[..at].rfind(' ').filter(|&s| s > 0).unwrap_or(at));
                 let (piece, tail) = rest.split_at(take);
-                let color = if n == 0 && !v.report.is_empty() { tok::LIT } else { skin::mix(tok::SCREEN, tok::LIT, 0.7) };
+                let color = if n == 0 && !v.report.is_empty() { tok::lit() } else { skin::glass(0.7) };
                 text(c, report.x + 8 + if first { 0 } else { 16 }, line_y, piece.trim_start(), color);
                 line_y += 18;
                 rest = tail.trim_start();

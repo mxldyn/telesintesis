@@ -251,6 +251,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Las interfaces de audio guardadas; la que no esté se reemplaza por la
     // salida del sistema (o por ninguna entrada).
     let config = config::Config::load();
+    tele_gfx::palettes::wear(tele_gfx::palettes::named(&config.palette));
     let engine_config = EngineConfig {
         tempo: setup.tempo,
         machines: rts,

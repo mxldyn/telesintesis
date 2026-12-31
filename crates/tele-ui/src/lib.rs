@@ -58,9 +58,9 @@ pub enum MidiReq {
 
 /// Colores que se le pueden poner a un pad (un pattern, un clip): el nombre
 /// con el que se guardan y cómo se ven en la pantalla. El primero es «sin
-/// color»: el de la máquina.
+/// color»: el de la máquina, que cambia con la paleta (acá va el de fábrica).
 pub const PAD_COLORS: [(&str, u32); 12] = [
-    ("", tele_gfx::skin::hue::MINT),
+    ("", 0x78c8ff),
     ("red", 0xf0524f),
     ("yellow", 0xf5d33d),
     ("lime", 0x9be84a),

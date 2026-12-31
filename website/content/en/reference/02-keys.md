@@ -72,7 +72,7 @@ track box and not only over the slider. The track whose level you touch becomes 
 view, the cursor goes to its `VOL`: the knob moves together with the slider. The line below shows the value. With the
 slider touched (a click on it), `⌫` returns it to its initial value (100).
 
-The light in the corner of each track mutes it (lit, mint on audio tracks and indigo on MIDI ones = playing; off = muted); **`⌘`+click solos it**: all the others go silent. `⌘`+click on
+The light in the corner of each track mutes it (lit, sky blue on audio tracks and violet on MIDI ones = playing; off = muted); **`⌘`+click solos it**: all the others go silent. `⌘`+click on
 another one adds it to the group (without removing the first), which is how you build groups of soloed tracks, and on one that is already in it removes it.
 The light stays yellow on the tracks in the group and off on the ones the solo silences; when the last one is removed, the
 mutes that were there come back (the solo is not saved with the project). In solo mode, a plain click on any of those lights leaves
@@ -456,7 +456,7 @@ steps share whatever did not change, so each one costs only what was edited, and
 
 **The teletrack thumbnail** (on the machine canvas) is operated with the mouse, like the front panel of an Octatrack: eight
 track buttons (T1–T4 on the left, T5–T8 on the right); a click selects the track, `⌘`+click (or its number, `1`…`8`, on the keyboard)
-mutes or unmutes it and `Shift`+click solos it (the selected one stays pressed; when on, it has the mint light (indigo on the MIDI tracks); muted, the light and the legend are off; soloed, the light is yellow); `MIDI` switches the eight buttons to the MIDI tracks (M1–M8) and back. A button lights up with each
+mutes or unmutes it and `Shift`+click solos it (the selected one stays pressed; when on, it has the sky blue light (violet on the MIDI tracks); muted, the light and the legend are off; soloed, the light is yellow); `MIDI` switches the eight buttons to the MIDI tracks (M1–M8) and back. A button lights up with each
 trig of its track. The screen in the middle shows the pattern that is playing (and, flashing, the one that is queued), the levels of
 what **comes into** (`IN`) and **goes out of** (`OUT`) the channel, and the waveform of the selected track's sample (or of its slice, if it has
 `SLIC`, or the slice that is sounding, also when it is played from the keyboard) or, if it is MIDI, the roll of its trigs, with a line that marks where it is passing. In the header, next to the light in the machine's hue that mutes the channel, an indigo one silences all the machine's MIDI (off = silenced; it is the same switch as in the window). On the left: `MIDI`, the **machine's transport** (record, play and stop, as on the Octatrack: stop halts its sequencer even if the host's carries on, and play starts it from the beginning of the pattern on the host's next bar —while it waits, it flashes—; with the host stopped, it starts along with it; for record, see **Recording** below), `BANK` and `PTN` (the screen tells you the bank and the pattern that are playing), and `<` and `>`, which go to the previous
@@ -476,7 +476,7 @@ pressed with a click and stay pressed (another click on the same one, or `Esc`, 
   become its patterns.
 
 On the right there are **eight knobs** (`A`…`H`) that move whatever you assign to them from any track: in the teletrack
-window, a double click on a knob opens a menu with the eight and what each one holds (the row under the mouse stays pressed, in mint); a click on a row assigns it
+window, a double click on a knob opens a menu with the eight and what each one holds (the row under the mouse stays pressed, in sky blue); a click on a row assigns it
 (on the one that already has it, it releases it), and the last row resets the knob to its initial value. A parameter goes on only one
 knob, and the assignments belong to each part (they are saved with it; those of an older project apply to all of them). The assigned knob carries its letter beside it in the window; on the thumbnail it shows the name of the parameter and, in
 the corner, the number of its track. They are dragged (upwards or to the right raises them; meanwhile the value can be read

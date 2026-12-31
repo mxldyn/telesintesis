@@ -1,25 +1,25 @@
-/* telesintesis · el sitio. El mismo panel del programa: azul petróleo
-   liso, color hielo para leer y menta para lo que está vivo. */
+/* telesintesis · el sitio. El mismo panel del programa, con su paleta de
+   fábrica: gris grafito liso y celeste para lo que está vivo. */
 
 :root {
-  --back: #0b151b;
-  --frame: #12212a;
-  --panel: #182b35;
-  --panel-hi: #20353f;
-  --well: #0e1b22;
-  --screen: #07191c;
-  --edge: #2b4550;
-  --key: #2a434f;
-  --cur: #11363a;
-  --ink: #f2f8f6;
-  --label: #c0d2d3;
-  --dim: #8fa8ae;
-  --off: #718b93;
-  --lit: #5fe8c4;
-  --lit-deep: #37b99b;
+  --back: #121314;
+  --frame: #1c1d1f;
+  --panel: #26282a;
+  --panel-hi: #303235;
+  --well: #17181a;
+  --screen: #101214;
+  --edge: #3f4246;
+  --key: #3d4044;
+  --cur: #1c3446;
+  --ink: #f6f6f4;
+  --label: #cfd0cf;
+  --dim: #a2a4a6;
+  --off: #85888b;
+  --lit: #78c8ff;
+  --lit-deep: #4a9ed6;
   --go: #a5dd4a;
-  --alert: #ff5266;
-  --blue: #5c9dfa;
+  --alert: #ff3a52;
+  --blue: #5c8dfa;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --radius: 6px;
@@ -33,7 +33,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 5rem; -webkit-text-size-adju
 body {
   margin: 0;
   background: var(--back);
-  background-image: radial-gradient(#12222b 1px, transparent 1px);
+  background-image: radial-gradient(#1f2022 1px, transparent 1px);
   background-size: 16px 16px;
   color: var(--label);
   font: 17px/1.65 var(--sans);
@@ -42,7 +42,7 @@ body {
 img { max-width: 100%; height: auto; display: block; }
 
 a { color: var(--lit); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-a:hover { color: #a3f5df; }
+a:hover { color: #a8dcff; }
 :focus-visible { outline: 2px solid var(--lit); outline-offset: 3px; border-radius: 3px; }
 
 h1, h2, h3, h4 { color: var(--ink); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
@@ -99,8 +99,8 @@ kbd, article :not(pre) > code, .prose :not(pre) > code {
   display: inline-block; font-family: var(--mono); text-decoration: none; border-radius: 5px;
   padding: 0.75rem 1.3rem; font-size: 0.95rem; letter-spacing: 0.02em;
 }
-.cta { color: #06241d; background: var(--lit); border: 1px solid var(--lit-deep); font-weight: 600; }
-.cta:hover { color: #000; background: #8df2d8; }
+.cta { color: #0b1f2c; background: var(--lit); border: 1px solid var(--lit-deep); font-weight: 600; }
+.cta:hover { color: #000; background: #a3d9ff; }
 .cta.small { padding: 0.35rem 0.8rem; font-size: 0.85rem; }
 .cta.big { padding: 1rem 1.8rem; font-size: 1.05rem; }
 .ghost { color: var(--ink); background: var(--key); border: 1px solid var(--edge); }
@@ -244,7 +244,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(3px); 
 
 .search { width: min(40rem, calc(100vw - 2rem)); margin-top: 12vh; background: var(--frame); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 0 0 1px var(--edge), 0 30px 80px #000; }
 .search input { width: 100%; font: 1.05rem var(--mono); color: var(--lit); background: var(--screen); border: 0; border-bottom: 1px solid var(--edge); padding: 1rem 1.2rem; border-radius: 8px 8px 0 0; outline: none; caret-color: var(--lit); }
-.search input::placeholder { color: #2f7266; }
+.search input::placeholder { color: #5f8199; }
 .search ol { list-style: none; margin: 0; padding: 0.4rem; max-height: 50vh; overflow: auto; }
 .search li a { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.2rem 0.8rem; padding: 0.5rem 0.8rem; border-radius: 4px; text-decoration: none; color: var(--label); align-items: baseline; }
 .search li a small { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: lowercase; color: var(--off); }

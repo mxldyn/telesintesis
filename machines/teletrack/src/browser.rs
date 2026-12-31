@@ -1,7 +1,7 @@
 //! Navegador de samples dentro de la ventana: lugares, archivos y una
 //! escucha previa que sale por la salida CUE del mixer.
 
-use crate::gui::{PLAY, View, panel};
+use crate::gui::{play_ink, View, panel};
 use crate::model::*;
 use crate::slices;
 use crate::ui::{TeletrackUi, track_label};
@@ -77,7 +77,9 @@ pub struct Browser {
 }
 
 /// Lo que se lee en el visor, apagado.
-const LIT_DIM: u32 = tok::LIT_DIM;
+fn lit_dim() -> u32 {
+    tok::lit_dim()
+}
 
 /// Un renglón de una lista sobre el visor. El del cursor lleva su fondo
 /// de color; más tenue si el foco está en la otra lista. Devuelve el color del
@@ -85,7 +87,7 @@ const LIT_DIM: u32 = tok::LIT_DIM;
 fn list_row(c: &mut Canvas, r: Rect, on: bool, focus: bool) -> u32 {
     let bar = Rect { x: r.x + 1, y: r.y, w: r.w - 2, h: r.h };
     if on && !focus {
-        c.rect(bar.x, bar.y, bar.w, bar.h, skin::mix(tok::SCREEN, skin::CUR, 0.5));
+        c.rect(bar.x, bar.y, bar.w, bar.h, skin::mix(tok::screen(), skin::cur(), 0.5));
     }
     skin::row(c, bar, on && focus)
 }
@@ -421,7 +423,7 @@ impl TeletrackUi {
             let on = i == self.gui.browser.place;
             let ink = list_row(c, r, on, in_places);
             // Los lugares son leyendas, no nombres de carpetas.
-            text(c, r.x + 8, r.y + 2, &name.to_lowercase(), if on { tok::LIT } else { ink });
+            text(c, r.x + 8, r.y + 2, &name.to_lowercase(), if on { tok::lit() } else { ink });
             self.gui.browser.hits.push((r, BHit::Place(i)));
         }
 
@@ -437,22 +439,22 @@ impl TeletrackUi {
         };
         // El título se escribe acá: es una ruta, con sus mayúsculas.
         panel(c, files, "", !in_places);
-        text(c, files.x + 8, files.y + 3, &title, tok::LABEL);
-        c.rect(files.x + 4, files.y + 20, files.w - 8, 1, skin::RULE);
+        text(c, files.x + 8, files.y + 3, &title, tok::label());
+        c.rect(files.x + 4, files.y + 20, files.w - 8, 1, skin::rule());
         // La búsqueda: lo que se escribe, con su cursor.
         let search = Rect { x: files.x + 4, y: files.y + 24, w: files.w - 8, h: ROW + 2 };
         skin::screen(c, search);
         let label = t("tt.br.search");
-        text(c, search.x + 8, search.y + 3, label, LIT_DIM);
+        text(c, search.x + 8, search.y + 3, label, lit_dim());
         let sx = search.x + 16 + label.chars().count() as i32 * 8;
         let b = &self.gui.browser;
         if b.search.is_empty() {
-            text(c, sx, search.y + 3, t("tt.br.search_hint"), skin::mix(tok::SCREEN, LIT_DIM, 0.6));
+            text(c, sx, search.y + 3, t("tt.br.search_hint"), skin::mix(tok::screen(), lit_dim(), 0.6));
         } else {
-            c.text(sx, search.y + 3, &b.search, tok::LIT);
-            c.rect(sx + b.search.chars().count() as i32 * 8 + 1, search.y + 4, 7, 14, tok::LIT);
+            c.text(sx, search.y + 3, &b.search, tok::lit());
+            c.rect(sx + b.search.chars().count() as i32 * 8 + 1, search.y + 4, 7, 14, tok::lit());
             let found = t("tt.br.found").replace("{n}", &b.entries.len().to_string()).replace("{of}", &b.all.iter().filter(|e| e.name != "..").count().to_string());
-            text_r(c, search.x + search.w - 8, search.y + 3, &found, LIT_DIM);
+            text_r(c, search.x + search.w - 8, search.y + 3, &found, lit_dim());
         }
         let list_top = search.y + search.h + 4;
         skin::screen(c, Rect { x: files.x + 4, y: list_top, w: files.w - 8, h: files.y + files.h - 4 - list_top });
@@ -474,17 +476,17 @@ impl TeletrackUi {
             let name: String = e.name.chars().take(chars).collect();
             if e.dir {
                 // Las carpetas, más tenues que los archivos.
-                text(c, r.x + 8, r.y + 2, &format!("{name}/"), if on { tok::LIT } else { skin::mix(tok::SCREEN, tok::LIT, 0.5) });
+                text(c, r.x + 8, r.y + 2, &format!("{name}/"), if on { tok::lit() } else { skin::glass(0.5) });
             } else {
-                text(c, r.x + 8, r.y + 2, &name, if on { tok::LIT } else { ink });
+                text(c, r.x + 8, r.y + 2, &name, if on { tok::lit() } else { ink });
                 if e.slot.is_none() {
-                    text_r(c, r.x + r.w - 8, r.y + 2, &size_text(e.size), LIT_DIM);
+                    text_r(c, r.x + r.w - 8, r.y + 2, &size_text(e.size), lit_dim());
                 }
             }
             b.hits.push((r, BHit::File(i)));
         }
         if b.entries.is_empty() {
-            text(c, files.x + 16, list_top + 6, t(if b.search.is_empty() { "tt.br.empty" } else { "tt.br.no_match" }), LIT_DIM);
+            text(c, files.x + 16, list_top + 6, t(if b.search.is_empty() { "tt.br.empty" } else { "tt.br.no_match" }), lit_dim());
         }
 
         // Vista previa: los datos del sample en un visor y la onda en otro.
@@ -497,11 +499,11 @@ impl TeletrackUi {
         let chars = ((side.w - 32) / 8) as usize;
         if let Some(p) = &b.preview {
             let s = &p.sample;
-            c.text(side.x + 16, side.y + 29, &s.name.chars().take(chars).collect::<String>(), tok::LIT);
+            c.text(side.x + 16, side.y + 29, &s.name.chars().take(chars).collect::<String>(), tok::lit());
             let info = format!("{:.2} s · {:.1} kHz", s.len() as f32 / s.sample_rate.max(1.0), s.sample_rate / 1000.0);
-            text(c, side.x + 16, side.y + 49, &info, skin::mix(tok::SCREEN, tok::LIT, 0.7));
+            text(c, side.x + 16, side.y + 49, &info, skin::glass(0.7));
             if p.slices > 0 {
-                text(c, side.x + 16, side.y + 69, &format!("{} slices", p.slices), LIT_DIM);
+                text(c, side.x + 16, side.y + 69, &format!("{} slices", p.slices), lit_dim());
             }
             let key = (Arc::as_ptr(s) as usize, (wave.w - 2) as usize);
             if b.wave.as_ref().is_none_or(|w| (w.0, w.1) != key) {
@@ -513,26 +515,26 @@ impl TeletrackUi {
                     let half = (wave.h / 2 - 4) as f32;
                     let (ya, yb) = (mid - (hi * half) as i32, mid - (lo * half) as i32);
                     // Mientras se escucha, la onda a pleno; si no, algo más tenue.
-                    c.rect(wave.x + 1 + i as i32, ya, 1, (yb - ya).max(1), if playing { tok::LIT } else { skin::mix(tok::SCREEN, tok::LIT, 0.75) });
+                    c.rect(wave.x + 1 + i as i32, ya, 1, (yb - ya).max(1), if playing { tok::lit() } else { skin::glass(0.75) });
                 }
             }
             if playing {
                 // Desde dónde se está escuchando.
-                c.rect(wave.x + 1 + (b.from * (wave.w - 3) as f32) as i32, wave.y + 1, 1, wave.h - 2, tok::INK);
+                c.rect(wave.x + 1 + (b.from * (wave.w - 3) as f32) as i32, wave.y + 1, 1, wave.h - 2, tok::ink());
             }
             b.hits.push((wave, BHit::Listen));
         } else if let Some((_, err)) = &b.failed {
-            text(c, side.x + 16, side.y + 29, &err.chars().take(chars).collect::<String>(), tok::ALERT);
+            text(c, side.x + 16, side.y + 29, &err.chars().take(chars).collect::<String>(), tok::alert());
         } else {
-            text(c, side.x + 16, side.y + 29, "—", LIT_DIM);
-            text_c(c, wave.x + wave.w / 2, wave.y + wave.h / 2 - 8, "—", LIT_DIM);
+            text(c, side.x + 16, side.y + 29, "—", lit_dim());
+            text_c(c, wave.x + wave.w / 2, wave.y + wave.h / 2 - 8, "—", lit_dim());
         }
         // Las ayudas; una luz verde mientras se escucha.
         let y = wave.y + wave.h + 12;
-        skin::led(c, Rect { x: side.x + 12, y: y + 6, w: 5, h: 5 }, playing.then_some(PLAY));
-        text(c, side.x + 24, y, t("tt.br.listen"), if playing { tok::INK } else { tok::LABEL });
-        text(c, side.x + 24, y + 22, &format!("{} {}", t("tt.br.load_into"), track_label(self.track)).to_lowercase(), tok::LABEL);
-        text(c, side.x + 24, y + 44, t("tt.br.sidecar"), tok::LABEL_DIM);
+        skin::led(c, Rect { x: side.x + 12, y: y + 6, w: 5, h: 5 }, playing.then_some(play_ink()));
+        text(c, side.x + 24, y, t("tt.br.listen"), if playing { tok::ink() } else { tok::label() });
+        text(c, side.x + 24, y + 22, &format!("{} {}", t("tt.br.load_into"), track_label(self.track)).to_lowercase(), tok::label());
+        text(c, side.x + 24, y + 44, t("tt.br.sidecar"), tok::label_dim());
     }
 }
 

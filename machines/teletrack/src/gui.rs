@@ -71,7 +71,7 @@ fn piano_key(c: &mut Canvas, k: Rect, black: bool, face: u32, held: bool) {
     let h = k.h - if held { 3 } else { 0 };
     if black {
         // El contorno la despega de las blancas.
-        c.rect(k.x - 1, k.y, w + 2, k.h + 1, tok::GROOVE);
+        c.rect(k.x - 1, k.y, w + 2, k.h + 1, tok::groove());
     }
     c.rect(k.x, k.y, w, h, face);
 }
@@ -81,8 +81,12 @@ fn piano_key(c: &mut Canvas, k: Rect, black: bool, face: u32, held: bool) {
 const TILE_KEYS: [char; 16] = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ','];
 
 /// Los matices de los dos grupos de pistas, y su versión apagada.
-pub(crate) const AUDIO: (u32, u32) = (hue::MINT, skin::mix(tok::SCREEN, hue::MINT, 0.22));
-pub(crate) const MIDI: (u32, u32) = (hue::INDIGO, skin::mix(tok::SCREEN, hue::INDIGO, 0.22));
+pub(crate) fn audio_tint() -> (u32, u32) {
+    (hue::main(), skin::mix(tok::screen(), hue::main(), 0.22))
+}
+pub(crate) fn midi_tint() -> (u32, u32) {
+    (hue::indigo(), skin::mix(tok::screen(), hue::indigo(), 0.22))
+}
 /// Parámetros de la envolvente de volumen.
 const LOCKABLE_ENV: [Param; 8] =
     [Param::Atk, Param::Hold, Param::Dec, Param::Sus, Param::Rel, Param::AtkShape, Param::DecShape, Param::RelShape];
@@ -184,9 +188,15 @@ fn shaped(shape: u8, rising: bool, t: f32) -> f32 {
     };
     if rising { f(t) } else { 1.0 - f(1.0 - t) }
 }
-pub(crate) const CURSOR_BG: u32 = tele_ui::fxdraw::CURSOR_BG;
-pub(crate) const PLAY: u32 = tok::GO;
-const OFF_BG: u32 = tok::WELL;
+pub(crate) fn cursor_bg() -> u32 {
+    tele_ui::fxdraw::cursor_bg()
+}
+pub(crate) fn play_ink() -> u32 {
+    tok::go()
+}
+fn off_bg() -> u32 {
+    tok::well()
+}
 /// Zoom máximo de la onda: la vista nunca muestra menos que esto del sample.
 const MIN_SPAN: f32 = 0.0005;
 /// Qué parte del ancho de la onda, junto a cada borde, deja la vista pegada
@@ -199,14 +209,18 @@ const GRID_COLS: usize = 6;
 const LOOP_OPTIONS: usize = slices::LOOP_POINTS.len() + 1;
 const LOOP_COLS: usize = 6;
 /// Color del loop de un slice en la onda.
-const LOOP_INK: u32 = hue::CORAL;
+fn loop_ink() -> u32 {
+    hue::coral()
+}
 
 /// Un tono del visor: su color, más o menos encendido.
 fn glass(alpha: f32) -> u32 {
-    skin::mix(tok::SCREEN, tok::LIT, alpha)
+    skin::glass(alpha)
 }
 /// La onda fuera de lo que suena: a medio encender.
-const WAVE_DIM: u32 = skin::mix(tok::SCREEN, tok::LIT, 0.45);
+fn wave_dim() -> u32 {
+    skin::glass(0.45)
+}
 
 /// El punto de loop de la opción `i` del menú (`None` = sin loop).
 fn loop_option(i: usize) -> Option<f32> {
@@ -267,7 +281,7 @@ fn meter_band(c: &mut Canvas, r: Rect, level: f32) -> i32 {
     let db = 20.0 * level.max(1e-6).log10();
     let lit = if level > 0.0 { x_at(db) } else { 0 };
     for (k, (a, b)) in [(0, x_at(-12.0)), (x_at(-12.0), x_at(-3.0)), (x_at(-3.0), r.w)].into_iter().enumerate() {
-        let (on, off) = col::METER[k];
+        let (on, off) = col::meter()[k];
         c.rect(r.x + a, r.y, b - a, r.h, off);
         let end = b.min(lit);
         if end > a {
@@ -280,7 +294,7 @@ fn meter_band(c: &mut Canvas, r: Rect, level: f32) -> i32 {
 /// La llave de la salida MIDI de la máquina: del color de las pistas MIDI
 /// si está abierta, con el borde rojo si está cerrada.
 pub(crate) fn midi_switch(c: &mut Canvas, r: Rect, open: bool) {
-    tele_ui::fxdraw::switch(c, r, open, MIDI.0);
+    tele_ui::fxdraw::switch(c, r, open, midi_tint().0);
 }
 
 /// En la página de la envolvente, dónde va su curva: después de la perilla
@@ -302,10 +316,10 @@ const INPUT_COLS: usize = 8;
 /// abierto), con su título. Devuelve el recuadro.
 fn popup(c: &mut Canvas, chip: Rect, w: i32, h: i32, title: &str) -> Rect {
     let r = Rect { x: (chip.cx() - w / 2).clamp(8, (c.w as i32 - 8 - w).max(8)), y: chip.y + chip.h + 5, w, h };
-    skin::round_frame(c, Rect { x: chip.x - 2, y: chip.y - 2, w: chip.w + 4, h: chip.h + 4 }, 3, tok::FOCUS);
+    skin::round_frame(c, Rect { x: chip.x - 2, y: chip.y - 2, w: chip.w + 4, h: chip.h + 4 }, 3, tok::focus());
     skin::sheet(c, r);
     skin::panel(c, Rect { x: r.x + 3, y: r.y + 23, w: r.w - 6, h: r.h - 26 });
-    skin::spaced(c, r.x + 10, r.y + 4, &title.to_lowercase(), 1, tok::INK);
+    skin::spaced(c, r.x + 10, r.y + 4, &title.to_lowercase(), 1, tok::ink());
     r
 }
 
@@ -315,9 +329,9 @@ fn popup(c: &mut Canvas, chip: Rect, w: i32, h: i32, title: &str) -> Rect {
 fn option_key(c: &mut Canvas, b: Rect, on: bool, at: bool, lit: u32) -> (u32, i32) {
     let dy = skin::chip(c, b, on);
     if at {
-        skin::round_frame(c, Rect { x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 }, 3, tok::FOCUS);
+        skin::round_frame(c, Rect { x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 }, 3, tok::focus());
     }
-    (if on { lit } else if at { tok::INK } else { tok::LABEL }, dy)
+    (if on { lit } else if at { tok::ink() } else { tok::label() }, dy)
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -732,9 +746,13 @@ fn lfo_index(n: usize, field: usize) -> usize {
     n * LFO_FIELDS + LFO_ORDER.iter().position(|&f| f == field).unwrap_or(0)
 }
 /// Teclas del piano que quedan fuera de la escala elegida.
-const KEY_OUT: (u32, u32) = (0x7b929b, 0x35505c);
+fn key_out() -> (u32, u32) {
+    (0x7b929b, 0x35505c)
+}
 /// Las otras notas del acorde, un tono más oscuro que la principal.
-const KEY_CHORD: u32 = skin::mix(tok::BACK, hue::INDIGO, 0.7);
+fn key_chord() -> u32 {
+    skin::mix(tok::back(), hue::indigo(), 0.7)
+}
 
 /// La rueda del crossfader (de 0 a 127). Despacio va de a 1, para no perder
 /// resolución; cuanto más rápido gira, más avanza cada vuelta (hasta 6). Con
@@ -773,7 +791,9 @@ impl XfadeWheel {
     }
 }
 /// Tecla que está tocando el secuenciador (o la pista, por MIDI IN).
-const KEY_PLAYING: u32 = col::ACID;
+fn key_playing() -> u32 {
+    col::acid()
+}
 /// Lo menos que se ve encendida una nota que tocó la pista.
 const FLASH: Duration = Duration::from_millis(90);
 
@@ -1166,7 +1186,7 @@ impl Gui {
 }
 
 pub(crate) fn colors(track: usize) -> (u32, u32) {
-    if is_midi(track) { MIDI } else { AUDIO }
+    if is_midi(track) { midi_tint() } else { audio_tint() }
 }
 
 pub(crate) fn panel(c: &mut Canvas, r: Rect, title: &str, focus: bool) {
@@ -1176,8 +1196,8 @@ pub(crate) fn panel(c: &mut Canvas, r: Rect, title: &str, focus: bool) {
         skin::focus(c, r);
     }
     if !title.is_empty() {
-        text_raw(c, r.x + 8, r.y + 3, title, tok::LABEL);
-        c.rect(r.x + 4, r.y + 20, r.w - 8, 1, skin::RULE);
+        text_raw(c, r.x + 8, r.y + 3, title, tok::label());
+        c.rect(r.x + 4, r.y + 20, r.w - 8, 1, skin::rule());
     }
 }
 
@@ -1352,14 +1372,14 @@ impl TeletrackUi {
         skin::sheet(c, Rect { x, y, w, h });
         skin::panel(c, Rect { x: x + 3, y: y + 23, w: w - 6, h: h - 26 });
         let title = format!("{} {current} · {}", if length { "LEN" } else { "SPD" }, track_label(track));
-        text(c, x + 8, y + 4, &title, col::BRIGHT);
+        text(c, x + 8, y + 4, &title, col::bright());
         let mut item = 0;
         if length {
             // Flechas: un bloque propio, con otro fondo.
-            c.rect(x + 4, y + 24 + ch + 4, w - 8, 1, skin::RULE);
+            c.rect(x + 4, y + 24 + ch + 4, w - 8, 1, skin::rule());
             for (i, (label, _)) in Self::LEN_STEPS.iter().enumerate() {
                 let r = Rect { x: x + 4 + i as i32 * cw, y: y + 26, w: cw - 2, h: ch - 2 };
-                skin::chip_label(c, r, &label.to_lowercase(), false, tok::LIT);
+                skin::chip_label(c, r, &label.to_lowercase(), false, tok::lit());
                 self.gui.hits.push((r, Hit::Menu(item)));
                 item += 1;
             }
@@ -1943,15 +1963,15 @@ impl TeletrackUi {
         self.gui.hits.push((r, Hit::Popup));
         let field = Rect { x: r.x + 10, y: r.y + 30, w: r.w - 20, h: 22 };
         skin::screen(c, field);
-        skin::round_frame(c, field, 2, tok::FOCUS);
+        skin::round_frame(c, field, 2, tok::focus());
         if proposed {
-            c.rect(field.x + 6, field.y + 3, text_w(&name) + 4, field.h - 6, skin::CUR);
-            text(c, field.x + 8, field.y + 3, &name, tok::LIT);
+            c.rect(field.x + 6, field.y + 3, text_w(&name) + 4, field.h - 6, skin::cur());
+            text(c, field.x + 8, field.y + 3, &name, tok::lit());
         } else {
-            c.text(field.x + 8, field.y + 3, &format!("{name}_"), tok::LIT);
+            c.text(field.x + 8, field.y + 3, &format!("{name}_"), tok::lit());
         }
         text_r(c, field.x + field.w - 6, field.y + 3, ".wav", glass(0.5));
-        text(c, r.x + 10, r.y + r.h - 22, t("tt.take_hint"), col::DIM);
+        text(c, r.x + 10, r.y + r.h - 22, t("tt.take_hint"), col::dim());
     }
 
     /// El punto de loop a la vista: el del slice elegido (fracción del
@@ -4287,7 +4307,7 @@ impl TeletrackUi {
 
     pub(crate) fn draw_gui(&mut self, c: &mut Canvas, top: i32, host: &HostView) {
         let (w, h) = (c.w as i32, c.h as i32);
-        c.rect(0, top, w, h - top, col::BG);
+        c.rect(0, top, w, h - top, col::bg());
         self.gui.hits.clear();
         self.draw_title(c, top, w);
         match self.gui.view {
@@ -4301,21 +4321,21 @@ impl TeletrackUi {
         self.draw_pattern_progress(c, 0, h - 20 - PROGRESS_H, w, host);
         if let Some(track) = self.gui.reset_confirm {
             let what = t(if is_midi(track) { "tt.reset_midi" } else { "tt.reset_audio" });
-            text(c, 12, h - 18, &format!("{} {}{what} · {}", t("tt.reset_q"), track_label(track), t("tt.reset_keys")), hue::SUN);
+            text(c, 12, h - 18, &format!("{} {}{what} · {}", t("tt.reset_q"), track_label(track), t("tt.reset_keys")), hue::sun());
         } else if let Some(what) = self.gui.clear_confirm {
             let (track, ask) = match what {
                 Clear::Sample(track) => (track, t("tt.clear_sample_q")),
                 Clear::Trigs(track) => (track, t("tt.clear_trigs_q")),
             };
-            text(c, 12, h - 18, &format!("{} {}{ask} · {}", t("tt.reset_q"), track_label(track), t("tt.reset_keys")), hue::SUN);
+            text(c, 12, h - 18, &format!("{} {}{ask} · {}", t("tt.reset_q"), track_label(track), t("tt.reset_keys")), hue::sun());
         } else if let Some(slot) = self.gui.fx_confirm {
             let n = self.fx_chain().iter().position(|&s| s == slot).unwrap_or(0) + 1;
             let name = self.fx_entry(slot).map_or("—".to_string(), |e| e.name.clone());
             let ask = t("tt.fx_remove_q").replace("{fx}", &format!("FX {n} · {name}")).replace("{track}", &track_label(self.track));
-            text(c, 12, h - 18, &ask, hue::SUN);
+            text(c, 12, h - 18, &ask, hue::sun());
         } else if !self.gui.pending.is_empty() {
             let tracks: Vec<String> = self.gui.pending.iter().map(|p| track_label(p.1)).collect();
-            text(c, 12, h - 18, &format!("{} {} · {}", t("tt.confirm_replace"), tracks.join(", "), t("tt.confirm_keys")), hue::SUN);
+            text(c, 12, h - 18, &format!("{} {} · {}", t("tt.confirm_replace"), tracks.join(", "), t("tt.confirm_keys")), hue::sun());
         } else if self.message.is_empty() {
             let hint = match (self.gui.view, self.gui.area, self.gui.tab) {
                 (View::Patterns, ..) => t("tt.hint.patterns"),
@@ -4328,9 +4348,9 @@ impl TeletrackUi {
                 (_, Area::Seq, Tab::Roll) => t("tt.hint.roll"),
                 (_, Area::Seq, _) => t("tt.hint.seq"),
             };
-            text(c, 12, h - 18, &hint.replace("{cmd}", tele_ui::COMMAND_LABEL), tok::LABEL_DIM);
+            text(c, 12, h - 18, &hint.replace("{cmd}", tele_ui::COMMAND_LABEL), tok::label_dim());
         } else {
-            text(c, 12, h - 18, &self.message, tok::LABEL);
+            text(c, 12, h - 18, &self.message, tok::label());
         }
     }
 
@@ -4399,7 +4419,7 @@ impl TeletrackUi {
         if late && (host.beat * 2.0).rem_euclid(1.0) >= 0.5 {
             return;
         }
-        let color = if late { col::RED } else { col::METER[0].0 };
+        let color = if late { col::red() } else { col::meter()[0].0 };
         c.rect(x, y, ((w as f32 * at).round() as i32).clamp(0, w), PROGRESS_H, color);
     }
 
@@ -4464,7 +4484,7 @@ impl TeletrackUi {
             self.gui.hits.push((zone, Hit::Cfg(cfg)));
         }
         let typing = self.gui.patterns.rename.is_some();
-        text(c, r.x + 10, r.y + r.h - 22, t(if typing { "tempo.hint" } else { "tt.cfg_hint" }), col::DIM);
+        text(c, r.x + 10, r.y + r.h - 22, t(if typing { "tempo.hint" } else { "tt.cfg_hint" }), col::dim());
     }
 
     /// El menú abierto de la barra de la onda, colgado de su botón.
@@ -4480,7 +4500,7 @@ impl TeletrackUi {
             (l, r) => format!("I IN {l}+{r}"),
         };
         let on = self.track_inputs(self.track).0 > 0;
-        let zone = chip(c, bx, y, &label, on, if midi { MIDI.0 } else { AUDIO.0 });
+        let zone = chip(c, bx, y, &label, on, if midi { midi_tint().0 } else { audio_tint().0 });
         self.gui.hits.push((zone, Hit::Button(Button::Input)));
         self.gui.wave_chips[3] = zone;
     }
@@ -4523,7 +4543,7 @@ impl TeletrackUi {
             };
             let on = side.is_some() || (i == 0 && l == 0);
             let at = cursor == i;
-            let (ink, dy) = option_key(c, b, on, at, if midi { MIDI.0 } else { AUDIO.0 });
+            let (ink, dy) = option_key(c, b, on, at, if midi { midi_tint().0 } else { audio_tint().0 });
             let label = match (i, side) {
                 (0, _) => "—".to_string(),
                 (k, _) if midi && k == crate::MIDI_IN_ALL as usize => "ALL".to_string(),
@@ -4541,12 +4561,12 @@ impl TeletrackUi {
             let out = self.part().tracks[self.track].params[Param::Chan as usize];
             let label = if out == 0 { "T THRU > CH OFF".to_string() } else { format!("T THRU > CH {out}") };
             let x = key.x - 8 - text_w(&label);
-            text(c, x, key.y, &label, if on { MIDI.0 } else { col::DIM });
-            skin::switch(c, key, on, MIDI.0);
+            text(c, x, key.y, &label, if on { midi_tint().0 } else { col::dim() });
+            skin::switch(c, key, on, midi_tint().0);
             self.gui.hits.push((Rect { x, y: key.y - 3, w: key.x + key.w - x, h: ch }, Hit::InputThru));
         }
         let hint = if midi { t("tt.midi_input_hint") } else if n == 0 { t("tt.no_inputs") } else { t("tt.input_hint") };
-        text(c, r.x + 10, r.y + r.h - 22, hint, col::DIM);
+        text(c, r.x + 10, r.y + r.h - 22, hint, col::dim());
     }
 
     fn draw_wave_menu(&mut self, c: &mut Canvas) {
@@ -4556,7 +4576,7 @@ impl TeletrackUi {
         if let Some(WaveMenu::Quant(cursor)) = self.gui.wave_menu {
             // Con sample es lo que espera un disparo a mano; sin él (y en
             // las MIDI), cuándo empieza y termina una toma.
-            let ink = if is_midi(self.track) { MIDI.0 } else { AUDIO.0 };
+            let ink = if is_midi(self.track) { midi_tint().0 } else { audio_tint().0 };
             let (cw, ch, gap) = (52, 24, 4);
             let rows = QUANT_COUNT.div_ceil(QUANT_COLS) as i32;
             let w = 20 + QUANT_COLS as i32 * (cw + gap) - gap;
@@ -4571,7 +4591,7 @@ impl TeletrackUi {
                 text_c(c, b.cx(), b.y + 3 + dy, &quant_label(i as u8), ink);
                 self.gui.hits.push((b, Hit::QuantPick(i)));
             }
-            text(c, r.x + 10, r.y + r.h - 22, "4 = BEAT · 16 = BAR · PLEN = PATTERN", col::DIM);
+            text(c, r.x + 10, r.y + r.h - 22, "4 = BEAT · 16 = BAR · PLEN = PATTERN", col::dim());
             return;
         }
         let Some(menu) = self.gui.wave_menu.clone() else { return };
@@ -4590,18 +4610,18 @@ impl TeletrackUi {
                 self.gui.hits.push((r, Hit::Popup));
                 // Debajo de las rejillas: borrar todos los slices.
                 let b = Rect { x: r.x + 10, y: r.y + 30 + rows * (ch + gap), w: w - 20, h: ch };
-                let (ink, dy) = option_key(c, b, false, false, AUDIO.0);
+                let (ink, dy) = option_key(c, b, false, false, audio_tint().0);
                 text_c(c, b.cx(), b.y + 3 + dy, t("tt.grid_clear"), ink);
                 self.gui.hits.push((b, Hit::GridClear));
                 for (i, &n) in GRIDS.iter().enumerate() {
                     let b = Rect { x: r.x + 10 + (i % GRID_COLS) as i32 * (cw + gap), y: r.y + 30 + (i / GRID_COLS) as i32 * (ch + gap), w: cw, h: ch };
                     // Llena, la vigente; con marco, la que está bajo el cursor.
                     let (on, at) = (self.gui.grid_n == n, cursor == i);
-                    let (ink, dy) = option_key(c, b, on, at, AUDIO.0);
+                    let (ink, dy) = option_key(c, b, on, at, audio_tint().0);
                     text_c(c, b.cx(), b.y + 3 + dy, &n.to_string(), ink);
                     self.gui.hits.push((b, Hit::GridPick(i)));
                 }
-                text(c, r.x + 10, r.y + r.h - 22, t("tt.menu_hint"), col::DIM);
+                text(c, r.x + 10, r.y + r.h - 22, t("tt.menu_hint"), col::dim());
             }
             WaveMenu::Loop(cursor) => {
                 let (cw, ch, gap) = (60, 24, 4);
@@ -4619,14 +4639,14 @@ impl TeletrackUi {
                         (a, b) => a.is_none() && b.is_none(),
                     };
                     let at = cursor == i;
-                    let (ink, dy) = option_key(c, b, on, at, LOOP_INK);
+                    let (ink, dy) = option_key(c, b, on, at, loop_ink());
                     let label = if option.is_none() { "OFF".to_string() } else { slices::loop_label(option) };
                     text_c(c, b.cx(), b.y + 3 + dy, &label, ink);
                     self.gui.hits.push((b, Hit::LoopPick(i)));
                 }
-                text(c, r.x + 10, r.y + r.h - 58, t("tt.loop_hint"), col::DIM);
-                text(c, r.x + 10, r.y + r.h - 40, t("tt.loop_hint2"), col::DIM);
-                text(c, r.x + 10, r.y + r.h - 22, &t("tt.loop_hint3").replace("{cmd}", tele_ui::COMMAND_LABEL), col::DIM);
+                text(c, r.x + 10, r.y + r.h - 58, t("tt.loop_hint"), col::dim());
+                text(c, r.x + 10, r.y + r.h - 40, t("tt.loop_hint2"), col::dim());
+                text(c, r.x + 10, r.y + r.h - 22, &t("tt.loop_hint3").replace("{cmd}", tele_ui::COMMAND_LABEL), col::dim());
             }
             WaveMenu::Quant(_) => {}
             WaveMenu::Tempo(field) => {
@@ -4635,20 +4655,20 @@ impl TeletrackUi {
                 let r = popup(c, chips[1], 264, 104, t("tt.bpm_title"));
                 self.gui.hits.push((r, Hit::Popup));
                 let (lo, hi) = field.range();
-                text_r(c, r.x + r.w - 10, r.y + 4, &format!("{lo:.0}–{hi:.0}"), if field.out_of_range() { col::RED } else { col::DIM });
+                text_r(c, r.x + r.w - 10, r.y + 4, &format!("{lo:.0}–{hi:.0}"), if field.out_of_range() { col::red() } else { col::dim() });
                 let (fx, fy, fw) = (r.x + 10, r.y + 26, BpmField::width(SCALE));
                 field.draw(c, fx, fy, SCALE);
-                text(c, fx + fw + 14, fy + 16 * SCALE - 22, "BPM", col::MID);
+                text(c, fx + fw + 14, fy + 16 * SCALE - 22, "BPM", col::mid());
                 self.gui.hits.push((Rect { x: r.x + 1, y: r.y + 22, w: fw + 52, h: 16 * SCALE + 8 }, Hit::TempoNumber));
                 // A la derecha: partir al medio, doblar y volver al adivinado.
                 let bx = r.x + r.w - 78;
                 let guessed = self.pool[slot].tempo.is_none();
                 let buttons = [("÷2", Rect { x: bx, y: fy + 2, w: 32, h: 20 }, false), ("×2", Rect { x: bx + 36, y: fy + 2, w: 32, h: 20 }, false), ("~ AUTO", Rect { x: bx, y: fy + 26, w: 68, h: 20 }, guessed)];
                 for (which, (label, b, on)) in buttons.into_iter().enumerate() {
-                    skin::chip_label(c, b, &label.to_lowercase(), on, AUDIO.0);
+                    skin::chip_label(c, b, &label.to_lowercase(), on, audio_tint().0);
                     self.gui.hits.push((b, Hit::TempoButton(which as u8)));
                 }
-                text(c, r.x + 10, r.y + r.h - 22, t(if field.typing() { "tempo.hint" } else { "tempo.hint_wheel" }), col::DIM);
+                text(c, r.x + 10, r.y + r.h - 22, t(if field.typing() { "tempo.hint" } else { "tempo.hint_wheel" }), col::dim());
             }
         }
     }
@@ -4660,12 +4680,12 @@ impl TeletrackUi {
 
     pub(crate) fn draw_title(&mut self, c: &mut Canvas, top: i32, w: i32) {
         for y in 0..28 {
-            c.rect(0, top + y, w, 1, skin::mix(tok::FRAME, tok::FRAME, y as f32 / 27.0));
+            c.rect(0, top + y, w, 1, skin::mix(tok::frame(), tok::frame(), y as f32 / 27.0));
         }
-        c.rect(0, top + 28, w, 1, tok::GROOVE);
+        c.rect(0, top + 28, w, 1, tok::groove());
         // El nombre del modelo, con la raya de su matiz.
-        c.rect(16, top + 8, 3, 12, AUDIO.0);
-        skin::spaced(c, 25, top + 6, "teletrack", 1, tok::INK);
+        c.rect(16, top + 8, 3, 12, audio_tint().0);
+        skin::spaced(c, 25, top + 6, "teletrack", 1, tok::ink());
         // El pattern y su nombre, en un botón: un clic abre su ficha (nombre,
         // part, largo, velocidad…).
         let pattern = self.pattern_index();
@@ -4677,29 +4697,29 @@ impl TeletrackUi {
         // Lo que suena se lee encendido, en su pantalla.
         skin::screen(c, Rect { x: zone.x, y: zone.y - 1, w: zone.w, h: zone.h + 2 });
         if open {
-            skin::round_frame(c, Rect { x: zone.x, y: zone.y - 1, w: zone.w, h: zone.h + 2 }, 2, tok::FOCUS);
+            skin::round_frame(c, Rect { x: zone.x, y: zone.y - 1, w: zone.w, h: zone.h + 2 }, 2, tok::focus());
         }
-        c.text(x + 6, top + 6, &label, tok::LIT);
+        c.text(x + 6, top + 6, &label, tok::lit());
         if !name.is_empty() {
             let nx = x + 6 + text_w(&label);
-            text(c, nx, top + 6, " - ", skin::mix(tok::SCREEN, tok::LIT, 0.5));
-            text_raw(c, nx + text_w(" - "), top + 6, &name, skin::mix(tok::SCREEN, tok::LIT, 0.8));
+            text(c, nx, top + 6, " - ", skin::glass(0.5));
+            text_raw(c, nx + text_w(" - "), top + 6, &name, skin::glass(0.8));
         }
         self.gui.hits.push((zone, Hit::Button(Button::Config)));
         self.gui.pattern_chip = zone;
         let mut rx = w - 16;
-        text_r(c, rx, top + 6, t("back"), col::DIM);
+        text_r(c, rx, top + 6, t("back"), col::dim());
         rx -= text_w(t("back")) + 12;
-        let zone = chip(c, &mut rx, top + 6, "L SAMPLES", self.gui.view == View::Browser, AUDIO.0);
+        let zone = chip(c, &mut rx, top + 6, "L SAMPLES", self.gui.view == View::Browser, audio_tint().0);
         self.gui.hits.push((zone, Hit::Button(Button::Browser)));
         // Puertos MIDI y clock: el host lo dibuja encendido y abre su menú.
-        self.gui.midi_chip = chip(c, &mut rx, top + 6, "MIDI", false, AUDIO.0);
+        self.gui.midi_chip = chip(c, &mut rx, top + 6, "MIDI", false, audio_tint().0);
         // Y su llave: apagada, de la máquina no sale ningún mensaje MIDI.
         let zone = Rect { x: rx - 36, y: top + 6, w: 36, h: 17 };
         midi_switch(c, zone, !self.midi_off);
         self.gui.hits.push((zone, Hit::Button(Button::MidiOut)));
         rx -= zone.w + 10;
-        let zone = chip(c, &mut rx, top + 6, "⇪ KEYS", self.gui.keys_mode, AUDIO.0);
+        let zone = chip(c, &mut rx, top + 6, "⇪ KEYS", self.gui.keys_mode, audio_tint().0);
         self.gui.hits.push((zone, Hit::Button(Button::Keys)));
         // Lugar para el banco más largo y el nombre más largo: los botones no se mueven.
         let mut x = x + text_w("PATTERN AA01 - ") + NAME_MAX as i32 * 8 + 12 + 6;
@@ -4707,7 +4727,7 @@ impl TeletrackUi {
         let patterns = self.gui.view == View::Patterns;
         for (label, button) in [("<<", Button::Prev), ("PATTERNS", Button::Patterns), (">>", Button::Next)] {
             let lit = if button == Button::Patterns { patterns } else { self.one_shot_lit(button) };
-            let zone = chip_from(c, &mut x, top + 6, label, lit, AUDIO.0);
+            let zone = chip_from(c, &mut x, top + 6, label, lit, audio_tint().0);
             self.gui.hits.push((zone, Hit::Button(button)));
         }
         let queued = self.shared.queued.load(Ordering::Relaxed);
@@ -4733,10 +4753,10 @@ impl TeletrackUi {
                 let dy = skin::chip(c, r, (current && flash) || clicked == Some(id));
                 let label = format!("{}", n + 1);
                 let empty = self.song.patterns[id].is_none();
-                let off = if empty { skin::mix(tok::FRAME, tok::LABEL, 0.35) } else { tok::LABEL };
+                let off = if empty { skin::mix(tok::frame(), tok::label(), 0.35) } else { tok::label() };
                 let color = match (current, next) {
-                    (true, _) if !waiting || flash => AUDIO.0,
-                    (false, true) if blink_on() => hue::SUN,
+                    (true, _) if !waiting || flash => audio_tint().0,
+                    (false, true) if blink_on() => hue::sun(),
                     _ => off,
                 };
                 text(c, r.cx() - text_w(&label) / 2, r.y + dy, &label, color);
@@ -4754,16 +4774,16 @@ impl TeletrackUi {
         };
         // El pattern en cola, cuando es de otro banco (los de éste titilan).
         if queued >= 0 && queued as usize / PATTERNS != pattern / PATTERNS {
-            put(c, &mut x, &format!("→ {}", pattern_label(queued as usize).to_lowercase()), hue::SUN);
+            put(c, &mut x, &format!("→ {}", pattern_label(queued as usize).to_lowercase()), hue::sun());
         }
         let chain = self.shared.chain_pos.load(Ordering::Relaxed);
         if chain >= 0 {
-            put(c, &mut x, &format!("· chain {}/{}", chain + 1, self.song.chain.len()), PLAY);
+            put(c, &mut x, &format!("· chain {}/{}", chain + 1, self.song.chain.len()), play_ink());
         }
         // Sólo mientras se espera la tecla de un prefijo o se edita una scene.
         match (self.prefix, self.target) {
-            (Some(p), _) => put(c, &mut x, &format!("⟨{p:?}⟩").to_lowercase(), tok::LIT),
-            (None, Target::Scene(n)) => put(c, &mut x, &format!("⟨scene {}⟩", n + 1), tok::LIT),
+            (Some(p), _) => put(c, &mut x, &format!("⟨{p:?}⟩").to_lowercase(), tok::lit()),
+            (None, Target::Scene(n)) => put(c, &mut x, &format!("⟨scene {}⟩", n + 1), tok::lit()),
             _ => {}
         }
     }
@@ -4832,42 +4852,42 @@ impl TeletrackUi {
             let dy = skin::key(c, r, sel);
             let band_r = Rect { x: r.x + 3, y: r.y + 3 + dy, w: r.w - 6, h: 16 };
             let label = track_label(track).to_lowercase();
-            skin::inlay(c, band_r, 2, tok::WELL);
+            skin::inlay(c, band_r, 2, tok::well());
             if let Some(level) = self.input_meter(track) {
                 // Con una entrada elegida, la cabecera mide lo que entra.
                 let lit = meter_band(c, band_r, level);
-                text(c, r.x + 10, r.y + 3 + dy, &label, if lit > text_w(&label) + 8 { tok::BACK } else { tok::LABEL });
+                text(c, r.x + 10, r.y + 3 + dy, &label, if lit > text_w(&label) + 8 { skin::over(tok::go()) } else { tok::label() });
             } else {
                 if on {
-                    c.rect(r.x + 5, r.y + 5 + dy, 2, 12, if muted { skin::mix(tok::WELL, color, 0.25) } else { color });
+                    c.rect(r.x + 5, r.y + 5 + dy, 2, 12, if muted { skin::mix(tok::well(), color, 0.25) } else { color });
                 }
-                text(c, r.x + 10, r.y + 3 + dy, &label, if !on { tok::OFF } else if muted { tok::LABEL_DIM } else { tok::INK });
+                text(c, r.x + 10, r.y + 3 + dy, &label, if !on { tok::off() } else if muted { tok::label_dim() } else { tok::ink() });
             }
             // La luz de la pista: de su matiz si suena, amarilla si está en solo y
             // apagada si está muteada (o la calla el solo de otra).
             let m = Rect { x: r.x + r.w - 16, y: r.y + 3, w: 13, h: 13 };
             let lamp = Rect { x: m.x + 2, y: m.y + 5 + dy, w: 9, h: 4 };
-            skin::led(c, lamp, if self.solos[track] { Some(hue::SUN) } else { (!muted).then_some(colors(track).0) });
+            skin::led(c, lamp, if self.solos[track] { Some(hue::sun()) } else { (!muted).then_some(colors(track).0) });
             let chars = ((r.w - 8) / 8).max(1) as usize;
             let shown: String = name.as_deref().unwrap_or("—").chars().take(chars).collect();
-            text_raw(c, r.x + 4, r.y + 21 + dy, &shown, if on { tok::LABEL } else { tok::OFF });
+            text_raw(c, r.x + 4, r.y + 21 + dy, &shown, if on { tok::label() } else { tok::off() });
             let sw = ((r.w - 8) / 16).max(2);
             let len = self.pat().track_len(track);
             for s in 0..16 {
                 let lit = bar + s < len && self.trig(track, bar + s).on;
                 let here = playhead == (bar + s) as i32;
-                c.rect(r.x + 4 + s as i32 * sw, r.y + 41 + dy, sw - 1, 6, if here { tok::INK } else if lit { color } else { tok::UNLIT });
+                c.rect(r.x + 4 + s as i32 * sw, r.y + 41 + dy, sw - 1, 6, if here { tok::ink() } else if lit { color } else { tok::unlit() });
             }
             // El nivel de la pista (VOL; VEL en una MIDI), para mezclar desde acá.
             let rail = Rect { x: r.x + 4, y: r.y + 52, w: r.w - 8, h: 7 };
             let at = rail.x + self.level(track) as i32 * (rail.w - 3) / 127;
-            c.rect(rail.x, rail.y + 1, rail.w, 3, tok::GROOVE);
+            c.rect(rail.x, rail.y + 1, rail.w, 3, tok::groove());
             // Encendido mientras la pista no esté callada, tenga sample o no
             // (puede sonar por su entrada).
-            c.rect(rail.x, rail.y + 1, at - rail.x, 3, if muted { skin::mix(tok::GROOVE, color, 0.3) } else { color });
-            c.rect(at, rail.y - 1, 3, rail.h, if self.gui.level_focus == Some(track) { tok::LIT } else if muted { tok::LABEL_DIM } else { tok::INK });
+            c.rect(rail.x, rail.y + 1, at - rail.x, 3, if muted { skin::mix(tok::groove(), color, 0.3) } else { color });
+            c.rect(at, rail.y - 1, 3, rail.h, if self.gui.level_focus == Some(track) { tok::lit() } else if muted { tok::label_dim() } else { tok::ink() });
             if sel {
-                skin::round_frame(c, Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 5, tok::FOCUS);
+                skin::round_frame(c, Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 5, tok::focus());
             }
             self.gui.hits.push((r, Hit::Tile(track)));
             self.gui.hits.push((Rect { x: m.x - 3, y: r.y, w: m.w + 6, h: 19 }, Hit::Mute(track)));
@@ -4892,11 +4912,11 @@ impl TeletrackUi {
             return self.draw_keyboard(c, r, inner);
         }
         let Some(slot) = self.slot() else {
-            text_c(c, inner.x + inner.w / 2, inner.y + inner.h / 2 - 8, t("tt.drop_here"), skin::mix(tok::SCREEN, tok::LIT, 0.5));
+            text_c(c, inner.x + inner.w / 2, inner.y + inner.h / 2 - 8, t("tt.drop_here"), skin::glass(0.5));
             self.gui.hits.push((inner, Hit::EmptyWave));
             // Sin sample también se le puede mezclar una entrada.
             let mut bx = r.x + r.w - 8;
-            self.rec_quant_chip(c, &mut bx, r.y + 2, AUDIO.0);
+            self.rec_quant_chip(c, &mut bx, r.y + 2, audio_tint().0);
             self.input_chip(c, &mut bx, r.y + 2);
             return;
         };
@@ -4924,35 +4944,35 @@ impl TeletrackUi {
 
         // Botones y datos, en la barra del panel.
         let mut bx = r.x + r.w - 8;
-        let zone = chip(c, &mut bx, r.y + 2, "CLEAR", self.one_shot_lit(Button::Clear) || matches!(self.gui.clear_confirm, Some(Clear::Sample(_))), AUDIO.0);
+        let zone = chip(c, &mut bx, r.y + 2, "CLEAR", self.one_shot_lit(Button::Clear) || matches!(self.gui.clear_confirm, Some(Clear::Sample(_))), audio_tint().0);
         self.gui.hits.push((zone, Hit::Button(Button::Clear)));
         // Una toma sin guardar: se le pone nombre (y hasta entonces se
         // puede volver a grabar encima).
         let fresh = self.pool[slot].fresh.get();
         if fresh {
-            let zone = chip(c, &mut bx, r.y + 2, "SAVE TAKE", true, hue::SUN);
+            let zone = chip(c, &mut bx, r.y + 2, "SAVE TAKE", true, hue::sun());
             self.gui.hits.push((zone, Hit::Button(Button::SaveTake)));
             self.gui.take_chip = zone;
         }
         // Tempo del sample: con «~» mientras sea el adivinado.
         let guessed = if self.pool[slot].tempo.is_none() { "~" } else { "" };
-        let zone = chip(c, &mut bx, r.y + 2, &format!("B BPM {guessed}{:.1}", self.sample_bpm(slot)), false, AUDIO.0);
+        let zone = chip(c, &mut bx, r.y + 2, &format!("B BPM {guessed}{:.1}", self.sample_bpm(slot)), false, audio_tint().0);
         self.gui.hits.push((zone, Hit::Button(Button::Tempo)));
         self.gui.wave_chips[1] = zone;
         let grid = if self.gui.grid_n > 0 { format!("G GRID {}", self.gui.grid_n) } else { "G GRID".to_string() };
-        let zone = chip(c, &mut bx, r.y + 2, &grid, self.gui.grid_n > 0, AUDIO.0);
+        let zone = chip(c, &mut bx, r.y + 2, &grid, self.gui.grid_n > 0, audio_tint().0);
         self.gui.hits.push((zone, Hit::Button(Button::Grid)));
         self.gui.wave_chips[0] = zone;
         // El loop del slice elegido: dónde empieza, o «—» si no tiene.
         let lap = self.loop_now(slot);
-        let zone = chip(c, &mut bx, r.y + 2, &format!("O LOOP {}", slices::loop_label(lap)), lap.is_some(), LOOP_INK);
+        let zone = chip(c, &mut bx, r.y + 2, &format!("O LOOP {}", slices::loop_label(lap)), lap.is_some(), loop_ink());
         self.gui.hits.push((zone, Hit::Button(Button::Loop)));
         self.gui.wave_chips[4] = zone;
         let quant = format!("U QUANT {}", quant_label(self.pool[slot].quant));
-        let zone = chip(c, &mut bx, r.y + 2, &quant, self.pool[slot].quant != QUANT_DIRECT, AUDIO.0);
+        let zone = chip(c, &mut bx, r.y + 2, &quant, self.pool[slot].quant != QUANT_DIRECT, audio_tint().0);
         self.gui.hits.push((zone, Hit::Button(Button::Quant)));
         self.gui.wave_chips[2] = zone;
-        let zone = chip(c, &mut bx, r.y + 2, "■ STOP", self.one_shot_lit(Button::Stop), AUDIO.0);
+        let zone = chip(c, &mut bx, r.y + 2, "■ STOP", self.one_shot_lit(Button::Stop), audio_tint().0);
         self.gui.hits.push((zone, Hit::Button(Button::Stop)));
         self.input_chip(c, &mut bx, r.y + 2);
         let span = self.gui.view_b - self.gui.view_a;
@@ -4972,7 +4992,7 @@ impl TeletrackUi {
             Some(_) => format!("{info} · CPLX —"),
             None => info,
         };
-        text_r(c, bx - 4, r.y + 3, &info, col::DIM);
+        text_r(c, bx - 4, r.y + 3, &info, col::dim());
 
         // Tira de arriba: el sample entero y qué parte se ve.
         let mini = Rect { x: inner.x + 1, y: inner.y + 1, w: inner.w - 2, h: 11 };
@@ -4986,18 +5006,18 @@ impl TeletrackUi {
         if let Some((_, cols)) = &self.gui.mini {
             for (i, &(lo, hi)) in cols.iter().enumerate() {
                 let amp = (hi.max(-lo) * 5.0) as i32;
-                c.rect(mini.x + i as i32, mini.y + 5 - amp, 1, amp * 2 + 1, WAVE_DIM);
+                c.rect(mini.x + i as i32, mini.y + 5 - amp, 1, amp * 2 + 1, wave_dim());
             }
         }
         for &(a, ..) in &all {
-            c.rect(mini.x + (a * mini.w as f32) as i32, mini.y, 1, 3, AUDIO.0);
+            c.rect(mini.x + (a * mini.w as f32) as i32, mini.y, 1, 3, audio_tint().0);
         }
         let (va, vb) = (mini.x + (self.gui.view_a * mini.w as f32) as i32, mini.x + (self.gui.view_b * mini.w as f32) as i32);
-        c.frame(va, mini.y, (vb - va).max(3), mini.h, tok::FOCUS);
+        c.frame(va, mini.y, (vb - va).max(3), mini.h, tok::focus());
         self.gui.hits.push((Rect { x: mini.x, y: mini.y - 1, w: mini.w, h: mini.h + 3 }, Hit::Minimap));
 
         // La onda del tramo a la vista.
-        c.rect(inner.x + 2, inner.y + 13, inner.w - 4, 1, skin::mix(tok::SCREEN, tok::LIT, 0.2));
+        c.rect(inner.x + 2, inner.y + 13, inner.w - 4, 1, skin::glass(0.2));
         let (ia, ib) = ((self.gui.view_a * n as f32) as usize, ((self.gui.view_b * n as f32).ceil() as usize).min(n));
         let key = (ptr, wave.w as usize, ia, ib);
         if self.gui.wave.as_ref().is_none_or(|w| w.0 != key) {
@@ -5024,45 +5044,45 @@ impl TeletrackUi {
         let clip = |x: i32| x.clamp(wave.x, wave.x + wave.w);
         let (xa, xb) = (clip(self.gui.x_of(span.start)), clip(self.gui.x_of(span.end)));
         if xb > xa {
-            c.rect(xa, wave.y, xb - xa, wave.h, skin::mix(tok::SCREEN, tok::LIT, 0.13));
+            c.rect(xa, wave.y, xb - xa, wave.h, skin::glass(0.13));
         }
         // Donde se queda dando vueltas, un poco más claro.
         if let Some((la, lb)) = span.lap.map(|(a, b)| (clip(self.gui.x_of(a)), clip(self.gui.x_of(b)))).filter(|(a, b)| b > a) {
-            c.rect(la, wave.y, lb - la, wave.h, skin::mix(tok::SCREEN, LOOP_INK, 0.16));
+            c.rect(la, wave.y, lb - la, wave.h, skin::mix(tok::screen(), loop_ink(), 0.16));
         }
         if let Some(&(a, b, _)) = all.get(self.gui.slice) {
             let (sa, sb) = (clip(self.gui.x_of(a)), clip(self.gui.x_of(b)));
             if sb > sa {
-                c.rect(sa, wave.y + wave.h - 3, sb - sa, 3, col::ACID);
+                c.rect(sa, wave.y + wave.h - 3, sb - sa, 3, col::acid());
             }
         }
         let mid = wave.y + wave.h / 2;
         let half = (wave.h / 2 - 3) as f32;
-        c.rect(wave.x, mid, wave.w, 1, skin::mix(tok::SCREEN, tok::LIT, 0.18));
+        c.rect(wave.x, mid, wave.w, 1, skin::glass(0.18));
         if let Some((_, cols)) = &self.gui.wave {
             for (i, &(lo, hi)) in cols.iter().enumerate() {
                 let x = wave.x + i as i32;
                 let (ya, yb) = (mid - (hi * half) as i32, mid - (lo * half) as i32);
-                c.rect(x, ya, 1, (yb - ya).max(1), if x >= xa && x < xb { AUDIO.0 } else { WAVE_DIM });
+                c.rect(x, ya, 1, (yb - ya).max(1), if x >= xa && x < xb { audio_tint().0 } else { wave_dim() });
             }
         }
         // Por dónde va sonando el sample.
         if let Some(x) = self.playing_at(self.track).map(|f| self.gui.x_of(f)).filter(|&x| x >= wave.x && x < wave.x + wave.w) {
-            c.rect(x, wave.y, 1, wave.h, col::BRIGHT);
+            c.rect(x, wave.y, 1, wave.h, col::bright());
         }
         // Sin slices, el loop del sample entero: su raya con la «L» y la
         // franja hasta el final.
         if let Some(xl) = self.pool[slot].whole_loop.filter(|_| all.is_empty()).map(|l| self.gui.x_of(l)) {
             let (l, r) = (clip(xl), clip(self.gui.x_of(1.0)));
             if r > l {
-                c.rect(l, wave.y + wave.h - 7, r - l, 3, LOOP_INK);
+                c.rect(l, wave.y + wave.h - 7, r - l, 3, loop_ink());
             }
             if xl >= wave.x && xl < wave.x + wave.w {
                 for y in (wave.y..wave.y + wave.h - 7).step_by(4) {
-                    c.rect(xl, y, 1, 2, LOOP_INK);
+                    c.rect(xl, y, 1, 2, loop_ink());
                 }
-                c.rect(xl, wave.y + wave.h - 22, 11, 15, LOOP_INK);
-                text(c, xl + 2, wave.y + wave.h - 23, "L", col::BLACK);
+                c.rect(xl, wave.y + wave.h - 22, 11, 15, loop_ink());
+                text(c, xl + 2, wave.y + wave.h - 23, "L", skin::over(loop_ink()));
             }
         }
         // Slices: inicio con su número; el fin se marca sólo si no es el
@@ -5076,26 +5096,26 @@ impl TeletrackUi {
             if let Some(xl) = slices::loop_start(&all[i]).map(|l| self.gui.x_of(l)) {
                 let (l, r) = (clip(xl), clip(xe));
                 if r > l {
-                    c.rect(l, wave.y + wave.h - 7, r - l, 3, LOOP_INK);
+                    c.rect(l, wave.y + wave.h - 7, r - l, 3, loop_ink());
                 }
                 if xl >= wave.x && xl < wave.x + wave.w {
                     for y in (wave.y..wave.y + wave.h - 7).step_by(4) {
-                        c.rect(xl, y, 1, 2, LOOP_INK);
+                        c.rect(xl, y, 1, 2, loop_ink());
                     }
-                    c.rect(xl, wave.y + wave.h - 22, 11, 15, LOOP_INK);
-                    text(c, xl + 2, wave.y + wave.h - 23, "L", col::BLACK);
+                    c.rect(xl, wave.y + wave.h - 22, 11, 15, loop_ink());
+                    text(c, xl + 2, wave.y + wave.h - 23, "L", skin::over(loop_ink()));
                 }
             }
-            let color = if sel { tok::INK } else { skin::mix(tok::SCREEN, tok::LIT, 0.6) };
+            let color = if sel { tok::ink() } else { skin::glass(0.6) };
             // Tocado a mano y esperando su QUANT: una franja que titila.
             if sel && self.track_waiting(self.track) && blink_on() {
                 let (l, r) = (xs.max(wave.x), xe.min(wave.x + wave.w));
-                c.rect(l, wave.y, (r - l).max(1), 4, col::ACID);
+                c.rect(l, wave.y, (r - l).max(1), 4, col::acid());
             }
             if xs >= wave.x && xs < wave.x + wave.w {
                 c.rect(xs, wave.y, 1, wave.h, color);
                 if sel {
-                    c.rect(xs, wave.y, 5, 5, col::ACID);
+                    c.rect(xs, wave.y, 5, 5, col::acid());
                 }
                 if sel || xs - last_label >= 20 {
                     text(c, xs + 3, wave.y + if sel { 5 } else { 0 }, &(i + 1).to_string(), color);
@@ -5104,9 +5124,9 @@ impl TeletrackUi {
             }
             let shared = all.get(i + 1).is_some_and(|n| (n.0 - b).abs() < 1e-6);
             if (!shared || sel) && xe > wave.x && xe <= wave.x + wave.w {
-                c.rect(xe - 1, wave.y, 1, wave.h, if sel { col::ACID } else { col::DIM });
+                c.rect(xe - 1, wave.y, 1, wave.h, if sel { col::acid() } else { col::dim() });
                 if sel {
-                    c.rect(xe - 5, wave.y + wave.h - 8, 5, 5, col::ACID);
+                    c.rect(xe - 5, wave.y + wave.h - 8, 5, 5, col::acid());
                 }
             }
         }
@@ -5118,8 +5138,8 @@ impl TeletrackUi {
             _ => None,
         };
         if let Some(x) = edge.map(|f| self.gui.x_of(f)).filter(|&x| x >= wave.x && x <= wave.x + wave.w) {
-            c.rect(x - 1, wave.y, 3, wave.h, col::ACID);
-            c.rect(x - 3, wave.y + wave.h / 2 - 6, 7, 12, col::ACID);
+            c.rect(x - 1, wave.y, 3, wave.h, col::acid());
+            c.rect(x - 3, wave.y + wave.h / 2 - 6, 7, 12, col::acid());
         }
         self.gui.hits.push((wave, Hit::Wave));
     }
@@ -5128,9 +5148,9 @@ impl TeletrackUi {
     fn draw_keyboard(&mut self, c: &mut Canvas, r: Rect, inner: Rect) {
         // En la barra: la espera con que graba y el canal que escucha.
         let mut bx = r.x + r.w - 8;
-        self.rec_quant_chip(c, &mut bx, r.y + 2, MIDI.0);
+        self.rec_quant_chip(c, &mut bx, r.y + 2, midi_tint().0);
         self.input_chip(c, &mut bx, r.y + 2);
-        text_r(c, bx - 4, r.y + 3, "MIDI", col::DIM);
+        text_r(c, bx - 4, r.y + 3, "MIDI", col::dim());
         let playing = self.sounding_keys();
         // Lo que muestra: el acorde del paso sostenido, o el de la part.
         let v = |p| self.target_value(p);
@@ -5140,7 +5160,7 @@ impl TeletrackUi {
         let piano = Piano::fit(inner);
         // El lecho del teclado, hundido en el frente.
         let bed = piano.zone();
-        skin::inlay(c, Rect { x: bed.x - 3, y: bed.y - 3, w: bed.w + 6, h: bed.h + 6 }, 2, tok::GROOVE);
+        skin::inlay(c, Rect { x: bed.x - 3, y: bed.y - 3, w: bed.w + 6, h: bed.h + 6 }, 2, tok::groove());
         let down = match self.gui.drag {
             Some(Drag::Piano(n)) => n as i32,
             _ => -1,
@@ -5151,13 +5171,13 @@ impl TeletrackUi {
         // puesta, las teclas que no son de ella se apagan.
         let lit = |n: i32| {
             if n == down {
-                Some(col::BRIGHT)
+                Some(col::bright())
             } else if (0..128).contains(&n) && playing[n as usize] {
-                Some(KEY_PLAYING)
+                Some(key_playing())
             } else if n == notes[0] as i32 {
-                Some(MIDI.0)
+                Some(midi_tint().0)
             } else {
-                notes.contains(&(n as u8)).then_some(KEY_CHORD)
+                notes.contains(&(n as u8)).then_some(key_chord())
             }
         };
         for black in [false, true] {
@@ -5166,9 +5186,10 @@ impl TeletrackUi {
                 let outside = key != 0 && quantize(n, key, scale) != n;
                 let plain = match (black, outside) {
                     (false, false) => 0xdbe9e8,
-                    (true, false) => tok::FRAME,
-                    (false, true) => KEY_OUT.0,
-                    (true, true) => KEY_OUT.1,
+                    // Las negras, oscuras también en una paleta clara.
+                    (true, false) => if skin::is_light() { tok::ink() } else { tok::frame() },
+                    (false, true) => key_out().0,
+                    (true, true) => key_out().1,
                 };
                 let held = n == down || ((0..128).contains(&n) && playing[n as usize]);
                 piano_key(c, k, black, lit(n).unwrap_or(plain), held);
@@ -5184,11 +5205,12 @@ impl TeletrackUi {
                 continue;
             }
             taken.push(r);
+            let face = lit(n as i32).unwrap_or(midi_tint().0);
             if tag {
-                c.rect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, col::BLACK);
-                c.rect(r.x, r.y, r.w, r.h, lit(n as i32).unwrap_or(MIDI.0));
+                c.rect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, col::black());
+                c.rect(r.x, r.y, r.w, r.h, face);
             }
-            text(c, r.x + if tag { 3 } else { 0 }, r.y, &name, col::BLACK);
+            text(c, r.x + if tag { 3 } else { 0 }, r.y, &name, skin::over(face));
         }
         let info = match v(Param::Chan) {
             0 => "channel OFF".to_string(),
@@ -5207,7 +5229,7 @@ impl TeletrackUi {
                 info
             }
         };
-        text(c, piano.x, inner.y + 6, &info, col::BRIGHT);
+        text(c, piano.x, inner.y + 6, &info, col::bright());
         self.gui.piano = piano;
         self.gui.hits.push((piano.zone(), Hit::Piano));
     }
@@ -5258,10 +5280,10 @@ impl TeletrackUi {
         let seq = self.part().tracks[self.track];
         let (len, running) = (self.arp_len(), seq.params[Param::Arp as usize] != 0);
         let at = self.shared.arp_at[self.track - TRACKS].load(Ordering::Relaxed);
-        text(c, r.x + 8, r.y + 6, t("tt.arp_seq"), if running { col::FG } else { col::MID });
+        text(c, r.x + 8, r.y + 6, t("tt.arp_seq"), if running { col::fg() } else { col::mid() });
         let mut x = r.x + r.w - 8;
         for (button, label) in [(2, t("tt.arp_clear")), (1, "ROT >>"), (0, "<< ROT")] {
-            let zone = chip(c, &mut x, r.y + 6, label, false, MIDI.0);
+            let zone = chip(c, &mut x, r.y + 6, label, false, midi_tint().0);
             self.gui.hits.push((zone, Hit::ArpButton(button)));
         }
         let cell = ((r.w - 60) / ARP_STEPS as i32).min(96);
@@ -5269,25 +5291,25 @@ impl TeletrackUi {
         let row = |v: i32| grid.y + (ARP_VIEW - v) * px;
         skin::screen(c, grid);
         for (v, label) in [(ARP_VIEW, "+12"), (0, "0"), (-ARP_VIEW, "-12")] {
-            text_r(c, grid.x - 6, row(v) + px / 2 - 8, label, col::DIM);
+            text_r(c, grid.x - 6, row(v) + px / 2 - 8, label, col::dim());
         }
         for i in 0..ARP_STEPS {
             let x = grid.x + i as i32 * cell;
             let (offset, off, inside) = (seq.arp[i] as i32, seq.arp_off >> i & 1 != 0, i < len);
             // Una raya cada cuatro, para contar los pasos de un vistazo.
             if i > 0 {
-                c.rect(x, grid.y, 1, grid.h, if i % 4 == 0 { col::LINE } else { col::PANEL });
+                c.rect(x, grid.y, 1, grid.h, if i % 4 == 0 { col::line() } else { col::panel() });
             }
-            c.rect(x + 1, row(0) + px / 2, cell - 1, 1, col::LINE);
+            c.rect(x + 1, row(0) + px / 2, cell - 1, 1, col::line());
             let playing = at == i as i32;
             let color = if !inside {
-                MIDI.1
+                midi_tint().1
             } else if off {
-                col::LINE
+                col::line()
             } else if playing {
-                col::BRIGHT
+                col::bright()
             } else {
-                MIDI.0
+                midi_tint().0
             };
             let shown = offset.clamp(-ARP_VIEW, ARP_VIEW);
             let (from, to) = (row(shown.max(0)), row(shown.min(0)) + px);
@@ -5297,10 +5319,10 @@ impl TeletrackUi {
                 c.rect(x + 3, from, cell - 6, to - from, color);
             }
             if playing {
-                c.rect(x + 1, grid.y, cell - 2, 2, PLAY);
+                c.rect(x + 1, grid.y, cell - 2, 2, play_ink());
             }
             if focus && i == self.gui.arp_step {
-                c.frame(x, grid.y, cell, grid.h, tok::FOCUS);
+                c.frame(x, grid.y, cell, grid.h, tok::focus());
             }
             let b = Rect { x: x + 2, y: grid.y + grid.h + 3, w: cell - 4, h: 16 };
             let value = match (off, offset) {
@@ -5308,7 +5330,7 @@ impl TeletrackUi {
                 (_, 0) => "0".to_string(),
                 _ => format!("{offset:+}"),
             };
-            skin::chip_label(c, b, &value, !(off || !inside), MIDI.0);
+            skin::chip_label(c, b, &value, !(off || !inside), midi_tint().0);
             self.gui.hits.push((Rect { x, y: grid.y, w: cell, h: grid.h }, Hit::ArpCell(i)));
             self.gui.hits.push((b, Hit::ArpOn(i)));
         }
@@ -5322,18 +5344,18 @@ impl TeletrackUi {
             focus_frame(c, r);
         }
         let names: Vec<&str> = self.pages().iter().map(|p| p.0).collect();
-        for (i, zone) in tabs(c, r.x + 8, r.y + 6, &names, self.page, col::ACID).into_iter().enumerate() {
+        for (i, zone) in tabs(c, r.x + 8, r.y + 6, &names, self.page, col::acid()).into_iter().enumerate() {
             self.gui.hits.push((zone, Hit::PageTab(i)));
         }
         // A qué le escriben las perillas.
         let (what, color) = match self.target {
-            Target::Part => (format!("PART {}", self.part_index() % PARTS + 1), col::DIM),
-            Target::Step(s) => (format!("P-LOCK · STEP {}", s + 1), col::RED),
-            Target::Scene(n) => (format!("SCENE {}", n + 1), col::RED),
+            Target::Part => (format!("PART {}", self.part_index() % PARTS + 1), col::dim()),
+            Target::Step(s) => (format!("P-LOCK · STEP {}", s + 1), col::red()),
+            Target::Scene(n) => (format!("SCENE {}", n + 1), col::red()),
         };
         text_r(c, r.x + r.w - 8, r.y + 7, &what, color);
         if self.fx_page().is_some() {
-            text_r(c, r.x + r.w - 16 - text_w(&what), r.y + 7, &format!("{} ·", t("tt.fx_chain").replace("{cmd}", tele_ui::COMMAND_LABEL)), col::MID);
+            text_r(c, r.x + r.w - 16 - text_w(&what), r.y + 7, &format!("{} ·", t("tt.fx_chain").replace("{cmd}", tele_ui::COMMAND_LABEL)), col::mid());
             self.draw_chain(c, r);
         } else if self.lfo_page() {
             self.draw_lfo(c, r, focus);
@@ -5351,11 +5373,11 @@ impl TeletrackUi {
         let colw = (r.w - 32) / LFOS as i32;
         for n in 0..LFOS {
             let col_r = Rect { x: r.x + 8 + n as i32 * (colw + 8), y: r.y + 30, w: colw, h: r.h - 38 };
-            skin::round_frame(c, col_r, 3, skin::RULE);
+            skin::round_frame(c, col_r, 3, skin::rule());
             let at = |field| Param::lfo(n, field);
             let active = self.target_value(at(LFO_DEP)) > 0 && self.target_value(at(LFO_DEST)) > 0;
-            text(c, col_r.x + 8, col_r.y + 2, &format!("LFO {}", n + 1), if active { col::ACID } else { col::MID });
-            c.rect(col_r.x + 1, col_r.y + 19, col_r.w - 2, 1, col::LINE);
+            text(c, col_r.x + 8, col_r.y + 2, &format!("LFO {}", n + 1), if active { col::acid() } else { col::mid() });
+            c.rect(col_r.x + 1, col_r.y + 19, col_r.w - 2, 1, col::line());
             // Izquierda: destino y botones. Derecha: perillas y onda.
             let (lx, lw) = (col_r.x + 8, 182);
             let (rx, rw) = (lx + lw + 8, col_r.x + col_r.w - 8 - (lx + lw + 8));
@@ -5387,18 +5409,18 @@ impl TeletrackUi {
     /// Un botón de opción: se prende si está elegida y lleva su golpe.
     fn option_button(&mut self, c: &mut Canvas, b: Rect, label: &str, chosen: bool, lit: u32, hit: Hit) {
         skin::chip(c, b, chosen);
-        text_c(c, b.cx(), b.y + 1, label, if chosen { lit } else { tok::LABEL });
+        text_c(c, b.cx(), b.y + 1, label, if chosen { lit } else { tok::label() });
         self.gui.hits.push((b, hit));
     }
 
     fn draw_cond(&mut self, c: &mut Canvas, b: Rect, focus: bool) {
         let (sel, locked) = (focus && self.param == 0, self.is_locked(Param::Cond));
         let value = self.target_value(Param::Cond);
-        let lit = if locked { self.lock_color() } else { col::ACID };
-        skin::round_frame(c, b, 3, if sel { tok::FOCUS } else { skin::RULE });
-        text(c, b.x + 8, b.y + 2, "COND", if sel { tok::LIT } else { tok::LABEL_DIM });
-        text_r(c, b.x + b.w - 8, b.y + 2, &cond_name(value), if locked { lit } else { col::BRIGHT });
-        c.rect(b.x + 4, b.y + 19, b.w - 8, 1, skin::RULE);
+        let lit = if locked { self.lock_color() } else { col::acid() };
+        skin::round_frame(c, b, 3, if sel { tok::focus() } else { skin::rule() });
+        text(c, b.x + 8, b.y + 2, "COND", if sel { tok::lit() } else { tok::label_dim() });
+        text_r(c, b.x + b.w - 8, b.y + 2, &cond_name(value), if locked { lit } else { col::bright() });
+        c.rect(b.x + 4, b.y + 19, b.w - 8, 1, skin::rule());
         // Los botones a la izquierda y, a la derecha, la perilla de probabilidad.
         let knob_w = 96;
         let (x, w) = (b.x + 8, b.w - 16 - knob_w);
@@ -5415,7 +5437,7 @@ impl TeletrackUi {
         let bw = (w - 4 * gap - 4 * 2) / 9;
         let mut bx = x;
         for (caption, buttons) in groups {
-            text(c, bx, b.y + 24, caption, col::DIM);
+            text(c, bx, b.y + 24, caption, col::dim());
             for &(code, name) in buttons {
                 let at = Rect { x: bx, y: b.y + 40, w: bw, h: 18 };
                 self.option_button(c, at, name, value == code, lit, Hit::Choice(0, code));
@@ -5427,21 +5449,21 @@ impl TeletrackUi {
         let (a, every) = cond_ratio(value).unwrap_or((0, 0));
         let label_w = 56;
         let sw = (w - label_w - 7 * 2).min(8 * 48) / 8;
-        text(c, x, b.y + 72, "EVERY", col::MID);
+        text(c, x, b.y + 72, "EVERY", col::mid());
         for k in 0..7u32 {
             let bb = k + 2;
             let at = Rect { x: x + label_w + k as i32 * (sw + 2), y: b.y + 70, w: sw, h: 18 };
             self.option_button(c, at, &bb.to_string(), every == bb, lit, Hit::CondEvery(bb));
         }
-        text(c, x, b.y + 96, "LAP", col::MID);
+        text(c, x, b.y + 96, "LAP", col::mid());
         for lap in 1..=8u32 {
             let at = Rect { x: x + label_w + (lap as i32 - 1) * (sw + 2), y: b.y + 94, w: sw, h: 18 };
             if lap <= every {
                 self.option_button(c, at, &lap.to_string(), a == lap, lit, Hit::CondLap(lap));
             } else {
                 // Fuera del ciclo elegido: no se puede.
-                skin::inlay(c, at, 2, tok::WELL);
-                text_c(c, at.cx(), at.y + 1, &lap.to_string(), tok::EDGE);
+                skin::inlay(c, at, 2, tok::well());
+                text_c(c, at.cx(), at.y + 1, &lap.to_string(), tok::edge());
             }
         }
         // El ciclo dibujado: una celda por vuelta, llena donde dispara. Sólo
@@ -5456,7 +5478,7 @@ impl TeletrackUi {
                 skin::led(c, Rect { x: at.x, y: at.y + 3, w: at.w, h: 5 }, fires.then_some(lit));
             }
         }
-        text(c, x, b.y + 119, "FIRES", col::DIM);
+        text(c, x, b.y + 119, "FIRES", col::dim());
         let phrase = match value {
             0 => "fires every time".to_string(),
             1 => "only in fill mode (there is none: never fires)".to_string(),
@@ -5470,18 +5492,18 @@ impl TeletrackUi {
             9..=29 => "fires {p} of the time".replace("{p}", &cond_name(value)),
             _ => "fires on lap {a} of every {b}".replace("{a}", &a.to_string()).replace("{b}", &every.to_string()),
         };
-        text(c, x, b.y + b.h - 22, &phrase, if locked { lit } else { col::BRIGHT });
+        text(c, x, b.y + b.h - 22, &phrase, if locked { lit } else { col::bright() });
         // La probabilidad.
         let zone = Rect { x: b.x + b.w - knob_w, y: b.y + 26, w: knob_w - 8, h: 100 };
-        c.rect(zone.x - 5, b.y + 24, 1, b.h - 28, col::LINE);
+        c.rect(zone.x - 5, b.y + 24, 1, b.h - 28, col::line());
         let step = cond_percent_step(value);
         let dragged = matches!(self.gui.drag, Some(Drag::Prob(..)));
         let cx = zone.cx();
-        text_c(c, cx, zone.y + 2, "PROB", if dragged { col::ACID } else { col::MID });
-        let (ring, pointer) = if step > 0 && locked { (lit, lit) } else if dragged { (colors(self.track).0, tok::LIT) } else { (colors(self.track).0, tok::INK) };
+        text_c(c, cx, zone.y + 2, "PROB", if dragged { col::acid() } else { col::mid() });
+        let (ring, pointer) = if step > 0 && locked { (lit, lit) } else if dragged { (colors(self.track).0, tok::lit()) } else { (colors(self.track).0, tok::ink()) };
         skin::knob_steps(c, cx, zone.y + 40, 16, step as usize, COND_STEPS as usize + 1, ring, pointer);
         let shown = if step > 0 { cond_name(value) } else { "—".into() };
-        text_c(c, cx, zone.y + 62, &shown, if step > 0 { if locked { lit } else { col::BRIGHT } } else { col::DIM });
+        text_c(c, cx, zone.y + 62, &shown, if step > 0 { if locked { lit } else { col::bright() } } else { col::dim() });
         self.gui.hits.push((zone, Hit::CondProb));
     }
 
@@ -5489,11 +5511,11 @@ impl TeletrackUi {
         let Some(&p) = self.visible_params().get(1) else { return };
         let (sel, locked) = (focus && self.param == 1, self.is_locked(p));
         let value = self.target_value(p);
-        let lit = if locked { self.lock_color() } else { col::ACID };
-        skin::round_frame(c, b, 3, if sel { tok::FOCUS } else { skin::RULE });
-        text(c, b.x + 8, b.y + 2, "MICRO", if sel { tok::LIT } else { tok::LABEL_DIM });
-        text_r(c, b.x + b.w - 8, b.y + 2, &self.fmt_value(p, value), if locked { lit } else { col::BRIGHT });
-        c.rect(b.x + 1, b.y + 19, b.w - 2, 1, col::LINE);
+        let lit = if locked { self.lock_color() } else { col::acid() };
+        skin::round_frame(c, b, 3, if sel { tok::focus() } else { skin::rule() });
+        text(c, b.x + 8, b.y + 2, "MICRO", if sel { tok::lit() } else { tok::label_dim() });
+        text_r(c, b.x + b.w - 8, b.y + 2, &self.fmt_value(p, value), if locked { lit } else { col::bright() });
+        c.rect(b.x + 1, b.y + 19, b.w - 2, 1, col::line());
         let kz = Rect { x: b.x + 8, y: b.y + 26, w: 96, h: 76 };
         self.knob_cell(c, kz, 1, focus);
         // La regla: el centro es la rejilla; a cada lado, hasta un paso entero.
@@ -5501,7 +5523,7 @@ impl TeletrackUi {
         skin::screen(c, rb);
         let (mid, cx, half) = (rb.y + rb.h / 2 - 4, rb.x + rb.w / 2, (rb.w - 16) / 2);
         let at = |k: i32| cx + k * half / 24;
-        c.rect(at(-24), mid, at(24) - at(-24) + 1, 1, col::MID);
+        c.rect(at(-24), mid, at(24) - at(-24) + 1, 1, col::mid());
         for k in -24..=24 {
             let len = match k {
                 0 => 30,
@@ -5509,21 +5531,21 @@ impl TeletrackUi {
                 _ if k % 6 == 0 => 10,
                 _ => 4,
             };
-            c.rect(at(k), mid - len, 1, len * 2 + 1, if k == 0 { col::BRIGHT } else if k % 6 == 0 { col::MID } else { col::DIM });
+            c.rect(at(k), mid - len, 1, len * 2 + 1, if k == 0 { col::bright() } else if k % 6 == 0 { col::mid() } else { col::dim() });
         }
         let k = (value as i32 - 64).clamp(-(MICRO_MAX as i32), MICRO_MAX as i32);
         if k != 0 {
-            c.rect(at(k.min(0)), mid - 3, at(k.max(0)) - at(k.min(0)) + 1, 7, if locked { skin::HOT } else { CURSOR_BG });
+            c.rect(at(k.min(0)), mid - 3, at(k.max(0)) - at(k.min(0)) + 1, 7, if locked { skin::hot() } else { cursor_bg() });
             c.rect(at(k.min(0)), mid, at(k.max(0)) - at(k.min(0)) + 1, 1, lit);
         }
         c.rect(at(k) - 1, mid - 24, 3, 49, lit);
         c.rect(at(k) - 3, mid - 24, 7, 5, lit);
-        text(c, rb.x + 6, rb.y + 4, "< EARLY", col::DIM);
-        text_r(c, rb.x + rb.w - 6, rb.y + 4, "LATE >", col::DIM);
+        text(c, rb.x + 6, rb.y + 4, "< EARLY", col::dim());
+        text_r(c, rb.x + rb.w - 6, rb.y + 4, "LATE >", col::dim());
         let low = rb.y + rb.h - 15;
-        text_c(c, at(-12), low, "-1/2", col::DIM);
-        text_c(c, cx, low, "0", col::MID);
-        text_c(c, at(12), low, "+1/2", col::DIM);
+        text_c(c, at(-12), low, "-1/2", col::dim());
+        text_c(c, cx, low, "0", col::mid());
+        text_c(c, at(12), low, "+1/2", col::dim());
         self.gui.hits.push((rb, Hit::MicroBox));
         self.gui.micro_box = rb;
     }
@@ -5569,7 +5591,7 @@ impl TeletrackUi {
     }
 
     fn lock_color(&self) -> u32 {
-        col::RED
+        col::red()
     }
 
     /// Una perilla con su rótulo y su valor, dentro de `zone`.
@@ -5577,20 +5599,20 @@ impl TeletrackUi {
         let Some(&p) = self.visible_params().get(i) else { return };
         let (sel, locked) = (focus && i == self.param, self.is_locked(p));
         if sel {
-            skin::round_frame(c, zone, 3, tok::FOCUS);
+            skin::round_frame(c, zone, 3, tok::focus());
         }
         let value = self.target_value(p);
         let dragged = matches!(self.gui.drag, Some(Drag::Knob(d, ..)) if d == i);
         let lock = self.lock_color();
         let cx = zone.cx();
-        text_c(c, cx, zone.y + 2, &self.label(p), if sel || dragged { col::ACID } else { col::MID });
-        let (ring, pointer) = if locked { (lock, lock) } else if dragged { (colors(self.track).0, tok::LIT) } else { (colors(self.track).0, tok::INK) };
+        text_c(c, cx, zone.y + 2, &self.label(p), if sel || dragged { col::acid() } else { col::mid() });
+        let (ring, pointer) = if locked { (lock, lock) } else if dragged { (colors(self.track).0, tok::lit()) } else { (colors(self.track).0, tok::ink()) };
         param_knob(c, cx, zone.y + 34, 16, p, value, ring, pointer);
         self.macro_tag(c, zone, p);
         self.gui.hits.push((zone, Hit::Knob(i)));
         let shown = self.fmt_value(p, value);
         let at = Rect { x: zone.x, y: zone.y + 54, w: zone.w, h: 20 };
-        self.knob_value(c, i, p, at, &shown, if locked { lock } else { col::BRIGHT });
+        self.knob_value(c, i, p, at, &shown, if locked { lock } else { col::bright() });
     }
 
     /// Una lista de `rows` filas con la opción elegida resaltada; la rueda y
@@ -5599,8 +5621,8 @@ impl TeletrackUi {
         let Rect { x, y, w, .. } = at;
         let Some(&p) = self.visible_params().get(i) else { return };
         let (sel, locked) = (focus && i == self.param, self.is_locked(p));
-        let lit = if locked { self.lock_color() } else { col::ACID };
-        text(c, x, y, label, if sel { col::ACID } else { col::MID });
+        let lit = if locked { self.lock_color() } else { col::acid() };
+        text(c, x, y, label, if sel { col::acid() } else { col::mid() });
         let area = Rect { x, y: y + 16, w, h: rows * 18 };
         let (value, count) = (self.target_value(p) as i32, p.info().max as i32 + 1);
         self.gui.hits.push((area, Hit::LfoList(i)));
@@ -5622,16 +5644,16 @@ impl TeletrackUi {
             let chosen = o == value;
             skin::chip(c, b, chosen);
             let name: String = self.fmt_value(p, o as u8).chars().take(((b.w - 8) / 8) as usize).collect();
-            text(c, b.x + 4, b.y + 1, &name, if chosen { lit } else { tok::LABEL });
+            text(c, b.x + 4, b.y + 1, &name, if chosen { lit } else { tok::label() });
             self.gui.hits.push((b, Hit::Choice(i, o as u8)));
         }
         if count > rows {
             let thumb = (area.h * rows / count).max(6);
-            c.rect(x + w - 3, area.y, 3, area.h, col::LINE);
-            c.rect(x + w - 3, area.y + (area.h - thumb) * first / (count - rows), 3, thumb, col::MID);
+            c.rect(x + w - 3, area.y, 3, area.h, col::line());
+            c.rect(x + w - 3, area.y + (area.h - thumb) * first / (count - rows), 3, thumb, col::mid());
         }
         if sel {
-            c.frame(area.x - 2, area.y - 2, area.w + 4, area.h + 4, col::ACID);
+            c.frame(area.x - 2, area.y - 2, area.w + 4, area.h + 4, col::acid());
         }
     }
 
@@ -5640,8 +5662,8 @@ impl TeletrackUi {
         let Rect { x, y, w, .. } = at;
         let Some(&p) = self.visible_params().get(i) else { return };
         let (sel, locked) = (focus && i == self.param, self.is_locked(p));
-        let lit = if locked { self.lock_color() } else { col::ACID };
-        text(c, x, y, label, if sel { col::ACID } else { col::MID });
+        let lit = if locked { self.lock_color() } else { col::acid() };
+        text(c, x, y, label, if sel { col::acid() } else { col::mid() });
         let (value, bw) = (self.target_value(p), (w - (per_row - 1) * 2) / per_row);
         let count = p.info().max as i32 + 1;
         for o in 0..count {
@@ -5649,12 +5671,12 @@ impl TeletrackUi {
             let chosen = o == value as i32;
             skin::chip(c, b, chosen);
             let name = self.fmt_value(p, o as u8);
-            text_c(c, b.cx(), b.y + 1, &name, if chosen { lit } else { tok::LABEL });
+            text_c(c, b.cx(), b.y + 1, &name, if chosen { lit } else { tok::label() });
             self.gui.hits.push((b, Hit::Choice(i, o as u8)));
         }
         if sel {
             let rows = (count + per_row - 1) / per_row;
-            c.frame(x - 2, y + 14, w + 4, rows * 20 + 2, col::ACID);
+            c.frame(x - 2, y + 14, w + 4, rows * 20 + 2, col::acid());
         }
     }
 
@@ -5666,16 +5688,16 @@ impl TeletrackUi {
         let editable = self.lfo_owner(n);
         skin::screen(c, b);
         if editable.is_some() {
-            skin::round_frame(c, b, 2, MIDI.0);
+            skin::round_frame(c, b, 2, midi_tint().0);
         }
         let mid = b.y + b.h / 2;
         c.rect(b.x + 1, mid, b.w - 2, 1, glass(0.2));
         for q in 1..4 {
-            c.rect(b.x + b.w * q / 4, b.y + 1, 1, b.h - 2, col::PANEL);
+            c.rect(b.x + b.w * q / 4, b.y + 1, 1, b.h - 2, col::panel());
         }
         let part = *self.part();
         let midi = is_midi(self.track);
-        let color = if editable.is_some() { MIDI.0 } else { col::ACID };
+        let color = if editable.is_some() { midi_tint().0 } else { col::acid() };
         let mut last = None;
         for px in 1..b.w - 1 {
             let frac = px as f32 / b.w as f32;
@@ -5683,7 +5705,7 @@ impl TeletrackUi {
             let rnd = ((((frac * 8.0) as u32 + 1).wrapping_mul(2_654_435_761) >> 8) & 255) as f32 / 127.5 - 1.0;
             let v = lfo_shape(&part, midi, wave, lfo_shift(frac, phase), rnd);
             let y = mid - (v * (b.h / 2 - 3) as f32).round() as i32;
-            c.rect(b.x + px, y.min(mid), 1, (y - mid).abs() + 1, col::LINE);
+            c.rect(b.x + px, y.min(mid), 1, (y - mid).abs() + 1, col::line());
             if let Some(prev) = last {
                 c.line(b.x + px - 1, prev, b.x + px, y, color);
             }
@@ -5694,8 +5716,8 @@ impl TeletrackUi {
             let rnd = ((((at * 8.0) as u32 + 1).wrapping_mul(2_654_435_761) >> 8) & 255) as f32 / 127.5 - 1.0;
             let v = lfo_shape(&part, midi, wave, lfo_shift(at, phase), rnd);
             let (x, y) = (b.x + 1 + (at * (b.w - 2) as f32) as i32, mid - (v * (b.h / 2 - 3) as f32).round() as i32);
-            c.rect(x - 3, y - 3, 7, 7, col::BG);
-            c.rect(x - 2, y - 2, 5, 5, col::BRIGHT);
+            c.rect(x - 3, y - 3, 7, 7, col::bg());
+            c.rect(x - 2, y - 2, 5, 5, col::bright());
         }
         self.gui.hits.push((b, Hit::LfoBox(n)));
         self.gui.lfo_boxes[n] = b;
@@ -5703,7 +5725,7 @@ impl TeletrackUi {
             let ramped = self.part().tracks[owner].design_interp != 0;
             let mut x = b.x + b.w;
             for (kind, label) in [(1, "CLEAR"), (0, "RAMP")] {
-                let zone = chip(c, &mut x, b.y + b.h + 4, label, kind == 0 && ramped, MIDI.0);
+                let zone = chip(c, &mut x, b.y + b.h + 4, label, kind == 0 && ramped, midi_tint().0);
                 self.gui.hits.push((zone, Hit::LfoButton(n, kind)));
             }
         }
@@ -5721,17 +5743,17 @@ impl TeletrackUi {
             let cx = zone.x + zone.w / 2;
             let (sel, locked) = (focus && i == self.param, self.is_locked(p));
             if sel {
-                skin::round_frame(c, zone, 3, tok::FOCUS);
+                skin::round_frame(c, zone, 3, tok::focus());
             }
             let info = p.info();
             let value = self.target_value(p);
-            let lock = col::RED;
+            let lock = col::red();
             let dragged = matches!(self.gui.drag, Some(Drag::Knob(d, ..)) if d == i);
-            text_c(c, cx, zone.y + 4, &self.label(p), if sel || dragged { col::ACID } else { col::MID });
-            let (ring, pointer) = if locked { (lock, lock) } else if dragged { (colors(self.track).0, tok::LIT) } else { (colors(self.track).0, tok::INK) };
+            text_c(c, cx, zone.y + 4, &self.label(p), if sel || dragged { col::acid() } else { col::mid() });
+            let (ring, pointer) = if locked { (lock, lock) } else if dragged { (colors(self.track).0, tok::lit()) } else { (colors(self.track).0, tok::ink()) };
             self.macro_tag(c, zone, p);
             self.gui.hits.push((zone, Hit::Knob(i)));
-            let lit = if locked { lock } else { col::ACID };
+            let lit = if locked { lock } else { col::acid() };
             // Opción de un efecto (hasta tres): nombres, cuál está elegida y
             // si es la pendiente de un filtro, que lleva su dibujo.
             let fx_choice = p.fx_slot().and_then(|(slot, n)| {
@@ -5749,10 +5771,10 @@ impl TeletrackUi {
                 // Sí o no: una llave, con su dibujo si se lo conoce.
                 _ if fx_toggle.is_some() => {
                     let on = value >= 64;
-                    let drawn = fx_icon(c, cx - 32, zone.y + 39, fx_toggle.as_deref().unwrap_or(""), if on { lit } else { col::MID });
+                    let drawn = fx_icon(c, cx - 32, zone.y + 39, fx_toggle.as_deref().unwrap_or(""), if on { lit } else { col::mid() });
                     let b = Rect { x: if drawn { cx - 12 } else { cx - 20 }, y: zone.y + 35, w: 40, h: 18 };
                     tele_ui::fxdraw::switch(c, b, on, lit);
-                    text_c(c, cx, zone.y + 70, &self.fmt_value(p, value), if locked { lock } else { col::BRIGHT });
+                    text_c(c, cx, zone.y + 70, &self.fmt_value(p, value), if locked { lock } else { col::bright() });
                     self.gui.hits.push((Rect { x: b.x - 22, y: b.y - 4, w: b.w + 24, h: b.h + 8 }, Hit::Choice(i, if on { 0 } else { 127 })));
                 }
                 _ if fx_choice.is_some() => {
@@ -5763,18 +5785,18 @@ impl TeletrackUi {
                         let b = Rect { x: cx - bw / 2, y: top + o as i32 * 20, w: bw, h: 18 };
                         let chosen = o == current;
                         skin::chip(c, b, chosen);
-                        let ink = if chosen { lit } else { col::MID };
+                        let ink = if chosen { lit } else { col::mid() };
                         let known = !slope && fx_icon(c, b.x + (b.w - 16 - text_w(name)).max(4) / 2, b.y + 4, name, ink);
                         let room = if slope || known { 16 } else { 0 };
                         let lx = b.x + (b.w - room - text_w(name)).max(4) / 2;
                         if slope {
                             // Un corte: suave para 12 dB, empinado para 24.
-                            let ink = if chosen { lit } else { col::MID };
+                            let ink = if chosen { lit } else { col::mid() };
                             let knee = if o == 0 { 4 } else { 7 };
                             c.line(lx, b.y + 6, lx + knee, b.y + 6, ink);
                             c.line(lx + knee, b.y + 6, lx + if o == 0 { 12 } else { 10 }, b.y + 14, ink);
                         }
-                        text(c, lx + room, b.y + 1, name, if chosen { lit } else { tok::LABEL });
+                        text(c, lx + room, b.y + 1, name, if chosen { lit } else { tok::label() });
                         // El valor de perilla que cae en esa opción.
                         let v = (o as f32 / (options.len().max(2) - 1) as f32 * 127.0).round() as u8;
                         self.gui.hits.push((b, Hit::Choice(i, v)));
@@ -5791,8 +5813,8 @@ impl TeletrackUi {
                         skin::chip(c, b, chosen);
                         let name = self.fmt_value(p, o);
                         let lx = b.x + (b.w - 16 - text_w(&name)).max(4) / 2;
-                        icon(c, lx, b.y + 4, p, o, if chosen { lit } else { col::MID });
-                        text(c, lx + 16, b.y + 1, &name, if chosen { lit } else { tok::LABEL });
+                        icon(c, lx, b.y + 4, p, o, if chosen { lit } else { col::mid() });
+                        text(c, lx + 16, b.y + 1, &name, if chosen { lit } else { tok::label() });
                         self.gui.hits.push((b, Hit::Choice(i, o)));
                     }
                 }
@@ -5801,21 +5823,21 @@ impl TeletrackUi {
                     let on = value > 0;
                     let b = Rect { x: cx - 20, y: zone.y + 35, w: 40, h: 18 };
                     tele_ui::fxdraw::switch(c, b, on, lit);
-                    text_c(c, cx, zone.y + 70, &self.fmt_value(p, value), if locked { lock } else { col::BRIGHT });
+                    text_c(c, cx, zone.y + 70, &self.fmt_value(p, value), if locked { lock } else { col::bright() });
                     self.gui.hits.push((Rect { x: b.x - 4, y: b.y - 4, w: b.w + 6, h: b.h + 8 }, Hit::Choice(i, !on as u8)));
                 }
                 _ => {
                     param_knob(c, cx, zone.y + 44, 19, p, value, ring, pointer);
                     let shown: String = self.fmt_value(p, value).chars().take((zone.w / 8) as usize).collect();
                     let at = Rect { x: zone.x, y: zone.y + 68, w: zone.w, h: 20 };
-                    self.knob_value(c, i, p, at, &shown, if locked { lock } else { col::BRIGHT });
+                    self.knob_value(c, i, p, at, &shown, if locked { lock } else { col::bright() });
                 }
             }
             // Selector de la forma de la pendiente: tres casillas con el
             // dibujo de cada curva; la elegida, encendida.
             if let Some(sp) = shape_of(p) {
                 let (current, on) = (self.target_value(sp), self.is_locked(sp));
-                let lit = if on { lock } else { col::ACID };
+                let lit = if on { lock } else { col::acid() };
                 for shape in 0..3u8 {
                     let b = Rect { x: cx + 26, y: zone.y + 22 + shape as i32 * 15, w: 18, h: 14 };
                     let chosen = shape == current;
@@ -5829,7 +5851,7 @@ impl TeletrackUi {
                     };
                     for k in 0..w {
                         let (from, to) = (at(k), at(k + 1));
-                        c.line(from.0, from.1, to.0, to.1, if chosen { lit } else { col::MID });
+                        c.line(from.0, from.1, to.0, to.1, if chosen { lit } else { col::mid() });
                     }
                     self.gui.hits.push((b, Hit::Shape(i, shape)));
                 }
@@ -5837,7 +5859,7 @@ impl TeletrackUi {
         }
         // (Un VST sin perillas asignadas lo dice en su cabecera.)
         if params.is_empty() && self.fx_page().and_then(|s| self.vst_at(s)).is_none() {
-            text(c, r.x + 16, r.y + 60, t(if self.fx_chain().is_empty() { "tt.fx_none" } else { "tt.empty_slot" }), col::DIM);
+            text(c, r.x + 16, r.y + 60, t(if self.fx_chain().is_empty() { "tt.fx_none" } else { "tt.empty_slot" }), col::dim());
         }
         // En la página de la envolvente, su curva justo después de REL.
         if let Some((_, b)) = env {
@@ -5872,24 +5894,24 @@ impl TeletrackUi {
         let mut x = r.x + 20;
         let arrow = |c: &mut Canvas, x: i32| {
             let my = y + h / 2;
-            c.line(x - gap + 2, my, x - 3, my, col::MID);
-            c.line(x - 3, my, x - 8, my - 4, col::MID);
-            c.line(x - 3, my, x - 8, my + 4, col::MID);
+            c.line(x - gap + 2, my, x - 3, my, col::mid());
+            c.line(x - 3, my, x - 8, my - 4, col::mid());
+            c.line(x - 3, my, x - 8, my + 4, col::mid());
         };
         let node = |c: &mut Canvas, x: i32, w: i32, label: &str, name: &str, frame: u32, bg: u32, ink: u32| {
             // Cada nodo es una tecla: el elegido queda apretado, con su contorno.
-            let on = bg == CURSOR_BG;
+            let on = bg == cursor_bg();
             skin::key(c, Rect { x, y, w, h }, on);
             if on {
                 skin::round_frame(c, Rect { x: x - 2, y: y - 2, w: w + 4, h: h + 4 }, 4, frame);
             }
-            text(c, x + 10, y + 6, label, tok::LABEL_DIM);
+            text(c, x + 10, y + 6, label, tok::label_dim());
             let shown: String = name.chars().take(((w - 20) / 8) as usize).collect();
             text(c, x + 10, y + 27, &shown, ink);
         };
         // De dónde viene: el sample de la pista.
         let sample = self.fmt_value(Param::Smpl, self.part().tracks[self.track].params[Param::Smpl as usize]);
-        node(c, x, 132, &track_label(self.track), &sample, color, col::PANEL2, col::FG);
+        node(c, x, 132, &track_label(self.track), &sample, color, col::panel2(), col::fg());
         x += 132 + gap;
         let chain = self.fx_chain();
         let chosen = self.fx_page();
@@ -5903,10 +5925,10 @@ impl TeletrackUi {
             let lifted = matches!(self.gui.drag, Some(Drag::FxNode(s, _, _, _, true)) if s == slot);
             let off = self.fx_is_off(slot);
             if lifted {
-                node(c, x, zone.w, &format!("FX {}", i + 1), &name, col::LINE, col::PANEL, col::DIM);
+                node(c, x, zone.w, &format!("FX {}", i + 1), &name, col::line(), col::panel(), col::dim());
             } else {
                 // Apagado, su nombre queda en gris.
-                node(c, x, zone.w, &format!("FX {}", i + 1), &name, if on { col::ACID } else { col::MID }, if on { CURSOR_BG } else { col::PANEL2 }, if off { col::DIM } else { col::BRIGHT });
+                node(c, x, zone.w, &format!("FX {}", i + 1), &name, if on { col::acid() } else { col::mid() }, if on { cursor_bg() } else { col::panel2() }, if off { col::dim() } else { col::bright() });
             }
             // Con el foco en el nodo (y no en una perilla), sus esquinas.
             if on && !lifted && self.gui.area == Area::Knobs && self.gui.fx_focus {
@@ -5915,7 +5937,7 @@ impl TeletrackUi {
             self.gui.hits.push((zone, Hit::FxNode(slot)));
             // Quitar.
             let del = Rect { x: x + zone.w - 20, y: y + 3, w: 17, h: 17 };
-            text_c(c, del.x + del.w / 2, del.y, "×", if on { col::ACID } else { col::MID });
+            text_c(c, del.x + del.w / 2, del.y, "×", if on { col::acid() } else { col::mid() });
             self.gui.hits.push((del, Hit::FxRemove(slot)));
             // Su switch: la luz dice si está prendido.
             let switch = Rect { x: del.x - 30, y: y + 3, w: 26, h: 17 };
@@ -5926,13 +5948,13 @@ impl TeletrackUi {
         if chain.len() < FX_SLOTS {
             arrow(c, x);
             let zone = Rect { x, y: y + 8, w: 36, h: h - 16 };
-            c.frame(zone.x, zone.y, zone.w, zone.h, col::ACID);
-            text_c(c, zone.x + zone.w / 2, zone.y + 9, "+", col::ACID);
+            c.frame(zone.x, zone.y, zone.w, zone.h, col::acid());
+            text_c(c, zone.x + zone.w / 2, zone.y + 9, "+", col::acid());
             self.gui.hits.push((zone, Hit::FxAdd));
             x += zone.w + gap;
         }
         arrow(c, x);
-        node(c, x, 100, "OUT", "VOL · PAN", col::MID, col::PANEL2, col::FG);
+        node(c, x, 100, "OUT", "VOL · PAN", col::mid(), col::panel2(), col::fg());
         // Arrastrando un efecto: su silueta sigue al ratón y una marca dice
         // entre cuáles va a quedar.
         if let Some(Drag::FxNode(slot, from, now, _, true)) = self.gui.drag
@@ -5942,12 +5964,12 @@ impl TeletrackUi {
             let to = fx_drop(centers, now);
             if to != i {
                 let mx = first + (if to > i { to + 1 } else { to }) as i32 * pitch - gap / 2;
-                c.rect(mx - 1, y - 5, 3, h + 10, col::ACID);
+                c.rect(mx - 1, y - 5, 3, h + 10, col::acid());
             }
             let gx = first + i as i32 * pitch + now - from;
             let name = self.fx_entry(slot).map_or("—".to_string(), |e| e.name.clone());
-            node(c, gx, 148, &format!("FX {}", to + 1), &name, col::ACID, CURSOR_BG, col::BRIGHT);
-            c.frame(gx + 1, y + 1, 146, h - 2, col::ACID);
+            node(c, gx, 148, &format!("FX {}", to + 1), &name, col::acid(), cursor_bg(), col::bright());
+            c.frame(gx + 1, y + 1, 146, h - 2, col::acid());
         }
     }
 
@@ -5965,7 +5987,7 @@ impl TeletrackUi {
         panel(c, r, &title.to_lowercase(), focus);
         match self.fx_page().filter(|s| chain.contains(s)).and_then(|s| self.vst_at(s)) {
             Some(i) => self.draw_vst_bar(c, r, i, text_w(&title)),
-            None => text_r(c, r.x + r.w - 8, r.y + 7, &format!("enter: {}", t("tt.next_fx")), col::DIM),
+            None => text_r(c, r.x + r.w - 8, r.y + 7, &format!("enter: {}", t("tt.next_fx")), col::dim()),
         }
         self.draw_knob_row(c, r, focus && !self.node_focus());
         // La curva del efecto, si la declara, a la derecha de sus perillas.
@@ -5993,9 +6015,9 @@ impl TeletrackUi {
         let steep = raw(slope).is_some_and(|(n, v)| entry.plain(n, v) >= 0.5);
         let locked = [hp, lp, reso, slope].into_iter().flatten().any(|n| self.is_locked(Param::fx(slot, n)));
         let color = match (locked, self.target) {
-            (false, _) => col::ACID,
-            (true, Target::Scene(_)) => col::RED,
-            (true, _) => col::RED,
+            (false, _) => col::acid(),
+            (true, Target::Scene(_)) => col::red(),
+            (true, _) => col::red(),
         };
         tele_ui::fxdraw::filter_response(c, r, hp_hz, lp_hz, q, steep, color);
     }
@@ -6011,24 +6033,24 @@ impl TeletrackUi {
         let (x, y) = (x.min(c.w as i32 - w - 8).max(8), y.min(c.h as i32 - h - 30).max(8));
         skin::sheet(c, Rect { x, y, w, h });
         skin::panel(c, Rect { x: x + 3, y: y + 23, w: w - 6, h: h - 26 });
-        text(c, x + 8, y + 4, &title, col::BRIGHT);
+        text(c, x + 8, y + 4, &title, col::bright());
         for k in 0..MACROS {
             let row = Rect { x: x + 4, y: y + 26 + k as i32 * ch, w: w - 8, h: ch - 2 };
             // En verde, la que ya tiene este parámetro y la que está bajo el ratón.
             let on = self.macros()[k] == Some((self.track, p)) || self.gui.macro_hover == Some(k + 1);
             skin::chip(c, row, on);
-            text(c, row.x + 8, row.y + 2, &macro_name(k).to_string(), if on { tok::LIT } else { tok::INK });
+            text(c, row.x + 8, row.y + 2, &macro_name(k).to_string(), if on { tok::lit() } else { tok::ink() });
             let (holds, ink) = match (self.macros()[k], self.macro_label(k)) {
-                (Some((track, _)), Some(label)) => (format!("{} {label}", track_label(track)), col::FG),
-                _ => (t("tt.macro_free").to_string(), col::DIM),
+                (Some((track, _)), Some(label)) => (format!("{} {label}", track_label(track)), col::fg()),
+                _ => (t("tt.macro_free").to_string(), col::dim()),
             };
-            text(c, row.x + 32, row.y + 2, &holds, if on { tok::LIT } else { ink });
+            text(c, row.x + 32, row.y + 2, &holds, if on { tok::lit() } else { ink });
             self.gui.hits.push((row, Hit::MacroPick(k + 1)));
         }
         let row = Rect { x: x + 4, y: y + 32 + MACROS as i32 * ch, w: w - 8, h: ch - 2 };
         let on = self.gui.macro_hover == Some(0);
         skin::chip(c, row, on);
-        text(c, row.x + 8, row.y + 2, t("tt.macro_reset"), if on { tok::LIT } else { tok::LABEL_DIM });
+        text(c, row.x + 8, row.y + 2, t("tt.macro_reset"), if on { tok::lit() } else { tok::label_dim() });
         self.gui.hits.push((row, Hit::MacroPick(0)));
     }
 
@@ -6054,7 +6076,7 @@ impl TeletrackUi {
         let naming = self.gui.vst_naming.clone();
         let y = r.y + 5;
         let mut x = r.x + 20 + title_w + 16;
-        for (label, hit, on, color) in [("open", Hit::VstOpen, open, tok::LIT), ("assign", Hit::VstAssign, assign, col::RED), ("save", Hit::VstSave, naming.is_some(), tok::LIT)] {
+        for (label, hit, on, color) in [("open", Hit::VstOpen, open, tok::lit()), ("assign", Hit::VstAssign, assign, col::red()), ("save", Hit::VstSave, naming.is_some(), tok::lit())] {
             let zone = chip_from(c, &mut x, y, label, on, color);
             self.gui.hits.push((zone, hit));
         }
@@ -6063,16 +6085,16 @@ impl TeletrackUi {
         let mut note = String::new();
         match &naming {
             Some(name) => {
-                skin::round_frame(c, b, 2, tok::FOCUS);
+                skin::round_frame(c, b, 2, tok::focus());
                 let shown: String = name.chars().rev().take(30).collect::<Vec<_>>().into_iter().rev().collect();
-                text(c, b.x + 6, b.y + 1, &format!("{shown}_"), tok::LIT);
+                text(c, b.x + 6, b.y + 1, &format!("{shown}_"), tok::lit());
                 note = t("vst.name_hint").to_string();
             }
             None => {
                 let name = if preset.is_empty() { "preset —".to_string() } else { preset.to_lowercase() };
                 let shown: String = name.chars().take(29).collect();
-                text(c, b.x + 6, b.y + 1, &shown, if preset.is_empty() { col::DIM } else { tok::LIT });
-                text_r(c, b.x + b.w - 6, b.y + 1, "▾", col::MID);
+                text(c, b.x + 6, b.y + 1, &shown, if preset.is_empty() { col::dim() } else { tok::lit() });
+                text_r(c, b.x + b.w - 6, b.y + 1, "▾", col::mid());
                 self.gui.hits.push((b, Hit::VstPreset));
                 if let Some((_, at)) = self.gui.vst_list.as_mut() {
                     *at = b;
@@ -6088,8 +6110,8 @@ impl TeletrackUi {
         }
         let room = ((r.x + r.w - 76 - (b.x + b.w + 12)) / 8).max(0) as usize;
         let shown: String = note.chars().take(room).collect();
-        text(c, b.x + b.w + 12, r.y + 7, &shown, if assign && naming.is_none() { col::RED } else { col::DIM });
-        text_r(c, r.x + r.w - 8, r.y + 7, &format!("{knobs} / {FX_PARAMS}"), col::DIM);
+        text(c, b.x + b.w + 12, r.y + 7, &shown, if assign && naming.is_none() { col::red() } else { col::dim() });
+        text_r(c, r.x + r.w - 8, r.y + 7, &format!("{knobs} / {FX_PARAMS}"), col::dim());
     }
 
     /// La lista de presets de un VST, colgando de su visor.
@@ -6101,14 +6123,14 @@ impl TeletrackUi {
         skin::sheet(c, sheet);
         skin::panel(c, Rect { x: sheet.x + 3, y: sheet.y + 3, w: sheet.w - 6, h: sheet.h - 6 });
         if names.is_empty() {
-            text(c, sheet.x + 12, sheet.y + 6, t("vst.no_presets"), col::DIM);
+            text(c, sheet.x + 12, sheet.y + 6, t("vst.no_presets"), col::dim());
         }
         for (k, name) in names.iter().enumerate() {
             let row = Rect { x: sheet.x + 4, y: sheet.y + 4 + k as i32 * rh, w: sheet.w - 8, h: rh - 2 };
             let on = *name == current;
             skin::chip(c, row, on);
             let shown: String = name.to_lowercase().chars().take(28).collect();
-            text(c, row.x + 8, row.y + 2, &shown, if on { tok::LIT } else { tok::LABEL });
+            text(c, row.x + 8, row.y + 2, &shown, if on { tok::lit() } else { tok::label() });
             self.gui.hits.push((row, Hit::VstPresetPick(k)));
         }
     }
@@ -6167,17 +6189,17 @@ impl TeletrackUi {
         let (x, y) = (x.min(c.w as i32 - w - 8).max(8), y.min(c.h as i32 - h - 30).max(8));
         skin::sheet(c, Rect { x, y, w, h });
         skin::panel(c, Rect { x: x + 3, y: y + 23, w: w - 6, h: h - 26 });
-        text(c, x + 8, y + 4, &title, col::BRIGHT);
+        text(c, x + 8, y + 4, &title, col::bright());
         if rows.len() > fit {
-            text_r(c, x + w - 8, y + 4, &format!("{}-{} / {}", top + 1, top + fit, rows.len()), col::DIM);
+            text_r(c, x + w - 8, y + 4, &format!("{}-{} / {}", top + 1, top + fit, rows.len()), col::dim());
         }
         for (line, (name, tag, hit, on)) in rows.into_iter().skip(top).take(fit).enumerate() {
             let row = Rect { x: x + 4, y: y + 26 + line as i32 * ch, w: w - 8, h: ch - 2 };
             skin::chip(c, row, on);
             let room = ((row.w - 16 - if tag.is_empty() { 0 } else { text_w(&tag) + 12 }) / 8).max(4) as usize;
             let shown: String = name.to_lowercase().chars().take(room).collect();
-            text(c, row.x + 8, row.y + 2, &shown, if on { tok::LIT } else if hit.is_none() { col::DIM } else { tok::LABEL });
-            text_r(c, row.x + row.w - 8, row.y + 2, &tag, col::DIM);
+            text(c, row.x + 8, row.y + 2, &shown, if on { tok::lit() } else if hit.is_none() { col::dim() } else { tok::label() });
+            text_r(c, row.x + row.w - 8, row.y + 2, &tag, col::dim());
             if let Some(hit) = hit {
                 self.gui.hits.push((row, hit));
             }
@@ -6201,9 +6223,9 @@ impl TeletrackUi {
         let x1 = left + (seg as f32 * atk) as i32;
         let forever = hold >= 1.0;
         let color = if LOCKABLE_ENV.iter().any(|&p| self.is_locked(p)) {
-            col::RED
+            col::red()
         } else {
-            col::ACID
+            col::acid()
         };
         // Puntos de la curva: ataque, hold, caída a SUS y soltar. REL dice
         // cuánto tarda en apagarse desde el sustain: en 0 se corta ahí mismo y
@@ -6239,13 +6261,13 @@ impl TeletrackUi {
         }
         // Marcas donde empieza cada tramo.
         for x in [left, x1, x2, x3] {
-            c.line(x, base + 2, x, base + 4, col::MID);
+            c.line(x, base + 2, x, base + 4, col::mid());
         }
         // Por dónde va la envolvente de la voz que suena.
         if let Some((stage, done)) = self.envelope_at(self.track) {
             let (x, y) = on_curve((stage as usize).min(4), done);
-            c.rect(x - 3, y - 3, 7, 7, col::BG);
-            c.rect(x - 2, y - 2, 5, 5, col::BRIGHT);
+            c.rect(x - 3, y - 3, 7, 7, col::bg());
+            c.rect(x - 2, y - 2, 5, 5, col::bright());
         }
     }
 
@@ -6277,28 +6299,28 @@ impl TeletrackUi {
                     if i % 4 == 0 {
                         skin::pad_mark(c, pad, state, ink);
                     }
-                    let ink = if state == skin::Pad::Off && i % 4 == 0 { tok::LABEL } else { ink };
+                    let ink = if state == skin::Pad::Off && i % 4 == 0 { tok::label() } else { ink };
                     let (cx, ty, lw) = (pad.cx(), y + (h - 12) / 2 - 1, tele_gfx::widgets::small_w(&label));
                     tele_gfx::widgets::small_c(c, cx, ty, &label, ink);
                     c.rect(cx - lw / 2, ty + 14, lw - 1, 1, ink);
                 }
             } else {
-                c.rect(sx, y, sw - 2, h, if !inside { tok::GROOVE } else if i % 4 == 0 { col::PANEL2 } else { OFF_BG });
+                c.rect(sx, y, sw - 2, h, if !inside { tok::groove() } else if i % 4 == 0 { col::panel2() } else { off_bg() });
                 if trig.on {
                     c.rect(sx, y, sw - 2, h, if sounding { color } else { dark });
                 }
                 if playhead == s as i32 {
-                    c.frame(sx - 1, y - 1, sw, h + 2, tok::INK);
+                    c.frame(sx - 1, y - 1, sw, h + 2, tok::ink());
                 }
             }
             if trig.has_locks() {
                 let (lw, lh) = if big { (5, 5) } else { (3, 3) };
-                c.rect(sx + (sw - 2 - lw) / 2, y + if big { 4 } else { 2 }, lw, lh, if big && sounding { skin::mix(color, 0x000000, 0.75) } else { tok::ALERT });
+                c.rect(sx + (sw - 2 - lw) / 2, y + if big { 4 } else { 2 }, lw, lh, if big && sounding { skin::mix(color, skin::over(color), 0.75) } else { tok::alert() });
             }
             if cursor && s == self.gui.step {
                 // Con la página elegida, el foco está en ella: el paso queda tenue.
                 let lit = self.gui.area == Area::Seq && !self.gui.page_focus;
-                skin::round_frame(c, Rect { x: sx - 2, y: y - 2, w: sw + 2, h: h + 4 }, 4, if lit { tok::FOCUS } else { tok::LABEL_DIM });
+                skin::round_frame(c, Rect { x: sx - 2, y: y - 2, w: sw + 2, h: h + 4 }, 4, if lit { tok::focus() } else { tok::label_dim() });
             }
             self.gui.hits.push((Rect { x: sx - 1, y, w: sw, h }, Hit::Step(track, s)));
         }
@@ -6306,7 +6328,7 @@ impl TeletrackUi {
         if length > first && length <= first + PAGE {
             let ex = lane_end(x, w, length - first);
             let held = matches!(self.gui.drag, Some(Drag::Length(t, ..)) if t == track);
-            let shade = if held { col::BRIGHT } else { END };
+            let shade = if held { col::bright() } else { end_ink() };
             c.rect(ex - 1, y - 3, 3, h + 6, shade);
             c.rect(ex - 3, y - 5, 7, 3, shade);
             self.gui.hits.push((Rect { x: ex - 5, y: y - 5, w: 11, h: h + 8 }, Hit::End(track, x, w)));
@@ -6325,12 +6347,12 @@ impl TeletrackUi {
             let used = page < pages;
             let viewed = page == self.gui.page;
             // Cada página, en su huequito; la que se ve, con el fondo de lo elegido.
-            skin::inlay(c, r, 2, if viewed { CURSOR_BG } else if used { tok::WELL } else { tok::GROOVE });
+            skin::inlay(c, r, 2, if viewed { cursor_bg() } else if used { tok::well() } else { tok::groove() });
             // Con el foco en la página (lo que se copia), su contorno.
             if viewed && self.gui.page_focus && self.gui.area == Area::Seq {
-                skin::round_frame(c, Rect { x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 }, 2, col::ACID);
+                skin::round_frame(c, Rect { x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 }, 2, col::acid());
             }
-            text(c, r.x + 4, r.y, &(page + 1).to_string(), if viewed { tok::LIT } else if used { tok::LABEL_DIM } else { tok::EDGE });
+            text(c, r.x + 4, r.y, &(page + 1).to_string(), if viewed { tok::lit() } else if used { tok::label_dim() } else { tok::edge() });
             if used {
                 // Miniatura: una raya por paso con trig.
                 let tx = |i: usize| r.x + 16 + i as i32 * (r.w - 20) / PAGE as i32;
@@ -6342,7 +6364,7 @@ impl TeletrackUi {
                 }
                 if playhead >= 0 && playhead as usize / PAGE == page {
                     let i = playhead as usize % PAGE;
-                    c.rect(tx(i), r.y + 2, 1, 12, tok::INK);
+                    c.rect(tx(i), r.y + 2, 1, 12, tok::ink());
                 }
                 self.gui.hits.push((r, Hit::SeqPage(page)));
             }
@@ -6412,7 +6434,7 @@ impl TeletrackUi {
         let (lx, ly, lw) = (r.x + 10, r.y + 6, r.w - 18);
         self.draw_lane(c, lx, ly, lw, 36, self.track, playhead, true);
         for i in (0..PAGE).step_by(16) {
-            text(c, lane_x(lx, lw, i), ly + 40, &(first + i + 1).to_string(), col::DIM);
+            text(c, lane_x(lx, lw, i), ly + 40, &(first + i + 1).to_string(), col::dim());
         }
         // Detalle del paso bajo el cursor.
         let step = self.gui.step;
@@ -6423,7 +6445,7 @@ impl TeletrackUi {
         }
         let i = step % PAGE;
         let cx = lane_x(lx, lw, i) + (lane_w(lw, i) - 2) / 2;
-        c.line(cx, ly + 40, cx, dy, if focus { col::ACID } else { col::MID });
+        c.line(cx, ly + 40, cx, dy, if focus { col::acid() } else { col::mid() });
         // Una sola lista con los p-locks de toda la pista, agrupados por paso: el
         // del cursor se abre con el detalle y los demás quedan en una línea.
         let half = (r.w - 24) / 2;
@@ -6432,15 +6454,15 @@ impl TeletrackUi {
         // La lista se lee en el visor; con el paso retenido, el contorno rojo.
         skin::screen(c, panel);
         if held || focus {
-            skin::round_frame(c, panel, 2, if held { tok::ALERT } else { tok::FOCUS });
+            skin::round_frame(c, panel, 2, if held { tok::alert() } else { tok::focus() });
         }
         c.rect(panel.x + 2, panel.y + 20, panel.w - 4, 1, glass(0.2));
-        text(c, panel.x + 8, panel.y + 3, &format!("{} {}", t("tt.locks_in"), track_label(self.track)), if held { tok::ALERT } else { glass(0.66) });
+        text(c, panel.x + 8, panel.y + 3, &format!("{} {}", t("tt.locks_in"), track_label(self.track)), if held { tok::alert() } else { glass(0.66) });
         // Botón como los demás: con su tecla adelante y recuadro.
         let label = format!("K {}", t("tt.plock"));
         let hw = text_w(&label) + 12;
         let hold = Rect { x: panel.x + panel.w - hw - 2, y: panel.y + 2, w: hw, h: 17 };
-        skin::chip_label(c, hold, &label.to_lowercase(), held, tok::ALERT);
+        skin::chip_label(c, hold, &label.to_lowercase(), held, tok::alert());
 
         const LINE: i32 = 20;
         let len = self.pat().track_len(self.track);
@@ -6493,15 +6515,15 @@ impl TeletrackUi {
         let focus = self.gui.area == Area::Seq;
         let (track, sel) = (self.track, self.gui.scene);
         let held = self.target == Target::Scene(sel);
-        let ink = tok::ALERT;
+        let ink = tok::alert();
         let (scene_a, scene_b) = (self.part().scene_a as usize, self.part().scene_b as usize);
         skin::screen(c, panel);
         if held || focus {
-            skin::round_frame(c, panel, 2, if held { ink } else { tok::FOCUS });
+            skin::round_frame(c, panel, 2, if held { ink } else { tok::focus() });
         }
         let arm = self.gui.scene_arm;
         match arm {
-            Some(side) => text(c, panel.x + 8, panel.y + 3, &t("tt.scene_arm").replace("{side}", if side { "B" } else { "A" }), tok::LIT),
+            Some(side) => text(c, panel.x + 8, panel.y + 3, &t("tt.scene_arm").replace("{side}", if side { "B" } else { "A" }), tok::lit()),
             None => text(c, panel.x + 8, panel.y + 3, &format!("SCENES IN {}", track_label(track)), if held { ink } else { glass(0.66) }),
         };
         let label = format!("S {}", t("tt.plock"));
@@ -6518,9 +6540,9 @@ impl TeletrackUi {
             // Un pad por scene: encendido el de la elegida, tenue el que tiene
             // algo. Con A o B apretado, todos esperan el clic (su contorno).
             let state = if s == sel { skin::Pad::Lit } else if used { skin::Pad::Dim } else { skin::Pad::Off };
-            let on_pad = skin::pad(c, cell, hue::MINT, state, false);
+            let on_pad = skin::pad(c, cell, hue::main(), state, false);
             if arm.is_some() {
-                skin::round_frame(c, cell, 3, tok::FOCUS);
+                skin::round_frame(c, cell, 3, tok::focus());
             }
             let ty = cell.y + (cell.h - 16) / 2;
             text(c, cell.x + 3, ty, &(s + 1).to_string(), on_pad);
@@ -6530,7 +6552,7 @@ impl TeletrackUi {
                 (false, true) => "B",
                 _ => "",
             };
-            text_r(c, cell.x + cell.w - 3, ty, side, if s == sel { on_pad } else { tok::LIT });
+            text_r(c, cell.x + cell.w - 3, ty, side, if s == sel { on_pad } else { tok::lit() });
             self.gui.hits.push((cell, Hit::SceneNum(s)));
         }
         let groups: Vec<usize> = (0..SCENES).filter(|&s| s == sel || self.part().scenes[s][track].iter().any(|&v| v != NO_LOCK)).collect();
@@ -6572,7 +6594,7 @@ impl TeletrackUi {
         let sy = body.y + body.h;
         skin::panel(c, Rect { x: panel.x + 2, y: sy, w: panel.w - 4, h: panel.y + panel.h - sy - 2 });
         let curve = self.part().xfade_curve;
-        text(c, panel.x + 10, sy + 3, &format!("CURVE {}", XFADE_CURVES[curve as usize]), tok::LABEL_DIM);
+        text(c, panel.x + 10, sy + 3, &format!("CURVE {}", XFADE_CURVES[curve as usize]), tok::label_dim());
         let bw = 34;
         for k in 0..XFADE_CURVES.len() {
             let b = Rect { x: panel.x + 10 + k as i32 * (bw + 4), y: sy + 24, w: bw, h: 36 };
@@ -6585,7 +6607,7 @@ impl TeletrackUi {
                 let w = crossfade_weight(k as u8, (i * 127 / (iw - 1)) as u8);
                 let p = (b.x + 5 + i, b.y + 6 + ih - (w * ih as f32).round() as i32);
                 if let Some((lx, ly)) = last {
-                    c.line(lx, ly, p.0, p.1, if on { tok::LIT } else { tok::LABEL });
+                    c.line(lx, ly, p.0, p.1, if on { tok::lit() } else { tok::label() });
                 }
                 last = Some(p);
             }
@@ -6603,32 +6625,32 @@ impl TeletrackUi {
         for (r, side, name, scene) in [(a_btn, false, "A", scene_a), (b_btn, true, "B", scene_b)] {
             let on = arm == Some(side);
             let dy = skin::key(c, r, on);
-            text_big(c, r.cx() - 8, r.y + (r.h - 32) / 2 - 1 + dy, name, 2, if on { tok::LIT } else { tok::INK });
-            text_c(c, r.cx(), sy + 3, &format!("{name}{:02}", scene + 1), if on { tok::LIT } else { tok::LABEL_DIM });
+            text_big(c, r.cx() - 8, r.y + (r.h - 32) / 2 - 1 + dy, name, 2, if on { tok::lit() } else { tok::ink() });
+            text_c(c, r.cx(), sy + 3, &format!("{name}{:02}", scene + 1), if on { tok::lit() } else { tok::label_dim() });
             self.gui.hits.push((r, Hit::SceneArm(side)));
         }
         let v = self.xfade() as i32;
         for i in 0..=32 {
             let x = rail.x + i * rail.w / 32;
             let h = if i % 8 == 0 { 18 } else { 8 };
-            c.rect(x, rail.y - h / 2, 1, h, if i % 16 == 0 { tok::FOCUS } else { skin::mix(tok::PANEL, tok::LABEL, 0.3) });
+            c.rect(x, rail.y - h / 2, 1, h, if i % 16 == 0 { tok::focus() } else { skin::mix(tok::panel(), tok::label(), 0.3) });
         }
         skin::slot(c, rail.x - 8, rail.y - 2, rail.w + 17, 4);
         for (i, label) in ["A", "1/2", "B"].into_iter().enumerate() {
-            text_c(c, rail.x + i as i32 * rail.w / 2, sy + 46, label, tok::LABEL_DIM);
+            text_c(c, rail.x + i as i32 * rail.w / 2, sy + 46, label, tok::label_dim());
         }
         let held = matches!(self.gui.drag, Some(Drag::Xfade(..)));
         let tx = rail.x + v * rail.w / 127;
-        skin::fader_cap(c, tx, rail.y, 15, 30, true, if held { tok::LIT } else { tok::INK });
+        skin::fader_cap(c, tx, rail.y, 15, 30, true, if held { tok::lit() } else { tok::ink() });
         self.gui.hits.push((Rect { x: rail.x - 10, y: sy + 14, w: rail.w + 20, h: SLIDER - 16 }, Hit::Xfade(rail.x, rail.w)));
     }
 
     /// Una scene de la lista: en una línea, o abierta con sus p-locks si es la elegida.
     fn draw_scene_group(&mut self, c: &mut Canvas, g: Rect, s: usize, held: bool) {
-        let ink = tok::ALERT;
+        let ink = tok::alert();
         let open = s == self.gui.scene;
         if open {
-            c.rect(g.x + 2, g.y - 1, g.w - 4, 19, if held { skin::HOT } else { CURSOR_BG });
+            c.rect(g.x + 2, g.y - 1, g.w - 4, 19, if held { skin::hot() } else { cursor_bg() });
             c.rect(g.x + 2, g.y - 1, 2, g.h - 2, ink);
         }
         text(c, g.x + 16, g.y, &format!("SCENE {:>2}", s + 1), if open { ink } else { glass(0.6) });
@@ -6641,7 +6663,7 @@ impl TeletrackUi {
             (false, true) => "B",
             _ => "",
         };
-        text_r(c, g.x + g.w - 14, g.y, side, tok::LIT);
+        text_r(c, g.x + g.w - 14, g.y, side, tok::lit());
         let chars = ((g.x + g.w - 14 - 32 - (g.x + 104) - 8) / 8).max(1) as usize;
         if !open {
             let line: String = all.iter().map(|(n, v)| format!("{n} {v}")).collect::<Vec<_>>().join(" · ").chars().take(chars).collect();
@@ -6660,7 +6682,7 @@ impl TeletrackUi {
             let y = g.y + 20 + i as i32 * 20;
             let row = Rect { x: g.x + 16, y: y - 1, w: g.w - 32, h: 19 };
             if chosen == Some(p as usize) {
-                c.rect(row.x, row.y, row.w, row.h, skin::HOT);
+                c.rect(row.x, row.y, row.w, row.h, skin::hot());
                 c.rect(row.x, row.y, 2, row.h, ink);
                 text_r(c, row.x + row.w - 8, y, &t("tt.lock_delete").to_uppercase(), ink);
             }
@@ -6681,8 +6703,8 @@ impl TeletrackUi {
             self.gui.hits.push((Rect { x: g.x + 8, y: g.y - 1, w: g.w - 16, h: 19 }, click));
             return;
         }
-        let tint = if held { skin::HOT } else { CURSOR_BG };
-        let accent = if held { tok::ALERT } else { tok::LIT };
+        let tint = if held { skin::hot() } else { cursor_bg() };
+        let accent = if held { tok::alert() } else { tok::lit() };
         c.rect(g.x + 2, g.y - 1, g.w - 4, 19, tint);
         c.rect(g.x + 2, g.y - 1, 2, g.h - 2, accent);
         text(c, g.x + 16, g.y, &format!("STEP {}", s + 1), accent);
@@ -6691,7 +6713,7 @@ impl TeletrackUi {
         self.gui.hits.push((Rect { x: g.x + 8, y: g.y - 1, w: g.w - 16, h: 19 }, click));
         let trig = self.trig(self.track, s);
         text(c, g.x + 32, g.y + 20, "TRIG", glass(0.6));
-        text(c, g.x + 152, g.y + 20, if trig.on { "ON" } else { "—" }, if trig.on { tok::LIT } else { glass(0.4) });
+        text(c, g.x + 152, g.y + 20, if trig.on { "ON" } else { "—" }, if trig.on { tok::lit() } else { glass(0.4) });
         let locks = self.step_locks(s);
         if locks.is_empty() {
             text(c, g.x + 32, g.y + 40, "P-LOCKS", glass(0.6));
@@ -6704,11 +6726,11 @@ impl TeletrackUi {
             let row = Rect { x: g.x + 16, y: y - 1, w: g.w - 32, h: 19 };
             if chosen == Some(p as usize) {
                 // Elegido: se borra con ⌫ o supr.
-                c.rect(row.x, row.y, row.w, row.h, skin::HOT);
-                c.rect(row.x, row.y, 2, row.h, tok::ALERT);
-                text_r(c, row.x + row.w - 8, y, &t("tt.lock_delete").to_uppercase(), tok::ALERT);
+                c.rect(row.x, row.y, row.w, row.h, skin::hot());
+                c.rect(row.x, row.y, 2, row.h, tok::alert());
+                text_r(c, row.x + row.w - 8, y, &t("tt.lock_delete").to_uppercase(), tok::alert());
             }
-            text(c, g.x + 32, y, name, tok::ALERT);
+            text(c, g.x + 32, y, name, tok::alert());
             text(c, g.x + 152, y, value, glass(0.85));
             self.gui.hits.push((row, Hit::Lock(p as usize)));
         }
@@ -6758,7 +6780,7 @@ impl TeletrackUi {
             let live = sounding.contains(&value);
             let black = midi && [1, 3, 6, 8, 10].contains(&(value % 12));
             let cur = value == self.gui.roll_row;
-            c.rect(area.x, y, area.w, row_h - 1, if live { skin::mix(dark, color, 0.4) } else if cur { CURSOR_BG } else if black { OFF_BG } else { col::PANEL2 });
+            c.rect(area.x, y, area.w, row_h - 1, if live { skin::mix(dark, color, 0.4) } else if cur { cursor_bg() } else if black { off_bg() } else { col::panel2() });
             if row_h >= 12 {
                 let name = match (midi, value) {
                     (true, v) => note_name(v),
@@ -6766,7 +6788,7 @@ impl TeletrackUi {
                     (false, v) => format!("{v:>2}"),
                 };
                 let ty = y + (row_h - 1) / 2 - 8;
-                text_r(c, area.x - 6, ty, &name, if live { col::BRIGHT } else if cur { col::ACID } else if value == base { color } else { col::DIM });
+                text_r(c, area.x - 6, ty, &name, if live { col::bright() } else if cur { col::acid() } else if value == base { color } else { col::dim() });
             }
         }
         // Lo que suena fuera de la vista: una raya en ese borde.
@@ -6780,13 +6802,13 @@ impl TeletrackUi {
         // Rayas de tiempo: negras, compases y páginas.
         for i in (0..=cols).step_by(4) {
             let s = first_step + i;
-            let shade = if s.is_multiple_of(PAGE) { col::MID } else if s.is_multiple_of(16) { col::LINE } else { col::DOT };
+            let shade = if s.is_multiple_of(PAGE) { col::mid() } else if s.is_multiple_of(16) { col::line() } else { col::dot() };
             c.rect(col_x(i), area.y, 1, area.h, shade);
         }
         if length > first_step && length < first_step + cols {
             let x = col_x(length - first_step);
-            c.rect(x, area.y, area.w - (x - area.x), area.h, tok::GROOVE);
-            c.rect(x, area.y - 2, 1, area.h + 4, col::MID);
+            c.rect(x, area.y, area.w - (x - area.x), area.h, tok::groove());
+            c.rect(x, area.y - 2, 1, area.h + 4, col::mid());
         }
         let cw = (cell as i32 - 1).max(2);
         let selected = if self.gui.roll_select { self.roll_selected() } else { Vec::new() };
@@ -6813,7 +6835,7 @@ impl TeletrackUi {
             let lit = s < length && !self.silenced(track) && !(chosen && moving.is_some());
             c.rect(col_x(i) + 1, y, cw, row_h - 1, if lit { color } else { dark });
             if chosen && moving.is_none() {
-                c.frame(col_x(i) + 1, y, cw, row_h - 1, col::BRIGHT);
+                c.frame(col_x(i) + 1, y, cw, row_h - 1, col::bright());
             }
         }
         // Arrastrando, dónde van a caer las notas elegidas.
@@ -6826,7 +6848,7 @@ impl TeletrackUi {
                 }
                 let (x, y) = (col_x(s - first_step) + 1, area.y + (ri - top) as i32 * row_h);
                 c.rect(x, y, cw, row_h - 1, color);
-                c.frame(x, y, cw, row_h - 1, col::BRIGHT);
+                c.frame(x, y, cw, row_h - 1, col::bright());
             }
         }
         // El recuadro que elige.
@@ -6837,22 +6859,22 @@ impl TeletrackUi {
             let line = |ri: usize| area.y + (ri.clamp(top, top + shown) - top) as i32 * row_h;
             let (x0, x1) = (column(a.1.min(b.1)), column(a.1.max(b.1) + 1));
             let (y0, y1) = (line(a.0.min(b.0)), line(a.0.max(b.0) + 1));
-            c.frame(x0, y0, x1 - x0, y1 - y0, col::BRIGHT);
+            c.frame(x0, y0, x1 - x0, y1 - y0, col::bright());
         }
         if playhead >= first_step as i32 && (playhead as usize) < first_step + cols {
-            c.rect(col_x(playhead as usize - first_step), area.y - 2, 1, area.h + 4, col::BRIGHT);
+            c.rect(col_x(playhead as usize - first_step), area.y - 2, 1, area.h + 4, col::bright());
         }
         let step = self.gui.step;
         if step >= first_step && step < first_step + cols && cursor_row >= top && cursor_row < top + shown {
             let y = area.y + (cursor_row - top) as i32 * row_h;
             let lit = self.gui.area == Area::Seq;
-            c.frame(col_x(step - first_step), y - 1, cw + 2, row_h + 1, if lit { col::ACID } else { col::MID });
+            c.frame(col_x(step - first_step), y - 1, cw + 2, row_h + 1, if lit { col::acid() } else { col::mid() });
         }
         for i in (0..cols).step_by(if zoom > 2 { 64 } else { 16 }) {
-            text(c, col_x(i) + 2, area.y + area.h + 4, &(first_step + i + 1).to_string(), col::DIM);
+            text(c, col_x(i) + 2, area.y + area.h + 4, &(first_step + i + 1).to_string(), col::dim());
         }
         if !midi && rows.len() == 1 {
-            text_c(c, area.x + area.w / 2, area.y + area.h + 22, t("tt.no_slices"), col::MID);
+            text_c(c, area.x + area.w / 2, area.y + area.h + 22, t("tt.no_slices"), col::mid());
         }
         self.gui.hits.push((area, Hit::Roll));
     }
@@ -6874,23 +6896,23 @@ impl TeletrackUi {
             let (on, sel) = (name.is_some(), track == self.track);
             let (color, _) = colors(track);
             if sel {
-                skin::round_fill(c, Rect { x: r.x + 4, y: y - 1, w: r.w - 8, h: rh }, 3, tok::PANEL_HI);
-                skin::round_frame(c, Rect { x: r.x + 4, y: y - 1, w: r.w - 8, h: rh }, 3, tok::FOCUS);
+                skin::round_fill(c, Rect { x: r.x + 4, y: y - 1, w: r.w - 8, h: rh }, 3, tok::panel_hi());
+                skin::round_frame(c, Rect { x: r.x + 4, y: y - 1, w: r.w - 8, h: rh }, 3, tok::focus());
             }
             let ty = y + (rh - 2) / 2 - 8;
             if on {
                 c.rect(r.x + 8, y + 2, 2, rh - 6, color);
             }
-            text(c, r.x + 14, ty, &track_label(track), if sel { tok::INK } else if on { tok::LABEL } else { tok::OFF });
+            text(c, r.x + 14, ty, &track_label(track), if sel { tok::ink() } else if on { tok::label() } else { tok::off() });
             let shown: String = name.as_deref().unwrap_or("—").chars().take(9).collect();
-            text_raw(c, r.x + 40, ty, &shown, if sel { tok::INK } else if on { tok::LABEL } else { tok::OFF });
+            text_raw(c, r.x + 40, ty, &shown, if sel { tok::ink() } else if on { tok::label() } else { tok::off() });
             let playhead = self.playhead(track, playing);
             self.draw_lane(c, lx, y + 2, lw, rh - 6, track, playhead, false);
             // Largo y velocidad de la pista: la rueda del ratón los cambia.
             let p = self.pat();
             let speed = SPEEDS[(if p.per_track { p.tracks[track].speed } else { p.speed } as usize).min(SPEEDS.len() - 1)].0;
             let len = p.track_len(track);
-            let shade = if self.silenced(track) { col::RED } else if sel { col::BRIGHT } else { col::MID };
+            let shade = if self.silenced(track) { col::red() } else if sel { col::bright() } else { col::mid() };
             text_r(c, right - 48, ty, &len.to_string(), shade);
             text_r(c, right, ty, speed, shade);
             self.gui.hits.push((Rect { x: r.x + 4, y: y - 1, w: 116, h: rh }, Hit::Tile(track)));
@@ -6902,7 +6924,9 @@ impl TeletrackUi {
 }
 
 /// Color de la marca del fin de la pista.
-const END: u32 = hue::CORAL;
+fn end_ink() -> u32 {
+    hue::coral()
+}
 
 /// Huecos que hay antes del paso `i` de una fila: ninguno. Todos los pasos
 /// van a la misma distancia, como las teclas del Octatrack; las negras y los
@@ -7685,19 +7709,19 @@ pub(crate) mod tests {
             c.px[(z.y + 12) as usize * c.w + x as usize]
         };
         // Sin entrada, la cabecera de una pista vacía es su hueco, apagado.
-        assert_eq!(header(&mut ui, &mut c, 6, 0.1), tok::WELL);
+        assert_eq!(header(&mut ui, &mut c, 6, 0.1), tok::well());
         // Con entrada y un pico de -6 dB: encendida hasta el 87 %, verde y después amarilla.
         ui.set_inputs(6, 1, 0);
         ui.shared.input_peak[6].store(0.5f32.to_bits(), Ordering::Relaxed);
-        assert_eq!(header(&mut ui, &mut c, 6, 0.1), col::METER[0].0);
+        assert_eq!(header(&mut ui, &mut c, 6, 0.1), col::meter()[0].0);
         // La escala: -6 dB enciende hasta el 87 %; -9,6 dB ya es amarillo y lo de más allá, apagado.
         let mut strip = tele_gfx::Canvas::new(100, 4);
         assert_eq!(meter_band(&mut strip, Rect { x: 0, y: 0, w: 100, h: 4 }, 0.5), 87);
         let at = |x: usize| strip.px[x];
-        assert_eq!((at(50), at(80), at(90), at(98)), (col::METER[0].0, col::METER[1].0, col::METER[1].1, col::METER[2].1));
+        assert_eq!((at(50), at(80), at(90), at(98)), (col::meter()[0].0, col::meter()[1].0, col::meter()[1].1, col::meter()[2].1));
         std::thread::sleep(Duration::from_millis(400));
         // Sin señal, cae (la mitad cada 150 ms): a los 400 ms, unos -22 dB.
-        assert_eq!(header(&mut ui, &mut c, 6, 0.7), col::METER[0].1, "a los 400 ms ya bajó de -14 dB");
+        assert_eq!(header(&mut ui, &mut c, 6, 0.7), col::meter()[0].1, "a los 400 ms ya bajó de -14 dB");
     }
 
     #[test]
@@ -7711,7 +7735,7 @@ pub(crate) mod tests {
         ui.gui_mouse(click(z.x + z.w / 2, z.y + z.h / 2));
         assert!(ui.midi_off, "la llave de la ventana cierra la salida MIDI");
         assert!((TRACKS..ALL_TRACKS).all(|t| ui.silenced(t)) && (0..TRACKS).all(|t| !ui.silenced(t)), "calla las MIDI, no las de audio");
-        // El cuadradito índigo de la miniatura (lo dibuja el host) es la misma llave.
+        // El cuadradito violeta de la miniatura (lo dibuja el host) es la misma llave.
         use tele_ui::MachineUi;
         assert_eq!(ui.midi_muted(), Some(true));
         ui.set_midi_muted(false);
@@ -9375,7 +9399,7 @@ pub(crate) mod tests {
         let l = tile_layout(body);
         let host = tele_ui::HostView { playing: true, tempo: 120.0, beat: 0.0 };
         let mut c = tele_gfx::Canvas::new(600, 400);
-        let io = tele_ui::TileIo { color: AUDIO.0, level_in: 0.3, level_out: 0.6 };
+        let io = tele_ui::TileIo { color: audio_tint().0, level_in: 0.3, level_out: 0.6 };
         let mouse = |ui: &mut TeletrackUi, (x, y): (i32, i32), kind| ui.tile_click(body, MouseEvent { x, y, kind, command: false, shift: false, alt: false });
         let center = |r: Rect| (r.x + r.w / 2, r.y + r.h / 2);
         let press = |ui: &mut TeletrackUi, r: Rect| {
@@ -9737,20 +9761,20 @@ mod progress_tests {
             ui.draw_gui(c, 0, &HostView { playing: progress.is_some(), tempo: 120.0, beat });
         };
         draw(&mut ui, &mut c, None, 0.0);
-        assert_ne!(at(&c, 10), col::METER[0].0, "detenido no hay barra");
+        assert_ne!(at(&c, 10), col::meter()[0].0, "detenido no hay barra");
         draw(&mut ui, &mut c, Some(0.5), 0.0);
-        assert_eq!((at(&c, 10), at(&c, 590)), (col::METER[0].0, col::METER[0].0), "verde hasta la mitad");
-        assert_ne!(at(&c, 610), col::METER[0].0);
+        assert_eq!((at(&c, 10), at(&c, 590)), (col::meter()[0].0, col::meter()[0].0), "verde hasta la mitad");
+        assert_ne!(at(&c, 610), col::meter()[0].0);
         if let Ok(dir) = std::env::var("PROGRESS_PNG") {
             c.save_png(&std::path::Path::new(&dir).join("green.png")).unwrap();
         }
         draw(&mut ui, &mut c, Some(0.8), 0.1);
-        assert_eq!((at(&c, 10), at(&c, 950)), (col::RED, col::RED), "roja pasado el 75 %");
+        assert_eq!((at(&c, 10), at(&c, 950)), (col::red(), col::red()), "roja pasado el 75 %");
         if let Ok(dir) = std::env::var("PROGRESS_PNG") {
             c.save_png(&std::path::Path::new(&dir).join("red.png")).unwrap();
         }
         draw(&mut ui, &mut c, Some(0.8), 0.3);
-        assert_ne!(at(&c, 10), col::RED, "y parpadea: medio tiempo apagada");
+        assert_ne!(at(&c, 10), col::red(), "y parpadea: medio tiempo apagada");
     }
 }
 

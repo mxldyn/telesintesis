@@ -10,7 +10,7 @@ The composer is the screen you always come back to. At the top, the transport ba
 
 ![The composer with two machines: a teletrack and a VST machine, each on its own mixer channel.](/img/shots/en/composer-dos-maquinas.png)
 
-The header of each thumbnail shows its name and the mixer channel it feeds (`→ ch 01`). The one with the mint border is the **selected** one: the keys go to it.
+The header of each thumbnail shows its name and the mixer channel it feeds (`→ ch 01`). The one with the sky blue border is the **selected** one: the keys go to it.
 
 ## Moving the thumbnails
 

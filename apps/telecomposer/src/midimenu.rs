@@ -271,7 +271,7 @@ impl App {
         // encendido cuando hay alguien más en la sesión.
         let pulse = if link { self.engine.status().peers() > 0 } else { on && self.midi_leds_clock.lit(self.engine.status().clock_in(), std::time::Instant::now()) };
         let dy = skin::key(c, Rect { x: z.x - 2, y: z.y - 2, w: z.w + 4, h: z.h + 4 }, on);
-        text(c, z.x + 5, z.y - 1 + dy, if link { "lnk" } else { "ext" }, if pulse { tok::INK } else if on { tok::GO } else { tok::LABEL_DIM });
+        text(c, z.x + 5, z.y - 1 + dy, if link { "lnk" } else { "ext" }, if pulse { tok::ink() } else if on { tok::go() } else { tok::label_dim() });
     }
 
     // ---------- las máquinas que eligen ellas de dónde reciben ----------
@@ -534,17 +534,17 @@ impl App {
         };
         // Sin vidrio: va sobre la barra de la máquina, que no le deja lugar.
         if let Some(badge) = badge {
-            c.text(chip.x - 10 - text_w(&badge), chip.y, &badge, tok::LIT);
+            c.text(chip.x - 10 - text_w(&badge), chip.y, &badge, tok::lit());
         }
         let Some(menu) = self.midi_menu.as_ref().filter(|menu| menu.machine == self.focus) else { return };
-        skin::chip_label(c, chip, "midi", true, tok::LIT);
+        skin::chip_label(c, chip, "midi", true, tok::lit());
         focus_ring(c, chip);
         let z = self.menu_zones(menu, chip, c.w as i32);
         let r = z.r;
         sheet(c, r, &format!("midi · {id}"));
-        text_r(c, r.x + r.w - 10, r.y + 4, t("config.close"), tok::LABEL_DIM);
+        text_r(c, r.x + r.w - 10, r.y + 4, t("config.close"), tok::label_dim());
         for (y, key) in &z.labels {
-            text(c, r.x + 12, *y, t(key), tok::LABEL_DIM);
+            text(c, r.x + 12, *y, t(key), tok::label_dim());
         }
         // Cada parte, en su visor: las filas seguidas van en el mismo vidrio.
         // El tempo propio queda afuera, en la cara, con sus teclas.
@@ -567,10 +567,10 @@ impl App {
             if *row == Row::Tempo {
                 // El tempo propio: la leyenda, las teclas − y + y, entre las
                 // dos, el valor en su visor (con el contorno si tiene el foco).
-                text(c, b.x + 26, b.y, t("midi.tempo"), if cursor { tok::INK } else { tok::LABEL });
+                text(c, b.x + 26, b.y, t("midi.tempo"), if cursor { tok::ink() } else { tok::label() });
                 for (btn, sign) in [(z.minus, "−"), (z.plus, "+")] {
                     let dy = skin::chip(c, btn, false);
-                    text_c(c, btn.cx(), btn.y + dy, sign, tok::LABEL);
+                    text_c(c, btn.cx(), btn.y + dy, sign, tok::label());
                 }
                 let value = Rect { x: z.minus.x + z.minus.w + 4, y: b.y + 1, w: z.plus.x - z.minus.x - z.minus.w - 8, h: ROW_H - 2 };
                 skin::screen(c, value);
@@ -578,7 +578,7 @@ impl App {
                     focus_ring(c, value);
                 }
                 let shown = format!("{tempo:.1} bpm");
-                c.text(value.cx() - text_w(&shown) / 2, b.y, &shown, tok::LIT);
+                c.text(value.cx() - text_w(&shown) / 2, b.y, &shown, tok::lit());
                 continue;
             }
             let ink = skin::row(c, Rect { h: b.h - 1, ..*b }, cursor);
@@ -596,15 +596,15 @@ impl App {
             };
             let room = (b.w - 40 - note.map_or(0, |n| text_w(n) + 12)) / 8;
             let shown: String = if label.chars().count() > room.max(1) as usize { format!("{}…", label.chars().take(room.max(2) as usize - 1).collect::<String>()) } else { label };
-            text(c, b.x + 26, b.y, &shown, if chosen { tok::LIT } else { ink });
+            text(c, b.x + 26, b.y, &shown, if chosen { tok::lit() } else { ink });
             if let Some(note) = note {
                 text_r(c, b.x + b.w - 6, b.y, note, glass(0.4));
             }
         }
         if !menu.notice.is_empty() {
-            text(c, r.x + 12, z.notice_y, &menu.notice, tok::ALERT);
+            text(c, r.x + 12, z.notice_y, &menu.notice, tok::alert());
         }
-        text(c, r.x + 12, z.notice_y + 18, t("midi.hint"), tok::LABEL_DIM);
+        text(c, r.x + 12, z.notice_y + 18, t("midi.hint"), tok::label_dim());
     }
 }
 

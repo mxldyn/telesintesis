@@ -12,7 +12,7 @@ A new project already comes with an empty teletrack. To get in, click the screen
 
 ![The teletrack window with the "break" track selected: the sixteen tracks at the top, then the waveform cut into 16 slices, the knobs of the SRC page and the sequencer.](/img/shots/en/teletrack.png)
 
-The window reads from top to bottom: the tracks (audio in mint, MIDI in indigo), the sample's waveform, the knobs and the sequencer, with the p-locks and scenes below it. Click a track to select it; `←` `→` move to the one next to it. `Shift` + `Tab` cycles through the areas from the keyboard.
+The window reads from top to bottom: the tracks (audio in sky blue, MIDI in violet), the sample's waveform, the knobs and the sequencer, with the p-locks and scenes below it. Click a track to select it; `←` `→` move to the one next to it. `Shift` + `Tab` cycles through the areas from the keyboard.
 
 ## Loading a sample
 

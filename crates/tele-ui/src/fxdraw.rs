@@ -3,11 +3,13 @@
 //! sus interruptores y opciones, la llave de sí o no y la curva de un filtro.
 
 use tele_gfx::Canvas;
-use tele_gfx::skin::{self, tok};
+use tele_gfx::skin;
 use tele_gfx::widgets::{Rect, text, text_w};
 
 /// Fondo de lo que está elegido o encendido.
-pub const CURSOR_BG: u32 = tele_gfx::skin::CUR;
+pub fn cursor_bg() -> u32 {
+    tele_gfx::skin::cur()
+}
 
 /// Dibujo de 12×10 para un interruptor o una opción de un efecto, por su
 /// nombre (sin distinguir mayúsculas). Devuelve si lo conoce.
@@ -56,7 +58,7 @@ pub fn switch(c: &mut Canvas, b: Rect, on: bool, lit: u32) {
 pub fn filter_response(c: &mut Canvas, r: Rect, hp_hz: Option<f32>, lp_hz: Option<f32>, q: f32, steep: bool, color: u32) {
     // El filo de luz del vidrio cae en el último renglón de `r`, no afuera.
     skin::screen(c, Rect { h: r.h - 1, ..r });
-    let glass = |alpha: f32| skin::mix(tok::SCREEN, tok::LIT, alpha);
+    let glass = |alpha: f32| skin::glass(alpha);
     let (left, right, top, base) = (r.x + 1, r.x + r.w - 2, r.y + 2, r.y + r.h - 3);
     let (lo, hi, db_top, db_low) = (20.0f32, 20_000.0f32, 24.0f32, -36.0f32);
     let x_of = |hz: f32| left + ((hz / lo).ln() / (hi / lo).ln() * (right - left) as f32).round() as i32;
@@ -69,7 +71,7 @@ pub fn filter_response(c: &mut Canvas, r: Rect, hp_hz: Option<f32>, lp_hz: Optio
         .collect();
     // Lo que pasa, sombreado; encima, la grilla y la curva.
     for (i, &y) in curve.iter().enumerate() {
-        c.rect(left + i as i32, y, 1, base - y + 1, CURSOR_BG);
+        c.rect(left + i as i32, y, 1, base - y + 1, cursor_bg());
     }
     for (hz, label) in [(100.0, "100"), (1000.0, "1k"), (10_000.0, "10k")] {
         c.line(x_of(hz), top, x_of(hz), base, glass(0.2));

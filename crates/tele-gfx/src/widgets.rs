@@ -6,21 +6,49 @@ use crate::Canvas;
 pub mod col {
     //! Los nombres de antes, con los colores de ahora (ver [`crate::skin::tok`]).
     use crate::skin::{hue, tok};
-    pub const BG: u32 = tok::BACK;
-    pub const DOT: u32 = 0x15262f;
-    pub const PANEL: u32 = tok::PANEL;
-    pub const PANEL2: u32 = tok::PANEL_HI;
-    pub const LINE: u32 = tok::EDGE;
-    pub const DIM: u32 = tok::OFF;
-    pub const MID: u32 = tok::LABEL_DIM;
-    pub const FG: u32 = tok::LABEL;
-    pub const BRIGHT: u32 = tok::INK;
+    pub fn bg() -> u32 {
+        tok::back()
+    }
+    pub fn dot() -> u32 {
+        tok::dot()
+    }
+    pub fn panel() -> u32 {
+        tok::panel()
+    }
+    pub fn panel2() -> u32 {
+        tok::panel_hi()
+    }
+    pub fn line() -> u32 {
+        tok::edge()
+    }
+    pub fn dim() -> u32 {
+        tok::off()
+    }
+    pub fn mid() -> u32 {
+        tok::label_dim()
+    }
+    pub fn fg() -> u32 {
+        tok::label()
+    }
+    pub fn bright() -> u32 {
+        tok::ink()
+    }
     /// El acento: lo elegido y lo encendido.
-    pub const ACID: u32 = tok::LIT;
-    pub const BLACK: u32 = tok::BACK;
-    pub const RED: u32 = tok::ALERT;
-    pub const SOLO: u32 = hue::SUN;
-    pub const METER: [(u32, u32); 3] = [(tok::GO, tok::UNLIT), (hue::SUN, tok::UNLIT), (tok::ALERT, tok::UNLIT)];
+    pub fn acid() -> u32 {
+        tok::lit()
+    }
+    pub fn black() -> u32 {
+        tok::back()
+    }
+    pub fn red() -> u32 {
+        tok::alert()
+    }
+    pub fn solo() -> u32 {
+        hue::sun()
+    }
+    pub fn meter() -> [(u32, u32); 3] {
+        [(tok::go(), tok::unlit()), (hue::sun(), tok::unlit()), (tok::alert(), tok::unlit())]
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]

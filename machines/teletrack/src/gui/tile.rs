@@ -112,7 +112,7 @@ fn button(c: &mut Canvas, r: Rect, label: &str, on: bool, color: u32) {
     let dy = skin::key(c, r, on);
     skin::lamp(c, r, on.then_some(color));
     // Leyenda chica y tenue; apretado, clara.
-    tele_gfx::widgets::small_c(c, r.cx(), r.y + (r.h - 12) / 2 + 3 + dy, &label.to_lowercase(), if on { tok::INK } else { tok::LABEL_DIM });
+    tele_gfx::widgets::small_c(c, r.cx(), r.y + (r.h - 12) / 2 + 3 + dy, &label.to_lowercase(), if on { tok::ink() } else { tok::label_dim() });
 }
 
 /// Un medidor chico de luces: verdes, y rojas desde el 90 %.
@@ -121,7 +121,7 @@ fn level_bar(c: &mut Canvas, r: Rect, level: f32) {
     for k in 0..n {
         let pos = k as f32 / n as f32;
         let lit = level > 0.0 && pos < level.clamp(0.0, 1.0);
-        let color = if !lit { tok::UNLIT } else if pos >= 0.9 { tok::ALERT } else { tok::GO };
+        let color = if !lit { tok::unlit() } else if pos >= 0.9 { tok::alert() } else { tok::go() };
         c.rect(r.x + k * 4, r.y, 3, r.h, color);
     }
 }
@@ -137,10 +137,10 @@ fn disc(c: &mut Canvas, cx: i32, cy: i32, r: i32, color: u32) {
 /// Un carrete del casete: la cinta enrollada, su borde, y la maza clara con
 /// seis dientes, girada `angle` radianes.
 fn reel(c: &mut Canvas, cx: i32, cy: i32, r: i32, angle: f32, tan: u32) {
-    disc(c, cx, cy, r, skin::mix(tok::GROOVE, tan, 0.25));
-    disc(c, cx, cy, r - 2, skin::mix(tok::GROOVE, tan, 0.14));
-    disc(c, cx, cy, r * 7 / 10, tok::WELL);
-    disc(c, cx, cy, r * 7 / 10 - 2, tok::GROOVE);
+    disc(c, cx, cy, r, skin::mix(tok::groove(), tan, 0.25));
+    disc(c, cx, cy, r - 2, skin::mix(tok::groove(), tan, 0.14));
+    disc(c, cx, cy, r * 7 / 10, tok::well());
+    disc(c, cx, cy, r * 7 / 10 - 2, tok::groove());
     let hub = r / 2;
     disc(c, cx, cy, hub, tan);
     // Los dientes: seis muescas oscuras que salen del centro.
@@ -150,10 +150,10 @@ fn reel(c: &mut Canvas, cx: i32, cy: i32, r: i32, angle: f32, tan: u32) {
         let (sin, cos) = a.sin_cos();
         for d in core..=hub * 8 / 11 {
             let (x, y) = (cx as f32 + cos * d as f32, cy as f32 + sin * d as f32);
-            c.rect(x.round() as i32 - 1, y.round() as i32 - 1, 3, 3, tok::GROOVE);
+            c.rect(x.round() as i32 - 1, y.round() as i32 - 1, 3, 3, tok::groove());
         }
     }
-    disc(c, cx, cy, core, tok::GROOVE);
+    disc(c, cx, cy, core, tok::groove());
 }
 
 /// Una letra una vez y media más grande que la del texto (12×24).
@@ -220,20 +220,20 @@ impl TeletrackUi {
             let (color, _) = colors(track);
             let (selected, muted) = (track == self.track, self.silenced(track));
             // La elegida queda apretada. La lámpara: del matiz de la pista
-            // (menta las de audio, índigo las MIDI) si suena
+            // (celeste las de audio, violeta las MIDI) si suena
             // (más viva con cada paso que tiene un trig), amarilla en solo y
             // apagada si está muteada.
             let step = self.shared.pos[track].load(Ordering::Relaxed);
             let lit = host.playing && step >= 0 && self.trig(track, step as usize).on;
             let dy = skin::key(c, b, selected);
-            let lamp = if muted { None } else if self.solos[track] { Some(hue::SUN) } else { Some(if lit { skin::mix(color, 0xffffff, 0.45) } else { color }) };
+            let lamp = if muted { None } else if self.solos[track] { Some(hue::sun()) } else { Some(if lit { skin::mix(color, tok::ink(), 0.45) } else { color }) };
             skin::lamp(c, b, lamp);
-            let ink = if muted { tok::OFF } else if selected { tok::INK } else { tok::LABEL };
+            let ink = if muted { tok::off() } else if selected { tok::ink() } else { tok::label() };
             text_c(c, b.cx(), b.y + (b.h - 16) / 2 + 2 + dy, &track_label(track).to_lowercase(), ink);
         }
         self.draw_tile_screen(c, l.screen, host, io);
         let keys = self.tile_keys();
-        button(c, l.midi, "midi", midi, MIDI.0);
+        button(c, l.midi, "midi", midi, midi_tint().0);
         // El transporte de la máquina. Play: verde andando; esperando el
         // compás del host, titila. Grabar todavía no hace nada.
         let run = self.shared.run.load(Ordering::Relaxed);
@@ -245,8 +245,8 @@ impl TeletrackUi {
         let stage = self.rec_stage();
         let rec_lit = stage == crate::REC_ROLLING || (stage != crate::REC_IDLE && super::blink_on());
         let dy = skin::key(c, l.rec, stage != crate::REC_IDLE);
-        skin::lamp(c, l.rec, rec_lit.then_some(tok::ALERT));
-        let ink = if rec_lit { tok::ALERT } else { skin::mix(tok::KEY, tok::ALERT, if self.rec_open(self.track) { 0.7 } else { 0.22 }) };
+        skin::lamp(c, l.rec, rec_lit.then_some(tok::alert()));
+        let ink = if rec_lit { tok::alert() } else { skin::mix(tok::key(), tok::alert(), if self.rec_open(self.track) { 0.7 } else { 0.22 }) };
         skin::transport(c, l.rec.cx(), l.rec.y + 18 + dy, skin::Transport::Rec, ink);
         // Al terminar una toma, el renglón cuenta qué quedó.
         let taking = self.take.is_some();
@@ -255,35 +255,35 @@ impl TeletrackUi {
         }
         let lit = going || (armed && blink);
         let dy = skin::key(c, l.play, run != crate::RUN_OFF);
-        skin::lamp(c, l.play, lit.then_some(tok::GO));
-        skin::transport(c, l.play.cx(), l.play.y + 18 + dy, skin::Transport::Play, if lit { tok::GO } else if run == crate::RUN_ON { skin::mix(tok::KEY, tok::GO, 0.55) } else { tok::LABEL_DIM });
+        skin::lamp(c, l.play, lit.then_some(tok::go()));
+        skin::transport(c, l.play.cx(), l.play.y + 18 + dy, skin::Transport::Play, if lit { tok::go() } else if run == crate::RUN_ON { skin::mix(tok::key(), tok::go(), 0.55) } else { tok::label_dim() });
         let dy = skin::key(c, l.stop, run == crate::RUN_OFF);
         skin::lamp(c, l.stop, None);
-        skin::transport(c, l.stop.cx(), l.stop.y + 18 + dy, skin::Transport::Stop, if run == crate::RUN_OFF { tok::INK } else { tok::LABEL_DIM });
+        skin::transport(c, l.stop.cx(), l.stop.y + 18 + dy, skin::Transport::Stop, if run == crate::RUN_OFF { tok::ink() } else { tok::label_dim() });
         // Qué banco y qué pattern suenan lo dice la pantalla.
-        button(c, l.bank, "bank", keys == Keys::Bank, tok::LIT);
-        button(c, l.ptn, "ptn", keys == Keys::Ptn, tok::LIT);
+        button(c, l.bank, "bank", keys == Keys::Bank, tok::lit());
+        button(c, l.ptn, "ptn", keys == Keys::Ptn, tok::lit());
         // Se encienden al apretarlos y titilan mientras esperan.
-        button(c, l.prev, "<", self.one_shot_lit(super::Button::Prev), tok::GO);
-        button(c, l.retrig, "retrig", self.one_shot_lit(super::Button::Retrig), tok::GO);
-        button(c, l.next, ">", self.one_shot_lit(super::Button::Next), tok::GO);
+        button(c, l.prev, "<", self.one_shot_lit(super::Button::Prev), tok::go());
+        button(c, l.retrig, "retrig", self.one_shot_lit(super::Button::Retrig), tok::go());
+        button(c, l.next, ">", self.one_shot_lit(super::Button::Next), tok::go());
         self.draw_tile_knobs(c, &l);
         // A y B, con la scene que tiene cada lado, y el crossfader entre los dos.
         for (r, label, side) in [(l.a, 'A', false), (l.b, 'B', true)] {
             let on = keys == Keys::Scene(side);
             let dy = skin::key(c, r, on);
-            letter(c, r.cx() - 6, r.y + 5 + dy, label, if on { tok::LIT } else { tok::INK });
+            letter(c, r.cx() - 6, r.y + 5 + dy, label, if on { tok::lit() } else { tok::ink() });
         }
         let x = l.xfade;
         let dragged = self.gui.tile_drag == Some(TileDrag::Xfade);
         let (lo, hi) = xfade_span(x);
-        let tick = skin::mix(tok::PANEL, tok::LABEL, 0.25);
+        let tick = skin::mix(tok::panel(), tok::label(), 0.25);
         for k in 0..=10 {
-            c.rect(lo + k * (hi - lo) / 10, x.y + 4, 1, if k % 5 == 0 { 10 } else { 6 }, if k % 5 == 0 { tok::FOCUS } else { tick });
+            c.rect(lo + k * (hi - lo) / 10, x.y + 4, 1, if k % 5 == 0 { 10 } else { 6 }, if k % 5 == 0 { tok::focus() } else { tick });
         }
         skin::slot(c, lo - 8, x.y + x.h / 2 + 6, hi - lo + 17, 4);
         let kx = lo + (self.xfade() as i32 * (hi - lo)) / 127;
-        skin::fader_cap(c, kx, x.y + 18 + (x.h - 22) / 2, 15, x.h - 22, true, if dragged { tok::LIT } else { tok::INK });
+        skin::fader_cap(c, kx, x.y + 18 + (x.h - 22) / 2, 15, x.h - 22, true, if dragged { tok::lit() } else { tok::ink() });
         self.draw_tile_keys(c, &l, keys, host);
     }
 
@@ -294,13 +294,13 @@ impl TeletrackUi {
             let (cx, cy) = (z.cx(), z.y + 18);
             let dragged = matches!(self.gui.tile_drag, Some(TileDrag::Knob(d, ..)) if d == k);
             let (Some((track, p)), Some(value), Some(label)) = (self.macros()[k], self.macro_value(k), self.macro_label(k)) else {
-                skin::knob(c, cx, cy, 16, 0.0, tok::EDGE, tok::OFF);
-                text_c(c, cx, cy + 20, &macro_name(k).to_lowercase().to_string(), tok::OFF);
+                skin::knob(c, cx, cy, 16, 0.0, tok::edge(), tok::off());
+                text_c(c, cx, cy + 20, &macro_name(k).to_lowercase().to_string(), tok::off());
                 continue;
             };
             // El arco, del matiz de su pista; agarrada, la leyenda encendida.
-            super::param_knob(c, cx, cy, 16, p, value, colors(track).0, tok::INK);
-            text_c(c, cx, cy + 20, &label.chars().take(5).collect::<String>().to_lowercase(), if dragged { tok::LIT } else { tok::LABEL });
+            super::param_knob(c, cx, cy, 16, p, value, colors(track).0, tok::ink());
+            text_c(c, cx, cy + 20, &label.chars().take(5).collect::<String>().to_lowercase(), if dragged { tok::lit() } else { tok::label() });
             // El número de su pista, chico y apartado del arco.
             c.text_small(cx - 25, z.y - 3, &(track % TRACKS + 1).to_string(), colors(track).0);
         }
@@ -312,15 +312,15 @@ impl TeletrackUi {
         let (color, _) = colors(track);
         let (caption, ink) = match keys {
             // Sueltas son los trigs de la pista elegida: no hace falta decirlo.
-            Keys::Grid => (String::new(), tok::LABEL_DIM),
-            Keys::Scene(side) => (t("tt.tile_scene").replace("{side}", if side { "B" } else { "A" }), tok::LIT),
-            Keys::Ptn => (t("tt.tile_ptn").replace("{bank}", &bank_label(self.gui.tile_bank)), tok::LIT),
-            Keys::Bank => (t("tt.tile_bank").to_string(), tok::LIT),
+            Keys::Grid => (String::new(), tok::label_dim()),
+            Keys::Scene(side) => (t("tt.tile_scene").replace("{side}", if side { "B" } else { "A" }), tok::lit()),
+            Keys::Ptn => (t("tt.tile_ptn").replace("{bank}", &bank_label(self.gui.tile_bank)), tok::lit()),
+            Keys::Bank => (t("tt.tile_bank").to_string(), tok::lit()),
         };
         // Un aviso reciente (grabar) ocupa el renglón mientras está libre.
         let note = self.gui.tile_note.as_ref().filter(|(_, at)| at.elapsed() < std::time::Duration::from_secs(4)).map(|(text, _)| text.clone());
         let (caption, ink) = match note {
-            Some(note) if caption.is_empty() => (note.chars().take(74).collect(), hue::SUN),
+            Some(note) if caption.is_empty() => (note.chars().take(74).collect(), hue::sun()),
             _ => (caption, ink),
         };
         text(c, l.caption.0, l.caption.1, &caption.to_lowercase(), ink);
@@ -328,7 +328,7 @@ impl TeletrackUi {
         if let Some(TileDrag::Knob(k, ..)) = self.gui.tile_drag
             && let (Some((of, p)), Some(value), Some(label)) = (self.macros()[k], self.macro_value(k), self.macro_label(k))
         {
-            text_r(c, l.page.x + l.page.w, l.caption.1, &format!("{} {label} {}", track_label(of), self.fmt_value(p, value)).to_lowercase(), tok::LIT);
+            text_r(c, l.page.x + l.page.w, l.caption.1, &format!("{} {label} {}", track_label(of), self.fmt_value(p, value)).to_lowercase(), tok::lit());
         }
         let (page, pages) = self.tile_pages();
         let (bank_page, bank_pages) = self.tile_bank_pages();
@@ -369,7 +369,7 @@ impl TeletrackUi {
             };
             // Pads de tres estados: los trigs, del matiz de la pista; lo
             // que se elige, encendida, y tenue lo que tiene algo adentro.
-            let shade = if keys == Keys::Grid { color } else { hue::MINT };
+            let shade = if keys == Keys::Grid { color } else { hue::main() };
             let state = if lit { Pad::Lit } else if used { Pad::Dim } else { Pad::Off };
             let head = keys == Keys::Grid && host.playing && at >= 0 && at as usize == page * KEYS + i;
             let ink = skin::pad(c, r, shade, state, head);
@@ -378,7 +378,7 @@ impl TeletrackUi {
                 skin::pad_mark(c, r, state, ink);
             }
             // Más clara la leyenda de cada negra.
-            let ink = if state == Pad::Off && i.is_multiple_of(4) { tok::LABEL } else { ink };
+            let ink = if state == Pad::Off && i.is_multiple_of(4) { tok::label() } else { ink };
             let label = label.to_lowercase();
             text_c(c, r.cx(), r.y + 13, &label, ink);
             c.rect(r.cx() - text_w(&label) / 2 - 1, r.y + 31, text_w(&label) + 2, 1, ink);
@@ -396,8 +396,8 @@ impl TeletrackUi {
             _ => (0, 1),
         };
         skin::key(c, l.page, false);
-        text_c(c, l.page.cx(), l.page.y + 5, "page", if of > 1 { tok::LABEL } else { tok::OFF });
-        text_c(c, l.page.cx(), l.page.y + 21, &format!("{}:{of}", shown + 1), if of > 1 { tok::INK } else { tok::OFF });
+        text_c(c, l.page.cx(), l.page.y + 5, "page", if of > 1 { tok::label() } else { tok::off() });
+        text_c(c, l.page.cx(), l.page.y + 21, &format!("{}:{of}", shown + 1), if of > 1 { tok::ink() } else { tok::off() });
     }
 
     /// La pantalla: arriba el pattern y los niveles, en el medio la onda o el
@@ -408,7 +408,7 @@ impl TeletrackUi {
         let (color, _) = colors(track);
         // Cabecera: el pattern que suena, el que viene, y lo que entra y sale.
         let pattern = self.pattern_index();
-        c.text(r.x + 6, r.y + 2, &format!("ptn {}", pattern_label(pattern).to_lowercase()), tok::LIT);
+        c.text(r.x + 6, r.y + 2, &format!("ptn {}", pattern_label(pattern).to_lowercase()), tok::lit());
         let queued = self.shared.queued.load(Ordering::Relaxed);
         if queued >= 0 && queued as usize != pattern && (host.beat.fract() < 0.5 || !host.playing) {
             text(c, r.x + 70, r.y + 2, &format!("> {}", pattern_label(queued as usize).to_lowercase()), glass(0.66));
@@ -430,9 +430,9 @@ impl TeletrackUi {
         }
         let muted = self.silenced(track);
         if is_midi(track) {
-            self.draw_tile_roll(c, area, host, if muted { skin::mix(tok::SCREEN, color, 0.3) } else { color });
+            self.draw_tile_roll(c, area, host, if muted { skin::mix(tok::screen(), color, 0.3) } else { color });
         } else {
-            self.draw_tile_wave(c, area, if muted { skin::mix(tok::SCREEN, color, 0.3) } else { color });
+            self.draw_tile_wave(c, area, if muted { skin::mix(tok::screen(), color, 0.3) } else { color });
         }
         // Pie: la pista y, a la derecha, qué se ve.
         let label = format!("{} {}", track_label(track), self.track_name(track).unwrap_or_else(|| "—".into()));
@@ -467,18 +467,18 @@ impl TeletrackUi {
         } else {
             count as f32 / rate.max(1.0)
         };
-        let tan = if rolling { hue::CORAL } else { skin::mix(tok::SCREEN, hue::CORAL, 0.55) };
+        let tan = if rolling { hue::coral() } else { skin::mix(tok::screen(), hue::coral(), 0.55) };
         // El casete, hundido en la pantalla.
         let k = Rect { x: a.x + 4, y: a.y + 4, w: a.w - 8, h: a.h - 8 };
-        skin::inlay(c, k, 2, tok::GROOVE);
+        skin::inlay(c, k, 2, tok::groove());
         let win = Rect { x: k.x + 8, y: k.y + 8, w: k.w - 16, h: k.h - 16 };
-        c.rect(win.x, win.y, win.w, win.h, tok::FRAME);
-        c.frame(win.x, win.y, win.w, win.h, skin::mix(tok::FRAME, tan, 0.55));
+        c.rect(win.x, win.y, win.w, win.h, tok::frame());
+        c.frame(win.x, win.y, win.w, win.h, skin::mix(tok::frame(), tan, 0.55));
         // La cinta entre los carretes: clara arriba y abajo, oscura al medio.
         let cy = win.y + win.h / 2;
         let band = win.h * 3 / 10;
         c.rect(win.x + 1, cy - band, win.w - 2, 2 * band, tan);
-        c.rect(win.x + 1, cy - band + 9, win.w - 2, 2 * band - 18, tok::WELL);
+        c.rect(win.x + 1, cy - band + 9, win.w - 2, 2 * band - 18, tok::well());
         let radius = (win.h / 2 - 2).min(win.w / 4 - 2);
         // Giran para el mismo lado, como en una casetera; quietos mientras espera.
         let angle = if rolling { take.since.elapsed().as_secs_f32() * 2.6 } else { 0.0 };
@@ -496,11 +496,11 @@ impl TeletrackUi {
             _ => (blink, format!("wait {}", quant_label(take.quant).to_lowercase())),
         };
         if dot {
-            disc(c, r.x + 11, y + 8, 4, tok::ALERT);
+            disc(c, r.x + 11, y + 8, 4, tok::alert());
         }
         text(c, r.x + 20, y, &format!("{} {status}", track_label(track).to_lowercase()), glass(0.8));
         let right = if is_midi(track) { format!("{count} notes") } else { format!("{:02}:{:04.1}", (secs / 60.0) as u32, secs % 60.0) };
-        text_r(c, r.x + r.w - 6, y, &right, tok::LIT);
+        text_r(c, r.x + r.w - 6, y, &right, tok::lit());
     }
 
     /// El sample, o el slice de la pista si tiene SLIC, con una línea por
@@ -534,7 +534,7 @@ impl TeletrackUi {
         // Con el sample entero, dónde empieza cada slice.
         if to - from > 0.999 {
             for &(s, ..) in slices.iter() {
-                c.rect(a.x + (s * a.w as f32) as i32, a.y, 1, 4, col::MID);
+                c.rect(a.x + (s * a.w as f32) as i32, a.y, 1, 4, col::mid());
             }
         }
         if let Some(at) = self.playing_at(track)
@@ -542,7 +542,7 @@ impl TeletrackUi {
             && at <= to
         {
             let x = a.x + ((at - from) / (to - from).max(1e-6) * (a.w - 1) as f32) as i32;
-            c.rect(x, a.y, 1, a.h, col::BRIGHT);
+            c.rect(x, a.y, 1, a.h, col::bright());
         }
     }
 
@@ -554,7 +554,7 @@ impl TeletrackUi {
         let x_of = |i: usize| a.x + (i as i32 * a.w) / len as i32;
         // Las rayas de cada tiempo.
         for i in (0..len).step_by(4) {
-            c.rect(x_of(i), a.y, 1, a.h, if i % 16 == 0 { col::LINE } else { col::PANEL });
+            c.rect(x_of(i), a.y, 1, a.h, if i % 16 == 0 { col::line() } else { col::panel() });
         }
         let base = self.part().tracks[track].params[Param::Note as usize];
         let notes: Vec<Option<u8>> = (0..len)
@@ -576,7 +576,7 @@ impl TeletrackUi {
         }
         let step = self.shared.pos[track].load(Ordering::Relaxed);
         if host.playing && step >= 0 {
-            c.rect(x_of(step as usize % len), a.y, 1, a.h, col::BRIGHT);
+            c.rect(x_of(step as usize % len), a.y, 1, a.h, col::bright());
         }
     }
 

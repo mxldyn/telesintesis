@@ -1,8 +1,8 @@
 //! El aspecto de telesintesis: su paleta y sus controles.
 //!
 //! La idea es un panel esmaltado e impreso, no una máquina de plástico: todo
-//! es plano. Un azul petróleo de fondo, leyendas color hielo y un solo color
-//! para lo que está vivo, menta. No hay relieves, brillos ni texturas: el
+//! es plano. Un fondo liso, leyendas claras y un solo color para lo que está
+//! vivo (de fábrica, gris grafito y celeste; ver [`crate::palettes`]). No hay relieves, brillos ni texturas: el
 //! estado de un control se lee en su relleno y en su contorno.
 //!
 //! - **Suelto**: relleno liso. **Apretado**: el relleno se vacía y queda el
@@ -12,62 +12,127 @@
 use crate::Canvas;
 use crate::widgets::{Rect, text_w};
 
-/// Los colores de la interfaz, por lo que quieren decir.
+/// Los colores de la interfaz, por lo que quieren decir, en la paleta puesta
+/// (ver [`crate::palettes`]).
 pub mod tok {
     /// El fondo de la ventana.
-    pub const BACK: u32 = 0x0b151b;
+    pub fn back() -> u32 {
+        crate::palettes::now().back
+    }
     /// El marco de un instrumento y las barras de la ventana.
-    pub const FRAME: u32 = 0x12212a;
+    pub fn frame() -> u32 {
+        crate::palettes::now().frame
+    }
     /// La cara donde van los controles, y la misma un paso más clara.
-    pub const PANEL: u32 = 0x182b35;
-    pub const PANEL_HI: u32 = 0x20353f;
+    pub fn panel() -> u32 {
+        crate::palettes::now().panel
+    }
+    pub fn panel_hi() -> u32 {
+        crate::palettes::now().panel_hi
+    }
     /// Un hueco para agrupar, y el de una ranura o un medidor.
-    pub const WELL: u32 = 0x0e1b22;
-    pub const GROOVE: u32 = 0x081015;
+    pub fn well() -> u32 {
+        crate::palettes::now().well
+    }
+    pub fn groove() -> u32 {
+        crate::palettes::now().groove
+    }
     /// El fondo de una pantalla.
-    pub const SCREEN: u32 = 0x07191c;
+    pub fn screen() -> u32 {
+        crate::palettes::now().screen
+    }
     /// El contorno de caras y pantallas.
-    pub const EDGE: u32 = 0x2b4550;
+    pub fn edge() -> u32 {
+        crate::palettes::now().edge
+    }
     /// Una tecla suelta.
-    pub const KEY: u32 = 0x2a434f;
+    pub fn key() -> u32 {
+        crate::palettes::now().key
+    }
     /// Títulos, y lo que está elegido.
-    pub const INK: u32 = 0xf2f8f6;
+    pub fn ink() -> u32 {
+        crate::palettes::now().ink
+    }
     /// Leyendas, y leyendas secundarias.
-    pub const LABEL: u32 = 0xc0d2d3;
-    pub const LABEL_DIM: u32 = 0x86a0a6;
+    pub fn label() -> u32 {
+        crate::palettes::now().label
+    }
+    pub fn label_dim() -> u32 {
+        crate::palettes::now().label_dim
+    }
     /// La leyenda de lo que no se puede usar.
-    pub const OFF: u32 = 0x5b757d;
+    pub fn off() -> u32 {
+        crate::palettes::now().off
+    }
     /// El foco y las marcas de una escala.
-    pub const FOCUS: u32 = 0x37b99b;
+    pub fn focus() -> u32 {
+        crate::palettes::now().focus
+    }
     /// Lo que está encendido en una pantalla; y apagado, en la misma.
-    pub const LIT: u32 = 0x5fe8c4;
-    pub const LIT_DIM: u32 = 0x2f7266;
+    pub fn lit() -> u32 {
+        crate::palettes::now().lit
+    }
+    pub fn lit_dim() -> u32 {
+        crate::palettes::now().lit_dim
+    }
     /// Suena.
-    pub const GO: u32 = 0xa5dd4a;
+    pub fn go() -> u32 {
+        crate::palettes::now().go
+    }
     /// Graba, está callado o es un peligro.
-    pub const ALERT: u32 = 0xff5266;
+    pub fn alert() -> u32 {
+        crate::palettes::now().alert
+    }
     /// La luz apagada de un medidor.
-    pub const UNLIT: u32 = 0x142830;
+    pub fn unlit() -> u32 {
+        crate::palettes::now().unlit
+    }
+    /// Los puntos de la cuadrícula, sobre el fondo.
+    pub fn dot() -> u32 {
+        crate::palettes::now().dot
+    }
 }
 
 /// Los matices que distinguen grupos (pistas, máquinas).
 pub mod hue {
-    pub const MINT: u32 = super::tok::LIT;
-    pub const SUN: u32 = 0xf6cb4c;
-    pub const LEAF: u32 = 0xbfdf55;
-    pub const CORAL: u32 = 0xff9272;
-    pub const AQUA: u32 = 0x4ec4e6;
-    pub const BLUE: u32 = 0x5c9dfa;
-    pub const INDIGO: u32 = 0x98a2ff;
-    pub const PINK: u32 = 0xf586bb;
+    pub fn main() -> u32 {
+        crate::palettes::now().lit
+    }
+    pub fn sun() -> u32 {
+        crate::palettes::now().sun
+    }
+    pub fn leaf() -> u32 {
+        crate::palettes::now().leaf
+    }
+    pub fn coral() -> u32 {
+        crate::palettes::now().coral
+    }
+    pub fn aqua() -> u32 {
+        crate::palettes::now().aqua
+    }
+    pub fn blue() -> u32 {
+        crate::palettes::now().blue
+    }
+    pub fn indigo() -> u32 {
+        crate::palettes::now().indigo
+    }
+    pub fn pink() -> u32 {
+        crate::palettes::now().pink
+    }
 }
 
 /// Fondo del renglón elegido de una lista.
-pub const CUR: u32 = 0x11363a;
+pub fn cur() -> u32 {
+    crate::palettes::now().cur
+}
 /// Fondo de algo retenido o en peligro.
-pub const HOT: u32 = 0x3d1a29;
+pub fn hot() -> u32 {
+    crate::palettes::now().hot
+}
 /// Una línea que separa grupos sobre la cara.
-pub const RULE: u32 = tok::EDGE;
+pub fn rule() -> u32 {
+    tok::edge()
+}
 
 // ---------- piezas de dibujo ----------
 
@@ -82,6 +147,33 @@ pub const fn mix(a: u32, b: u32, t: f32) -> u32 {
         shift += 8;
     }
     out
+}
+
+/// Cuánta luz da un color, de 0 a 1.
+fn light(color: u32) -> f32 {
+    let [r, g, b] = [16, 8, 0].map(|shift| (color >> shift & 0xff) as f32 / 255.0);
+    0.2126 * r * r + 0.7152 * g * g + 0.0722 * b * b
+}
+
+/// Con qué escribir encima de un relleno: el fondo o la tinta de la paleta,
+/// el que más se despega. En una paleta clara, los rellenos son oscuros.
+pub fn over(fill: u32) -> u32 {
+    let apart = |ink| {
+        let (a, b) = (light(ink) + 0.05, light(fill) + 0.05);
+        a.max(b) / a.min(b)
+    };
+    if apart(tok::back()) >= apart(tok::ink()) { tok::back() } else { tok::ink() }
+}
+
+/// Si la paleta puesta es clara: tinta oscura sobre un fondo claro.
+pub fn is_light() -> bool {
+    light(tok::back()) > light(tok::ink())
+}
+
+/// Un tono de una pantalla: su color, más o menos encendido. Sobre un fondo
+/// claro lo tenue se pierde antes, y va un poco más cargado.
+pub fn glass(alpha: f32) -> u32 {
+    mix(tok::screen(), tok::lit(), if is_light() { alpha.powf(0.6) } else { alpha })
 }
 
 /// Un velo de `color` sobre un rectángulo.
@@ -173,56 +265,56 @@ pub fn spaced_w(s: &str, gap: i32) -> i32 {
 
 /// El marco de un instrumento.
 pub fn frame(c: &mut Canvas, r: Rect) {
-    round_fill(c, r, 4, tok::FRAME);
-    round_frame(c, r, 4, tok::EDGE);
+    round_fill(c, r, 4, tok::frame());
+    round_frame(c, r, 4, tok::edge());
 }
 
 /// La cara donde van los controles.
 pub fn panel(c: &mut Canvas, r: Rect) {
-    round_fill(c, r, 2, tok::PANEL);
+    round_fill(c, r, 2, tok::panel());
 }
 
 /// Un hueco para agrupar.
 pub fn well(c: &mut Canvas, r: Rect) {
-    inlay(c, r, 2, tok::WELL);
+    inlay(c, r, 2, tok::well());
 }
 
 /// Una zona de color `fill` recortada en la cara, con su contorno.
 pub fn inlay(c: &mut Canvas, r: Rect, rad: i32, fill: u32) {
     round_fill(c, r, rad, fill);
-    round_frame(c, r, rad, mix(fill, tok::EDGE, 0.55));
+    round_frame(c, r, rad, mix(fill, tok::edge(), 0.55));
 }
 
 /// Una pantalla.
 pub fn screen(c: &mut Canvas, r: Rect) {
-    inlay(c, r, 2, tok::SCREEN);
+    inlay(c, r, 2, tok::screen());
 }
 
 /// Una hoja que se abre encima de lo demás (un menú, un diálogo): el marco,
 /// despegado del fondo por un borde oscuro.
 pub fn sheet(c: &mut Canvas, r: Rect) {
-    shade(c, r.x - 5, r.y - 5, r.w + 10, r.h + 10, tok::GROOVE, 0.6);
+    shade(c, r.x - 5, r.y - 5, r.w + 10, r.h + 10, tok::groove(), 0.6);
     frame(c, r);
 }
 
 /// La barra de ayudas, al pie.
 pub fn footer(c: &mut Canvas, r: Rect) {
-    c.rect(r.x, r.y, r.w, r.h, tok::WELL);
+    c.rect(r.x, r.y, r.w, r.h, tok::well());
 }
 
 /// El foco: un contorno separado del control.
 pub fn focus(c: &mut Canvas, r: Rect) {
-    round_frame(c, Rect { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 }, 5, tok::FOCUS);
+    round_frame(c, Rect { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 }, 5, tok::focus());
 }
 
 /// Un renglón de una lista sobre una pantalla: el elegido va con su fondo.
 /// Devuelve el color del texto.
 pub fn row(c: &mut Canvas, r: Rect, cur: bool) -> u32 {
     if cur {
-        c.rect(r.x, r.y, r.w, r.h, CUR);
-        tok::LIT
+        c.rect(r.x, r.y, r.w, r.h, self::cur());
+        tok::lit()
     } else {
-        mix(tok::SCREEN, tok::LIT, 0.72)
+        glass(0.72)
     }
 }
 
@@ -242,10 +334,10 @@ pub fn chip(c: &mut Canvas, r: Rect, down: bool) -> i32 {
 
 fn slab(c: &mut Canvas, r: Rect, rad: i32, down: bool) -> i32 {
     if down {
-        round_fill(c, r, rad, tok::WELL);
-        round_frame(c, r, rad, tok::FOCUS);
+        round_fill(c, r, rad, tok::well());
+        round_frame(c, r, rad, tok::focus());
     } else {
-        round_fill(c, r, rad, tok::KEY);
+        round_fill(c, r, rad, tok::key());
     }
     down as i32
 }
@@ -254,7 +346,7 @@ fn slab(c: &mut Canvas, r: Rect, rad: i32, down: bool) -> i32 {
 /// el color `lit`.
 pub fn chip_label(c: &mut Canvas, r: Rect, label: &str, on: bool, lit: u32) {
     let dy = chip(c, r, on);
-    c.text(r.cx() - text_w(label) / 2, r.y + (r.h - 17) / 2 + dy, label, if on { lit } else { tok::LABEL });
+    c.text(r.cx() - text_w(label) / 2, r.y + (r.h - 17) / 2 + dy, label, if on { lit } else { tok::label() });
 }
 
 /// La luz de una tecla: un punto en su esquina, apagado o de `color`.
@@ -265,18 +357,18 @@ pub fn lamp(c: &mut Canvas, key: Rect, color: Option<u32>) {
 
 /// Una luz: apagada, o de `color`.
 pub fn led(c: &mut Canvas, r: Rect, color: Option<u32>) {
-    c.rect(r.x, r.y, r.w, r.h, color.unwrap_or(tok::GROOVE));
+    c.rect(r.x, r.y, r.w, r.h, color.unwrap_or(tok::groove()));
 }
 
 /// Una llave de sí o no: un carril con un taco que se corre a la derecha,
 /// donde el carril se llena de `hue`.
 pub fn switch(c: &mut Canvas, r: Rect, on: bool, hue: u32) {
-    round_fill(c, r, 3, if on { mix(tok::GROOVE, hue, 0.6) } else { tok::GROOVE });
-    round_frame(c, r, 3, if on { hue } else { tok::EDGE });
+    round_fill(c, r, 3, if on { mix(tok::groove(), hue, 0.6) } else { tok::groove() });
+    round_frame(c, r, 3, if on { hue } else { tok::edge() });
     let cap = inset(r, 3);
     let w = (cap.w * 2 / 5).max(4);
     let x = if on { cap.x + cap.w - w } else { cap.x };
-    round_fill(c, Rect { x, w, ..cap }, 1, if on { tok::INK } else { tok::LABEL_DIM });
+    round_fill(c, Rect { x, w, ..cap }, 1, if on { tok::ink() } else { tok::label_dim() });
 }
 
 /// Los dibujos de un transporte, centrados en (`cx`, `cy`).
@@ -322,17 +414,17 @@ fn pad_face(r: Rect) -> Rect {
 pub fn pad(c: &mut Canvas, r: Rect, hue: u32, state: Pad, head: bool) -> u32 {
     let r = pad_face(r);
     let (fill, line, ink) = match state {
-        Pad::Dead => (tok::WELL, tok::WELL, tok::EDGE),
-        Pad::Off => (tok::PANEL_HI, tok::EDGE, tok::LABEL_DIM),
-        Pad::Dim => (mix(tok::PANEL_HI, hue, 0.12), mix(tok::EDGE, hue, 0.55), mix(tok::LABEL, hue, 0.4)),
-        Pad::Lit => (hue, hue, mix(hue, tok::BACK, 0.85)),
+        Pad::Dead => (tok::well(), tok::well(), tok::edge()),
+        Pad::Off => (tok::panel_hi(), tok::edge(), tok::label_dim()),
+        Pad::Dim => (mix(tok::panel_hi(), hue, 0.12), mix(tok::edge(), hue, 0.55), mix(tok::label(), hue, 0.4)),
+        Pad::Lit => (hue, hue, mix(hue, over(hue), 0.85)),
     };
     round_fill(c, r, 3, fill);
     round_frame(c, r, 3, line);
     if head {
         // Un marco grueso y claro, que se ve sobre cualquier estado.
-        round_frame(c, r, 3, tok::INK);
-        round_frame(c, inset(r, 1), 2, tok::INK);
+        round_frame(c, r, 3, tok::ink());
+        round_frame(c, inset(r, 1), 2, tok::ink());
     }
     ink
 }
@@ -343,7 +435,7 @@ pub fn pad_mark(c: &mut Canvas, r: Rect, state: Pad, ink: u32) {
     let f = pad_face(r);
     let gap = if f.w >= 28 { 4 } else { 3 };
     let len = (f.w / 4).clamp(4, 9);
-    let color = if state == Pad::Lit { ink } else { mix(tok::PANEL_HI, ink, 0.8) };
+    let color = if state == Pad::Lit { ink } else { mix(tok::panel_hi(), ink, 0.8) };
     c.rect(f.x + gap, f.y + gap, len, 2, color);
     c.rect(f.x + gap, f.y + gap, 2, len, color);
 }
@@ -361,7 +453,7 @@ fn turn(v: f32) -> f32 {
 pub fn knob(c: &mut Canvas, cx: i32, cy: i32, r: i32, v: f32, arc: u32, index: u32) {
     let v = v.clamp(0.0, 1.0);
     let middle = r as f32 - 1.0;
-    let rest = mix(tok::EDGE, arc, 0.15);
+    let rest = mix(tok::edge(), arc, 0.15);
     for y in -r - 1..=r + 1 {
         for x in -r - 1..=r + 1 {
             let (fx, fy) = (x as f32, y as f32);
@@ -384,7 +476,7 @@ pub fn knob_steps(c: &mut Canvas, cx: i32, cy: i32, r: i32, step: usize, steps: 
     for k in 0..=last {
         let (sin, cos) = turn(k as f32 / last as f32).sin_cos();
         let (px, py) = (cos * r as f32, sin * r as f32);
-        let (color, rad) = if k == step { (lit, 1.9) } else { (tok::OFF, 1.0) };
+        let (color, rad) = if k == step { (lit, 1.9) } else { (tok::off(), 1.0) };
         for y in py as i32 - 3..=py as i32 + 3 {
             for x in px as i32 - 3..=px as i32 + 3 {
                 c.blend(cx + x, cy + y, color, rad + 0.5 - (x as f32 - px).hypot(y as f32 - py));
@@ -397,7 +489,7 @@ pub fn knob_steps(c: &mut Canvas, cx: i32, cy: i32, r: i32, step: usize, steps: 
 /// El disco de una perilla y su aguja, del centro al borde.
 fn dial(c: &mut Canvas, cx: i32, cy: i32, r: i32, v: f32, index: u32) {
     let cap = r as f32 - 4.5;
-    disc(c, cx, cy, cap, tok::KEY);
+    disc(c, cx, cy, cap, tok::key());
     let (sin, cos) = turn(v).sin_cos();
     for y in -r..=r {
         for x in -r..=r {
@@ -412,8 +504,8 @@ fn dial(c: &mut Canvas, cx: i32, cy: i32, r: i32, v: f32, index: u32) {
 /// por una franja de `ink` a lo ancho, o a lo alto si el fader es horizontal.
 pub fn fader_cap(c: &mut Canvas, cx: i32, cy: i32, w: i32, h: i32, across: bool, ink: u32) {
     let r = Rect { x: cx - w / 2, y: cy - h / 2, w, h };
-    round_fill(c, inset(r, -1), 3, tok::GROOVE);
-    round_fill(c, r, 2, mix(tok::KEY, tok::LABEL_DIM, 0.45));
+    round_fill(c, inset(r, -1), 3, tok::groove());
+    round_fill(c, r, 2, mix(tok::key(), tok::label_dim(), 0.45));
     if across {
         c.rect(cx - 1, r.y, 3, r.h, ink);
     } else {
@@ -423,5 +515,5 @@ pub fn fader_cap(c: &mut Canvas, cx: i32, cy: i32, w: i32, h: i32, across: bool,
 
 /// La ranura de un fader.
 pub fn slot(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
-    c.rect(x, y, w, h, tok::GROOVE);
+    c.rect(x, y, w, h, tok::groove());
 }

@@ -86,7 +86,11 @@ cargo run --release -p teletaur --example bench        # also teledrumz and tele
   `MachineUi` with a default, so the other machines don't change.
 - Machines don't depend on one another. What two of them need goes in a crate under `crates/`.
 - `teleplug` depends on nothing else in the project.
-- Drawing uses the controls and the palette in `crates/tele-gfx/src/skin.rs`, not new colours or a new kind of button.
+- Drawing uses the controls and the colours in `crates/tele-gfx/src/skin.rs`, not new colours or a new kind of button.
+- Ask for a colour by its meaning (`tok::ink()`) each time you draw, and never keep it: the palette can change. Look at
+  your screen in a dark palette and in a light one.
+- A new palette goes in `crates/tele-gfx/src/palettes.rs`. Its tests check that it can be read and that colours with
+  different meanings do not look alike.
 - Don't copy the look, icons or CSS of another project unless its license is compatible with the GPL. "Non-commercial" ones
   are not.
 - Before writing a helper, search for it: it probably exists.

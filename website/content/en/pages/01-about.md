@@ -29,7 +29,7 @@ telesintesis wants to keep the best of both worlds:
 
 **Readable projects.** A project is a `.teleproj` file in TOML: you can open it in an editor, compare versions and keep it in git.
 
-**It looks like what it is.** A deep teal panel, big keys, lit displays and cables that hang. What you can do is in plain sight, and nearly everything has its key.
+**It looks like what it is.** A graphite panel, big keys, lit displays and cables that hang. What you can do is in plain sight, and nearly everything has its key.
 
 **Written in Rust.** For safety in the real-time code, and because the same program builds for macOS, Linux and Windows.
 

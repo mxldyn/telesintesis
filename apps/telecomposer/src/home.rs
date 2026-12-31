@@ -44,12 +44,12 @@ pub(crate) fn kind(name: &str) -> (i32, i32, u32, &'static str) {
     // `teletrack-2` es una teletrack más.
     let (w, h) = TILE;
     match crate::fleet::kind_of(name) {
-        "teletrack" => (teletrack::TILE_SIZE.0, teletrack::TILE_SIZE.1, hue::MINT, "desc.teletrack"),
-        "vst" => (televst::TILE_SIZE.0, televst::TILE_SIZE.1, hue::INDIGO, "desc.vst"),
-        "teledrumz" => (w, h, hue::LEAF, "desc.teledrumz"),
-        "telefemme" => (w, h, hue::PINK, "desc.telefemme"),
-        "teletaur" => (w, h, hue::CORAL, "desc.teletaur"),
-        _ => (w, h, col::FG, "desc.external"),
+        "teletrack" => (teletrack::TILE_SIZE.0, teletrack::TILE_SIZE.1, hue::main(), "desc.teletrack"),
+        "vst" => (televst::TILE_SIZE.0, televst::TILE_SIZE.1, hue::indigo(), "desc.vst"),
+        "teledrumz" => (w, h, hue::leaf(), "desc.teledrumz"),
+        "telefemme" => (w, h, hue::pink(), "desc.telefemme"),
+        "teletaur" => (w, h, hue::coral(), "desc.teletaur"),
+        _ => (w, h, col::fg(), "desc.external"),
     }
 }
 
@@ -337,7 +337,9 @@ const MUTE_KEYS: [char; CHANNELS] = ['1', '2', '3', '4', '5', '6', '7', '8', '9'
 const MIDI_SQ: i32 = 16;
 /// Alto del mixer colapsado: la etiqueta de cada canal y nada más.
 const COLLAPSED_H: i32 = 38;
-const MIDI_COLOR: u32 = hue::INDIGO;
+fn midi_color() -> u32 {
+    hue::indigo()
+}
 
 /// El cuadradito que calla el MIDI de la máquina, al lado del de mute.
 fn tile_midi(r: &Rect) -> Rect {
@@ -440,10 +442,10 @@ impl Home {
 /// Medidor de segmentos: verde, amarillo desde -12 dB, rojo sobre 0 dB.
 pub(crate) fn meter(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, level: f32) {
     let n = h / 4;
-    skin::inlay(c, Rect { x: x - 2, y: y - 2, w: w + 4, h: h + 3 }, 2, tok::GROOVE);
+    skin::inlay(c, Rect { x: x - 2, y: y - 2, w: w + 4, h: h + 3 }, 2, tok::groove());
     for i in 0..n {
         let pos = i as f32 / n as f32;
-        let (on, off) = col::METER[if pos >= 0.9 { 2 } else if pos >= 0.7 { 1 } else { 0 }];
+        let (on, off) = col::meter()[if pos >= 0.9 { 2 } else if pos >= 0.7 { 1 } else { 0 }];
         c.rect(x, y + h - 4 - i * 4, w, 3, if level > 0.0 && pos < level { on } else { off });
     }
 }
@@ -451,10 +453,10 @@ pub(crate) fn meter(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, level: f32) 
 /// Un medidor acostado: crece hacia la derecha.
 fn hmeter(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, level: f32) {
     let n = w / 4;
-    skin::inlay(c, Rect { x: x - 2, y: y - 1, w: n * 4 + 3, h: h + 2 }, 1, tok::GROOVE);
+    skin::inlay(c, Rect { x: x - 2, y: y - 1, w: n * 4 + 3, h: h + 2 }, 1, tok::groove());
     for i in 0..n {
         let pos = i as f32 / n as f32;
-        let (on, off) = col::METER[if pos >= 0.9 { 2 } else if pos >= 0.7 { 1 } else { 0 }];
+        let (on, off) = col::meter()[if pos >= 0.9 { 2 } else if pos >= 0.7 { 1 } else { 0 }];
         c.rect(x + i * 4, y, 3, h, if level > 0.0 && pos < level { on } else { off });
     }
 }
@@ -462,21 +464,21 @@ fn hmeter(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, level: f32) {
 /// Un fader acostado: de `x` (mínimo) a `x + w` (máximo), con la marca de 0 dB.
 fn hfader(c: &mut Canvas, x: i32, y: i32, w: i32, pos: f32, cap: u32) {
     let unity = x + (100.0 / 127.0 * w as f32).round() as i32;
-    c.rect(unity, y - 9, 1, 5, tok::FOCUS);
+    c.rect(unity, y - 9, 1, 5, tok::focus());
     skin::slot(c, x - 4, y - 1, w + 9, 4);
     let cx = x + (pos * w as f32).round() as i32;
     skin::fader_cap(c, cx, y + 1, 13, 18, true, cap);
 }
 
 pub(crate) fn fader(c: &mut Canvas, x: i32, y: i32, h: i32, pos: f32, cap_w: i32, cap: u32) {
-    let tick = skin::mix(tok::PANEL, tok::LABEL, 0.25);
+    let tick = skin::mix(tok::panel(), tok::label(), 0.25);
     for k in 0..=8 {
         let ty = y + k * h / 8;
         c.rect(x - 16, ty, 5, 1, tick);
     }
     // La marca impresa es la unidad (0 dB): volumen 100 de 127.
     let unity = y + ((1.0 - 100.0 / 127.0) * h as f32).round() as i32;
-    c.rect(x - 16, unity, 9, 1, tok::FOCUS);
+    c.rect(x - 16, unity, 9, 1, tok::focus());
     skin::slot(c, x - 1, y - 4, 4, h + 9);
     let cy = y + ((1.0 - pos) * h as f32).round() as i32;
     skin::fader_cap(c, x + 1, cy, cap_w, 15, false, cap);
@@ -689,7 +691,7 @@ impl App {
             };
             text(c, r.x + 10, ry + 1, &label, ink);
             let who: String = who.chars().take(16).collect();
-            text(c, r.x + 66, ry + 1, &who, skin::mix(tok::SCREEN, ink, 0.6));
+            text(c, r.x + 66, ry + 1, &who, skin::mix(tok::screen(), ink, 0.6));
         }
     }
 
@@ -699,8 +701,8 @@ impl App {
         let Some((cursor, x, y)) = self.home.add_menu else { return };
         let r = add_rect((x, y), self.home.size);
         skin::sheet(c, r);
-        skin::spaced(c, r.x + 10, r.y + 5, "add a machine", 1, tok::INK);
-        text_r(c, r.x + r.w - 10, r.y + 5, &format!("{}/{}", self.machines.len(), tele_engine::MACHINE_SLOTS), tok::LABEL_DIM);
+        skin::spaced(c, r.x + 10, r.y + 5, "add a machine", 1, tok::ink());
+        text_r(c, r.x + r.w - 10, r.y + 5, &format!("{}/{}", self.machines.len(), tele_engine::MACHINE_SLOTS), tok::label_dim());
         skin::screen(c, Rect { x: r.x + 3, y: r.y + 25, w: r.w - 6, h: r.h - 29 });
         let items = self.add_items();
         if self.home.add_level != AddLevel::Kinds {
@@ -708,16 +710,16 @@ impl App {
             let fit = self.add_fit();
             let top = self.home.add_top.min(items.len().saturating_sub(fit));
             if items.len() > fit {
-                text_r(c, r.x + r.w - 96, r.y + 5, &format!("{}-{} / {}", top + 1, (top + fit).min(items.len()), items.len()), tok::LABEL_DIM);
+                text_r(c, r.x + r.w - 96, r.y + 5, &format!("{}-{} / {}", top + 1, (top + fit).min(items.len()), items.len()), tok::label_dim());
             }
             for (line, (i, item)) in items.iter().enumerate().skip(top).take(fit).enumerate() {
                 let row = Rect { x: r.x + 4, y: r.y + 28 + line as i32 * ADD_LINE, w: r.w - 8, h: ADD_LINE - 1 };
                 let ink = skin::row(c, row, i == cursor);
-                let ink = if item.act == AddAct::Note { skin::mix(tok::SCREEN, ink, 0.5) } else { ink };
+                let ink = if item.act == AddAct::Note { skin::mix(tok::screen(), ink, 0.5) } else { ink };
                 let room = ((row.w - 24 - text_w(&item.note)) / 8).max(4) as usize;
                 let shown: String = item.name.to_lowercase().chars().take(room).collect();
                 text(c, row.x + 8, row.y + 1, &shown, ink);
-                text_r(c, row.x + row.w - 8, row.y + 1, &item.note, skin::mix(tok::SCREEN, ink, 0.55));
+                text_r(c, row.x + row.w - 8, row.y + 1, &item.note, skin::mix(tok::screen(), ink, 0.55));
             }
             return;
         }
@@ -727,20 +729,20 @@ impl App {
             let soon = item.act == AddAct::Soon;
             let ink = skin::row(c, Rect { x: r.x + 4, y: ry, w: r.w - 8, h: ADD_ROW - 2 }, on && !soon);
             // Las que todavía no están van apagadas.
-            let ink = if soon { skin::mix(tok::SCREEN, ink, 0.4) } else { ink };
-            c.rect(r.x + 10, ry + 4, 3, ADD_ROW - 10, if soon { skin::mix(tok::SCREEN, item.color, 0.35) } else { item.color });
+            let ink = if soon { skin::mix(tok::screen(), ink, 0.4) } else { ink };
+            c.rect(r.x + 10, ry + 4, 3, ADD_ROW - 10, if soon { skin::mix(tok::screen(), item.color, 0.35) } else { item.color });
             if on && !soon {
                 c.text(r.x + 26, ry + 1, &item.name, ink);
             } else {
                 text(c, r.x + 26, ry + 1, &item.name, ink);
             }
-            text(c, r.x + 26, ry + 17, &item.note, skin::mix(tok::SCREEN, ink, 0.55));
+            text(c, r.x + 26, ry + 17, &item.note, skin::mix(tok::screen(), ink, 0.55));
         }
     }
 
     /// Las filas del menú de agregar en el nivel en que está.
     fn add_items(&self) -> Vec<AddItem> {
-        let back = |to: AddLevel| AddItem { name: "< ..".into(), note: String::new(), color: hue::INDIGO, act: AddAct::Go(to) };
+        let back = |to: AddLevel| AddItem { name: "< ..".into(), note: String::new(), color: hue::indigo(), act: AddAct::Go(to) };
         match self.home.add_level {
             AddLevel::Kinds => crate::fleet::KINDS
                 .iter()
@@ -760,12 +762,12 @@ impl App {
                 let vendors = tele_vst::shared::vendors_of(&self.vst.catalog, true);
                 let mut items = vec![back(AddLevel::Kinds)];
                 if vendors.is_empty() {
-                    items.push(AddItem { name: t("vst.empty").to_string(), note: String::new(), color: hue::INDIGO, act: AddAct::Note });
+                    items.push(AddItem { name: t("vst.empty").to_string(), note: String::new(), color: hue::indigo(), act: AddAct::Note });
                 }
                 items.extend(vendors.iter().enumerate().map(|(i, v)| AddItem {
                     name: if v.is_empty() { t("vst.no_vendor").to_string() } else { v.clone() },
                     note: tele_vst::shared::of_vendor_kind(&self.vst.catalog, v, true).len().to_string(),
-                    color: hue::INDIGO,
+                    color: hue::indigo(),
                     act: AddAct::Go(AddLevel::Plugins(i)),
                 }));
                 items
@@ -777,7 +779,7 @@ impl App {
                     items.extend(tele_vst::shared::of_vendor_kind(&self.vst.catalog, vendor, true).into_iter().map(|i| AddItem {
                         name: self.vst.catalog[i].name.clone(),
                         note: self.vst.catalog[i].format.tag().to_string(),
-                        color: hue::INDIGO,
+                        color: hue::indigo(),
                         act: AddAct::Vst(i),
                     }));
                 }
@@ -856,15 +858,15 @@ impl App {
         skin::panel(c, Rect { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: r.h - 6 });
         let color = kind(&inst.id).2;
         c.rect(r.x + 20, r.y + 20, 3, 12, color);
-        skin::spaced(c, r.x + 30, r.y + 18, &format!("delete {}?", inst.id.to_lowercase()), 1, tok::INK);
+        skin::spaced(c, r.x + 30, r.y + 18, &format!("delete {}?", inst.id.to_lowercase()), 1, tok::ink());
         let tail = match self.channel_of(&inst.id) {
             Some(ch) => format!("its channel (ch {:02}) is left empty.", ch + 1),
             None => "it is not on any channel.".to_string(),
         };
-        text(c, r.x + 20, r.y + 48, &tail, tok::LABEL);
-        text(c, r.x + 20, r.y + 66, "what is in it is lost unless you saved.", tok::LABEL_DIM);
+        text(c, r.x + 20, r.y + 48, &tail, tok::label());
+        text(c, r.x + 20, r.y + 66, "what is in it is lost unless you saved.", tok::label_dim());
         let (yes, no) = confirm_buttons(r);
-        for (b, label, ink) in [(yes, "enter  delete", tok::ALERT), (no, "esc  cancel", tok::LABEL)] {
+        for (b, label, ink) in [(yes, "enter  delete", tok::alert()), (no, "esc  cancel", tok::label())] {
             let dy = skin::key(c, b, false);
             text_c(c, b.cx(), b.y + 5 + dy, label, ink);
         }
@@ -924,11 +926,11 @@ impl App {
         self.settle_scroll();
         let lay = self.layout();
         let (v, (sx, sy)) = (lay.view, self.home.scroll);
-        c.fill(col::BG);
+        c.fill(col::bg());
         // Los puntos del fondo se corren con el lienzo.
         for y in (40 - sy.rem_euclid(16)..v.y + v.h - 4).step_by(16) {
             for x in (16 - sx.rem_euclid(16)..w - 8).step_by(16) {
-                c.pixel(x, y, col::DOT);
+                c.pixel(x, y, col::dot());
             }
         }
 
@@ -958,15 +960,15 @@ impl App {
         let max = (max.0.max(sx), max.1.max(sy));
         if max.0 > 0 {
             let len = (v.w * v.w / (v.w + max.0)).max(24);
-            c.rect(v.x + (v.w - len) * sx / max.0, v.y + v.h - 3, len, 2, col::MID);
+            c.rect(v.x + (v.w - len) * sx / max.0, v.y + v.h - 3, len, 2, col::mid());
         }
         if max.1 > 0 {
             let len = (v.h * v.h / (v.h + max.1)).max(24);
-            c.rect(v.x + v.w - 3, v.y + (v.h - len) * sy / max.1, 2, len, col::MID);
+            c.rect(v.x + v.w - 3, v.y + (v.h - len) * sy / max.1, 2, len, col::mid());
         }
         // El + va en su esquina, encima de lo que haya.
         let full = self.machines.len() >= tele_engine::MACHINE_SLOTS;
-        let pc = if focus == Focus::Plus { tok::INK } else if full { tok::OFF } else { tok::LABEL };
+        let pc = if focus == Focus::Plus { tok::ink() } else if full { tok::off() } else { tok::label() };
         let p = lay.plus;
         let dy = skin::key(c, p, false);
         c.rect(p.x + 10, p.y + p.h / 2 - 2 + dy, 12, 2, pc);
@@ -977,8 +979,8 @@ impl App {
         }
 
         // El mixer: un marco de lado a lado, con una cara por canal.
-        c.rect(0, lay.mixer_y - 6, w, h - lay.mixer_y + 6, tok::FRAME);
-        c.rect(0, lay.mixer_y - 7, w, 1, tok::GROOVE);
+        c.rect(0, lay.mixer_y - 6, w, h - lay.mixer_y + 6, tok::frame());
+        c.rect(0, lay.mixer_y - 7, w, 1, tok::groove());
         for (i, r) in lay.strips.iter().enumerate() {
             self.draw_strip(c, *r, i, focus == Focus::Channel(i));
         }
@@ -994,30 +996,30 @@ impl App {
             _ => t("hint.canvas"),
         };
         if self.message.is_empty() {
-            text(c, 12, h - 18, hint, tok::LABEL_DIM);
+            text(c, 12, h - 18, hint, tok::label_dim());
         } else {
-            text(c, 12, h - 18, &self.message.to_lowercase(), tok::LABEL);
+            text(c, 12, h - 18, &self.message.to_lowercase(), tok::label());
         }
     }
 
     pub(crate) fn draw_header(&self, c: &mut Canvas, host: &HostView) {
         let w = c.w as i32;
         for y in 0..24 {
-            c.rect(0, y, w, 1, skin::mix(tok::FRAME, tok::FRAME, y as f32 / 23.0));
+            c.rect(0, y, w, 1, skin::mix(tok::frame(), tok::frame(), y as f32 / 23.0));
         }
-        c.rect(0, 24, w, 1, tok::GROOVE);
+        c.rect(0, 24, w, 1, tok::groove());
         // El nombre del modelo, con las letras separadas.
-        let end = skin::spaced(c, 10, 4, "telesintesis", 2, tok::INK);
+        let end = skin::spaced(c, 10, 4, "telesintesis", 2, tok::ink());
         let project = self.project.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        text(c, end + 14, 4, &project, tok::LABEL_DIM);
+        text(c, end + 14, 4, &project, tok::label_dim());
         let m = self.transport_x(w);
-        let (fg, label) = if host.playing { (tok::GO, "▶ play") } else { (tok::LABEL, "■ stop") };
+        let (fg, label) = if host.playing { (tok::go(), "▶ play") } else { (tok::label(), "■ stop") };
         let play = crate::tempo::play_zone(m);
         let dy = skin::key(c, play, host.playing);
         text(c, play.x + 8, 3 + dy, label, fg);
         // El tempo, en su visor.
         skin::screen(c, Rect { x: m + 72, y: 3, w: 88, h: 18 });
-        c.text(m + 80, 4, &format!("{:.1} bpm", host.tempo * (1.0 + self.engine.status().nudge())), tok::LIT);
+        c.text(m + 80, 4, &format!("{:.1} bpm", host.tempo * (1.0 + self.engine.status().nudge())), tok::lit());
         // El metrónomo: encendido, y con el transporte andando, late con cada
         // negra (más largo en la primera del compás).
         let z = crate::tempo::metro_zone(m);
@@ -1025,21 +1027,21 @@ impl App {
         let into = host.beat.max(0.0).fract();
         let flash = on && host.playing && into < if (host.beat.max(0.0) % 4.0) < 1.0 { 0.3 } else { 0.12 };
         let dy = skin::key(c, Rect { x: z.x - 2, y: z.y - 2, w: z.w + 4, h: z.h + 4 }, on);
-        text(c, z.x + 5, z.y - 1 + dy, "click", if flash { tok::INK } else if on { tok::GO } else { tok::LABEL_DIM });
+        text(c, z.x + 5, z.y - 1 + dy, "click", if flash { tok::ink() } else if on { tok::go() } else { tok::label_dim() });
         // MIDI: IN y OUT se encienden un momento con cada mensaje que entra
         // por los puertos externos o sale hacia ellos.
         let (status, now) = (self.engine.status(), Instant::now());
         let mut x = m + 168;
-        text(c, x, 4, "midi", tok::LABEL_DIM);
+        text(c, x, 4, "midi", tok::label_dim());
         x += 38;
-        for (led, (label, count, color)) in self.midi_leds.iter().zip([("in", status.midi_in(), tok::GO), ("out", status.midi_out(), hue::INDIGO)]) {
+        for (led, (label, count, color)) in self.midi_leds.iter().zip([("in", status.midi_in(), tok::go()), ("out", status.midi_out(), hue::indigo())]) {
             let (on, w) = (led.lit(count, now), text_w(label) + 10);
             // Dos luces en su hueco: se encienden con cada mensaje.
-            skin::inlay(c, Rect { x, y: 3, w, h: 18 }, 2, tok::SCREEN);
+            skin::inlay(c, Rect { x, y: 3, w, h: 18 }, 2, tok::screen());
             if on {
                 c.text(x + 5, 4, label, color);
             } else {
-                text(c, x + 5, 4, label, tok::OFF);
+                text(c, x + 5, 4, label, tok::off());
             }
             // Pegados: comparten el borde del medio.
             x += w - 1;
@@ -1055,16 +1057,16 @@ impl App {
         let beat = if host.playing { host.beat.max(0.0) } else { 0.0 };
         let pos = format!("{}.{}", (beat / 4.0).floor() as i64 + 1, (beat % 4.0).floor() as i64 + 1);
         if host.playing {
-            c.text(x + 12, 4, &pos, tok::LIT);
+            c.text(x + 12, 4, &pos, tok::lit());
         } else {
-            text(c, x + 12, 4, &pos, tok::OFF);
+            text(c, x + 12, 4, &pos, tok::off());
         }
         let x = x + 12 + text_w("999.4");
         // Cuánto del tiempo de cada bloque se va en calcular el audio: desde
         // el 80 %, en rojo (cerca de los cortes).
         let cpu = self.cpu.shown();
         let pct = (cpu * 100.0).round() as i64;
-        text(c, x + 12, 4, &format!("cpu {pct:>2}%"), if cpu >= CPU_RED { tok::ALERT } else { tok::LABEL_DIM });
+        text(c, x + 12, 4, &format!("cpu {pct:>2}%"), if cpu >= CPU_RED { tok::alert() } else { tok::label_dim() });
     }
 
     fn draw_tile(&mut self, c: &mut Canvas, r: Rect, i: usize, focus: bool, host: &HostView) {
@@ -1072,20 +1074,20 @@ impl App {
         let (_, _, color, desc) = kind(&name);
         // El marco, con el nombre del modelo arriba (y una raya de su
         // matiz), y adentro la cara donde dibuja la máquina.
-        c.rect(r.x + 3, r.y + r.h, r.w - 6, 2, tok::GROOVE);
+        c.rect(r.x + 3, r.y + r.h, r.w - 6, 2, tok::groove());
         skin::frame(c, r);
         skin::panel(c, Rect { x: r.x + 4, y: r.y + 21, w: r.w - 8, h: r.h - 25 });
         c.rect(r.x + 9, r.y + 5, 3, 12, color);
         // Una máquina VST se llama como su instrumento.
         let shown = self.machines[i].title().unwrap_or_else(|| name.clone());
-        skin::spaced(c, r.x + 18, r.y + 3, &shown.to_lowercase(), 2, tok::INK);
+        skin::spaced(c, r.x + 18, r.y + 3, &shown.to_lowercase(), 2, tok::ink());
         let channel = self.channel_of(&name);
         let tag = channel.map_or("→ —".to_string(), |ch| format!("→ ch {:02}", ch + 1));
         let midi = self.machines[i].midi_muted();
-        text_r(c, r.x + r.w - 24 - if midi.is_some() { MIDI_SQ } else { 0 }, r.y + 3, &tag, tok::LABEL_DIM);
+        text_r(c, r.x + r.w - 24 - if midi.is_some() { MIDI_SQ } else { 0 }, r.y + 3, &tag, tok::label_dim());
         // La luz del MIDI: encendida si sale, apagada si está callado.
         if let Some(muted) = midi {
-            skin::led(c, Rect { x: tile_midi(&r).x + 4, y: r.y + 7, w: 8, h: 8 }, (!muted).then_some(MIDI_COLOR));
+            skin::led(c, Rect { x: tile_midi(&r).x + 4, y: r.y + 7, w: 8, h: 8 }, (!muted).then_some(midi_color()));
         }
         // La del canal: encendida si suena, apagada si está muteado.
         let muted = channel.is_some_and(|ch| self.setup.channels[ch].mute);
@@ -1097,16 +1099,16 @@ impl App {
             level_out: channel.map_or(0.0, |ch| self.home.meters[ch][0].max(self.home.meters[ch][1])),
         };
         if !self.machines[i].draw_tile(c, tile_body(&r), host, &io) {
-            text(c, r.x + 20, r.y + 38, t(desc), tok::LABEL);
+            text(c, r.x + 20, r.y + 38, t(desc), tok::label());
             let level = channel.map_or(0.0, |ch| self.home.meters[ch][0].max(self.home.meters[ch][1]));
             let (bx, by, n) = (r.x + 23, r.y + r.h / 2 + 4, (r.w - 46) / 6);
-            skin::inlay(c, Rect { x: bx - 3, y: by - 3, w: n * 6 + 4, h: 20 }, 2, tok::GROOVE);
+            skin::inlay(c, Rect { x: bx - 3, y: by - 3, w: n * 6 + 4, h: 20 }, 2, tok::groove());
             for k in 0..n {
                 let pos = k as f32 / n as f32;
                 let lit = level > 0.0 && pos < level;
-                c.rect(bx + k * 6, by, 4, 14, if lit { if pos >= 0.9 { tok::ALERT } else { color } } else { tok::UNLIT });
+                c.rect(bx + k * 6, by, 4, 14, if lit { if pos >= 0.9 { tok::alert() } else { color } } else { tok::unlit() });
             }
-            text(c, r.x + 20, r.y + r.h - 28, t("enter_open"), tok::OFF);
+            text(c, r.x + 20, r.y + r.h - 28, t("enter_open"), tok::off());
         }
         if focus {
             focus_frame(c, r);
@@ -1120,15 +1122,15 @@ impl App {
         // Una cara por canal. Arriba, en un hueco, su etiqueta, con una raya
         // del matiz de la máquina: encendida si suena, tenue si está muteado.
         let shade = self.channel_color(i);
-        let ink = if !on { tok::OFF } else if muted { tok::LABEL_DIM } else { tok::INK };
-        let soft = if on { tok::LABEL_DIM } else { tok::OFF };
+        let ink = if !on { tok::off() } else if muted { tok::label_dim() } else { tok::ink() };
+        let soft = if on { tok::label_dim() } else { tok::off() };
         skin::panel(c, r);
         skin::well(c, Rect { x: r.x + 2, y: r.y + 2, w: r.w - 4, h: 34 });
         let collapsed = self.home.mix == MixView::Collapsed;
         if on {
             skin::led(c, Rect { x: r.x + 5, y: r.y + 5, w: 3, h: 28 }, (!muted).then_some(shade));
             if muted {
-                c.rect(r.x + 5, r.y + 5, 3, 28, skin::mix(tok::WELL, shade, 0.22));
+                c.rect(r.x + 5, r.y + 5, 3, 28, skin::mix(tok::well(), shade, 0.22));
             }
         }
         // Etiqueta de dos líneas: número (y qué envíos recibe) y nombre.
@@ -1147,7 +1149,7 @@ impl App {
         // Colapsado, del canal queda su etiqueta (y si está en solo, en amarillo).
         if collapsed {
             if ch.solo {
-                text_r(c, r.x + r.w - 15, r.y + 18, "s", tok::ALERT);
+                text_r(c, r.x + r.w - 15, r.y + 18, "s", tok::alert());
             }
             if focus {
                 focus_frame(c, r);
@@ -1166,16 +1168,16 @@ impl App {
             let value = *ch.clone().knob_mut(k.knob);
             let held = (focus && k.knob < 3 && self.home.held == Some(k.knob)) || matches!(self.home.drag, Some(Drag::Knob { ch, knob, .. }) if ch == i && knob == k.knob);
             // El arco, del matiz del canal; agarrada, la leyenda encendida.
-            let (ring, pointer) = if live { (shade, tok::INK) } else { (tok::EDGE, tok::OFF) };
+            let (ring, pointer) = if live { (shade, tok::ink()) } else { (tok::edge(), tok::off()) };
             skin::knob(c, k.x, k.y, k.rad, value as f32 / 127.0, ring, pointer);
             let label = match k.knob {
                 7 => cross_label(value, teleplug::eq3::LOW_HZ),
                 8 => cross_label(value, teleplug::eq3::HIGH_HZ),
                 _ => k.label.to_string(),
             };
-            text_c(c, k.x, k.y + k.rad + if k.rad > 12 { 0 } else { 2 }, &label, if held { tok::LIT } else if live { soft } else { tok::OFF });
+            text_c(c, k.x, k.y + k.rad + if k.rad > 12 { 0 } else { 2 }, &label, if held { tok::lit() } else if live { soft } else { tok::off() });
         }
-        let cap = if !on { tok::OFF } else if muted { tok::LABEL_DIM } else { tok::INK };
+        let cap = if !on { tok::off() } else if muted { tok::label_dim() } else { tok::ink() };
         // Izquierda y derecha, después del fader y el pan.
         let [left, right] = self.home.meters[i];
         if mix == MixView::Knobs {
@@ -1194,14 +1196,14 @@ impl App {
         }
         // El nivel se lee encendido; solo, una tecla que queda apretada.
         if on {
-            c.text(r.x + 4, r.y + r.h - 21, &db(ch.volume), tok::LIT);
+            c.text(r.x + 4, r.y + r.h - 21, &db(ch.volume), tok::lit());
         } else {
-            text(c, r.x + 4, r.y + r.h - 21, &db(ch.volume), tok::OFF);
+            text(c, r.x + 4, r.y + r.h - 21, &db(ch.volume), tok::off());
         }
         // Mute (azul) y solo (rojo): teclas que quedan apretadas.
-        for (b, label, down, lit) in [(mute_box(&r), "m", ch.mute, hue::AQUA), (solo_box(&r), "s", ch.solo, tok::ALERT)] {
+        for (b, label, down, lit) in [(mute_box(&r), "m", ch.mute, hue::aqua()), (solo_box(&r), "s", ch.solo, tok::alert())] {
             let dy = skin::key(c, b, down);
-            text(c, b.x + 4, b.y + dy, label, if down { lit } else { tok::LABEL_DIM });
+            text(c, b.x + 4, b.y + dy, label, if down { lit } else { tok::label_dim() });
         }
         if focus {
             focus_frame(c, r);
@@ -1211,12 +1213,12 @@ impl App {
     fn draw_master(&self, c: &mut Canvas, r: Rect, focus: bool) {
         skin::panel(c, r);
         skin::well(c, Rect { x: r.x + 2, y: r.y + 2, w: r.w - 4, h: 34 });
-        skin::led(c, Rect { x: r.x + 5, y: r.y + 5, w: 3, h: 28 }, Some(tok::INK));
-        text(c, r.x + 12, r.y + 3, "master", tok::INK);
+        skin::led(c, Rect { x: r.x + 5, y: r.y + 5, w: 3, h: 28 }, Some(tok::ink()));
+        text(c, r.x + 12, r.y + 3, "master", tok::ink());
         // Por qué salidas sale y, como en los canales, los tres puntos que abren su detalle.
-        text(c, r.x + 12, r.y + 18, &crate::setup::out_label(self.main_pair()).to_lowercase(), tok::LABEL_DIM);
+        text(c, r.x + 12, r.y + 18, &crate::setup::out_label(self.main_pair()).to_lowercase(), tok::label_dim());
         for k in 0..3 {
-            c.rect(r.x + r.w - 9, r.y + 11 + k * 6, 3, 3, tok::LABEL_DIM);
+            c.rect(r.x + r.w - 9, r.y + 11 + k * 6, 3, 3, tok::label_dim());
         }
         if self.home.mix == MixView::Collapsed {
             if focus {
@@ -1226,15 +1228,15 @@ impl App {
         }
         let (fy, fh) = fader_span(&r);
         let mw = r.w * 16 / 100;
-        text(c, r.x + r.w - 10 - mw * 2, r.y + 60, "l", tok::LABEL_DIM);
-        text_r(c, r.x + r.w - 8, r.y + 60, "r", tok::LABEL_DIM);
-        fader(c, r.x + r.w * 28 / 100, fy, fh, self.setup.main.volume as f32 / 127.0, 24, tok::INK);
+        text(c, r.x + r.w - 10 - mw * 2, r.y + 60, "l", tok::label_dim());
+        text_r(c, r.x + r.w - 8, r.y + 60, "r", tok::label_dim());
+        fader(c, r.x + r.w * 28 / 100, fy, fh, self.setup.main.volume as f32 / 127.0, 24, tok::ink());
         let [left, right] = self.home.meters[MASTER];
         meter(c, r.x + r.w - 10 - mw * 2, fy, mw, fh, left);
         meter(c, r.x + r.w - 8 - mw, fy, mw, fh, right);
-        c.text(r.x + 4, r.y + r.h - 21, &db(self.setup.main.volume), tok::LIT);
+        c.text(r.x + 4, r.y + r.h - 21, &db(self.setup.main.volume), tok::lit());
         if self.engine.status().peak() > 1.0 {
-            c.text(r.x + r.w - 6 - text_w("clip"), r.y + r.h - 21, "clip", tok::ALERT);
+            c.text(r.x + r.w - 6 - text_w("clip"), r.y + r.h - 21, "clip", tok::alert());
         }
         if focus {
             focus_frame(c, r);
@@ -1648,7 +1650,7 @@ impl App {
                         if let Some(muted) = midi
                             && tile_midi(&r).contains(e.x, e.y)
                         {
-                            // El cuadradito índigo calla todo el MIDI de la máquina.
+                            // El cuadradito violeta calla todo el MIDI de la máquina.
                             self.machines[i].set_midi_muted(!muted);
                             return;
                         }

@@ -151,11 +151,11 @@ impl App {
         let r = popup(z, w);
         // El BPM de la barra queda con el contorno del foco mientras la
         // ventanita está abierta.
-        skin::round_frame(c, z, 3, tok::FOCUS);
+        skin::round_frame(c, z, 3, tok::focus());
         sheet(c, r, t("tempo.title"));
         // El rango, en rojo si lo escrito se sale (al confirmar se recorta).
         let range = format!("{:.0}–{:.0}", TEMPO_RANGE.0, TEMPO_RANGE.1);
-        text_r(c, r.x + r.w - 12, r.y + 4, &range, if d.out_of_range() { tok::ALERT } else { tok::LABEL_DIM });
+        text_r(c, r.x + r.w - 12, r.y + 4, &range, if d.out_of_range() { tok::alert() } else { tok::label_dim() });
         // El número en grande, en su visor, alineado a la derecha de su lugar.
         let field = BpmField::width(SCALE);
         let (fx, fy) = (r.x + (r.w - field - LABEL_W) / 2, r.y + 28);
@@ -166,12 +166,12 @@ impl App {
         } else {
             d.draw(c, fx, fy, SCALE);
         }
-        text(c, fx + field + 18, fy + 16 * SCALE - 26, "bpm", tok::LABEL);
+        text(c, fx + field + 18, fy + 16 * SCALE - 26, "bpm", tok::label());
         for (k, (label, dir)) in nudge_keys(r).into_iter().zip([("nudge −", -1), ("nudge +", 1)]) {
-            key_label(c, k, label, self.nudge == dir, tok::FOCUS);
+            key_label(c, k, label, self.nudge == dir, tok::focus());
         }
         let hint = if d.typing() { "tempo.hint" } else { "tempo.hint_wheel" };
-        text(c, r.x + 12, r.y + r.h - 22, t(hint), tok::LABEL_DIM);
+        text(c, r.x + 12, r.y + r.h - 22, t(hint), tok::label_dim());
     }
 }
 

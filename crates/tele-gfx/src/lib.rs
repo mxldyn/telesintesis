@@ -12,6 +12,7 @@ mod canvas;
 pub mod font;
 mod grid;
 mod keys;
+pub mod palettes;
 pub mod skin;
 pub mod widgets;
 mod window;

@@ -1,5 +1,5 @@
 //! Vistas del host: mixer y matriz de ruteo MIDI. Son de texto, con los
-//! colores de la ventana: lo elegido en menta, lo encendido en verde, el mute en rojo.
+//! colores de la ventana: lo elegido en celeste, lo encendido en verde, el mute en rojo.
 
 use crate::setup::Route;
 use crate::{App, meter};
@@ -69,18 +69,18 @@ impl App {
         let inner = block.inner(area);
         frame.render_widget(block, area);
         let status = self.engine.status();
-        let mut lines = vec![Line::from(""), Line::from(format!("  {:NAME_W$} vol  {:24}  nivel", "canal", "")).fg(rgb(tok::LABEL_DIM))];
+        let mut lines = vec![Line::from(""), Line::from(format!("  {:NAME_W$} vol  {:24}  nivel", "canal", "")).fg(rgb(tok::label_dim()))];
         let row = |name: &str, vol: u8, mute: bool, peak: f64, selected: bool| {
-            let style = if selected { Style::new().fg(rgb(tok::LIT)).bold() } else { Style::new().fg(rgb(tok::LABEL)) };
+            let style = if selected { Style::new().fg(rgb(tok::lit())).bold() } else { Style::new().fg(rgb(tok::label())) };
             let cells = vol as usize * 24 / 127;
-            let bar_style = if mute { Style::new().fg(rgb(tok::OFF)) } else { Style::new().fg(rgb(tok::FOCUS)) };
+            let bar_style = if mute { Style::new().fg(rgb(tok::off())) } else { Style::new().fg(rgb(tok::focus())) };
             Line::from(vec![
                 Span::styled(format!("{} {} ", if selected { '▸' } else { ' ' }, short(name, NAME_W)), style),
                 Span::styled(format!("{vol:>3}  "), style),
                 Span::styled(format!("{}{}", "━".repeat(cells), "·".repeat(24 - cells)), bar_style),
                 Span::raw("  "),
                 meter(peak, 12),
-                Span::styled(if mute { "  mute" } else { "" }, Style::new().fg(rgb(tok::ALERT)).bold()),
+                Span::styled(if mute { "  mute" } else { "" }, Style::new().fg(rgb(tok::alert())).bold()),
             ])
         };
         for (i, c) in self.setup.channels.iter().enumerate() {
@@ -147,17 +147,17 @@ impl App {
         const COL: usize = 14;
         let mut header = vec![Span::raw(format!("  {:NAME_W$}", ""))];
         for (d, name) in self.names.destinations.iter().enumerate().filter(|(_, n)| !n.starts_with(crate::fleet::FREE)) {
-            let style = if d == self.route_cursor.1 { Style::new().fg(rgb(tok::LIT)).bold() } else { Style::new().fg(rgb(tok::LABEL_DIM)) };
+            let style = if d == self.route_cursor.1 { Style::new().fg(rgb(tok::lit())).bold() } else { Style::new().fg(rgb(tok::label_dim())) };
             header.push(Span::styled(format!(" {}", short(name, COL - 1)), style));
         }
         let mut lines = vec![Line::from(""), Line::from(header)];
         for (s, name) in self.names.sources.iter().enumerate().filter(|(_, n)| !n.starts_with(crate::fleet::FREE)) {
             let row_sel = s == self.route_cursor.0;
-            let style = if row_sel { Style::new().fg(rgb(tok::LIT)).bold() } else { Style::new().fg(rgb(tok::LABEL)) };
+            let style = if row_sel { Style::new().fg(rgb(tok::lit())).bold() } else { Style::new().fg(rgb(tok::label())) };
             let mut spans = vec![Span::styled(format!("{} {}", if row_sel { '▸' } else { ' ' }, short(name, NAME_W)), style)];
             for d in (0..self.names.destinations.len()).filter(|&d| !self.names.destinations[d].starts_with(crate::fleet::FREE)) {
                 let on = self.route_on(s, d);
-                let mut st = if on { Style::new().fg(rgb(tok::GO)).bold() } else { Style::new().fg(rgb(tok::OFF)) };
+                let mut st = if on { Style::new().fg(rgb(tok::go())).bold() } else { Style::new().fg(rgb(tok::off())) };
                 if (s, d) == self.route_cursor {
                     st = st.add_modifier(Modifier::REVERSED);
                 }
@@ -171,7 +171,7 @@ impl App {
         lines.push(Line::from(""));
         lines.push(
             Line::from("  teletrack: notas en canales 1-8 disparan las pistas 1-8; m1-m8 mandan por su chan · teledrumz: canal 10 (gm) · telefemme: canal 11 = pista elegida · teletaur: canal 12.")
-                .fg(rgb(tok::LABEL_DIM)),
+                .fg(rgb(tok::label_dim())),
         );
         frame.render_widget(Paragraph::new(lines), inner);
     }

@@ -1,10 +1,10 @@
 //! La configuración general del programa: qué interfaz de audio se usa para
 //! salir y para entrar, a qué frecuencia de muestreo, por dónde va la
 //! escucha (CUE) y el MIDI clock: a qué puertos sale el del composer, de
-//! cuál se recibe y si el transporte lo sigue. No es del proyecto: vale para todos y vive en
-//! `~/.telesintesis/config.toml`. Se cambia en la hoja que abre el botón
-//! CONFIG de la barra de arriba, y cada cambio se aplica y se guarda en el
-//! momento.
+//! cuál se recibe y si el transporte lo sigue; y la paleta de colores. No es
+//! del proyecto: vale para todos y vive en `~/.telesintesis/config.toml`. Se
+//! cambia en la hoja que abre el botón CONFIG de la barra de arriba, y cada
+//! cambio se aplica y se guarda en el momento.
 
 use crate::App;
 use crate::home::{Rect, text, text_r, text_w};
@@ -13,6 +13,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tele_engine::{AudioConfig, AudioDevices, Engine, EngineCmd};
+use tele_gfx::palettes::{self, PALETTES};
 use tele_gfx::skin::{self, tok};
 use tele_gfx::{Canvas, MouseEvent, MouseKind};
 use tele_ui::i18n::t;
@@ -109,6 +110,10 @@ pub(crate) struct MidiPrefs {
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub(crate) struct Config {
+    /// La paleta de colores, por su nombre (vacío: la de fábrica). Va primera:
+    /// en TOML, lo suelto se escribe antes que las secciones.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) palette: String,
     pub(crate) audio: AudioPrefs,
     pub(crate) cue: Cue,
     #[serde(skip_serializing_if = "Metro::is_default")]
@@ -186,6 +191,8 @@ pub(crate) enum Sec {
     Buffer,
     CueOut,
     CueLevel,
+    /// La paleta de colores de la interfaz.
+    Palette,
     ClockOut,
     ClockIn,
     Sync,
@@ -196,15 +203,30 @@ pub(crate) enum Sec {
     Vst,
 }
 
-const ORDER: [Sec; 12] =
-    [Sec::Output, Sec::Input, Sec::Rate, Sec::Buffer, Sec::CueOut, Sec::CueLevel, Sec::ClockOut, Sec::ClockIn, Sec::Sync, Sec::MetroOut, Sec::MetroLevel, Sec::Vst];
+const ORDER: [Sec; 13] = [
+    Sec::Output,
+    Sec::Input,
+    Sec::Rate,
+    Sec::Buffer,
+    Sec::CueOut,
+    Sec::CueLevel,
+    Sec::Palette,
+    Sec::ClockOut,
+    Sec::ClockIn,
+    Sec::Sync,
+    Sec::MetroOut,
+    Sec::MetroLevel,
+    Sec::Vst,
+];
 /// Las opciones de la parte de VST, en orden.
 const VST_SYSTEM: usize = 0;
 const VST_CUSTOM: usize = 1;
 const VST_BROWSE: usize = 2;
 const VST_RESCAN: usize = 3;
-/// Las partes de la columna de audio (las primeras de [`ORDER`]).
-const AUDIO_SECS: usize = 6;
+/// Las partes de la columna de la izquierda (las primeras de [`ORDER`]).
+const LEFT_SECS: usize = 7;
+/// El ancho de la muestra de una paleta.
+const SWATCH_W: i32 = 62;
 /// Las partes que son listas, en el orden de `top` y de `Zones::lists`.
 const LISTS: [Sec; 4] = [Sec::Output, Sec::Input, Sec::ClockOut, Sec::ClockIn];
 /// Filas a la vista de cada lista de interfaces (con más, la lista corre).
@@ -288,12 +310,14 @@ struct Zones {
     /// Dónde empieza la columna de MIDI.
     split: i32,
     /// y del título de cada parte, en el orden de [`ORDER`].
-    labels: [i32; 12],
+    labels: [i32; 13],
     lists: [Rect; 4],
     rates: Vec<Rect>,
     buffers: Vec<Rect>,
     cue_outs: Vec<Rect>,
     level: Rect,
+    /// Una muestra por paleta, en el orden de [`PALETTES`].
+    palettes: Vec<Rect>,
     syncs: Vec<Rect>,
     /// Debajo de INT / EXT, qué hace lo elegido.
     sync_note_y: i32,
@@ -361,7 +385,7 @@ fn zones(w: i32, rows: [usize; 4], rates: &[u32], pairs: usize) -> Zones {
     let pw = 1160.min(w - 32);
     let x = (w - pw) / 2;
     let cw = pw / 2;
-    let mut labels = [0; 12];
+    let mut labels = [0; 13];
     let mut lists = [Rect::default(); 4];
     // Audio, a la izquierda.
     let mut y = 40 + 34;
@@ -384,32 +408,46 @@ fn zones(w: i32, rows: [usize; 4], rates: &[u32], pairs: usize) -> Zones {
     let cue_outs = chips_wrapped(x + 16, chip_row(4, 0), x + cw - 12, &pair_labels);
     let extra = cue_outs.last().map_or(0, |b| b.y - cue_outs[0].y);
     let level = Rect { x: x + 16, y: chip_row(5, extra), w: 127 * LEVEL_PX, h: CHIP_H };
+    let py = chip_row(6, 0);
+    let palettes = (0..PALETTES.len() as i32).map(|k| Rect { x: x + 16 + k * (SWATCH_W + 6), y: py, w: SWATCH_W, h: CHIP_H }).collect();
     // MIDI, a la derecha.
     let split = x + cw;
     let mut ry = 40 + 34;
-    for (k, label) in [(2, 6), (3, 7)] {
+    for (k, label) in [(2, 7), (3, 8)] {
         labels[label] = ry;
         lists[k] = Rect { x: split + 12, y: ry + 20, w: pw - cw - 24, h: rows[k].clamp(1, LIST_ROWS) as i32 * ROW_H };
         ry += 20 + lists[k].h + 16;
     }
-    labels[8] = ry;
+    labels[9] = ry;
     let syncs = chips(split + 16, ry + 22, &sync_labels());
     let sync_note_y = ry + 22 + CHIP_H + 8;
     ry = sync_note_y + 18 + 16;
     // El metrónomo: por dónde sale y su nivel.
-    labels[9] = ry;
+    labels[10] = ry;
     let metro_outs = chips(split + 16, ry + 22, &metro_labels());
     ry += 22 + CHIP_H + 16;
-    labels[10] = ry;
+    labels[11] = ry;
     let metro_level = Rect { x: split + 16, y: ry + 22, w: 127 * LEVEL_PX, h: CHIP_H };
     ry += 22 + CHIP_H + 16;
     // Los VST: dónde se buscan y el botón de volver a escanear.
-    labels[11] = ry;
+    labels[12] = ry;
     let vst = chips(split + 16, ry + 22, &vst_labels());
     let vst_note_y = ry + 22 + CHIP_H + 8;
     ry = vst_note_y + 36 + 12;
     let notice_y = y.max(ry);
-    Zones { r: Rect { x, y: 40, w: pw, h: notice_y + 88 - 40 }, split, labels, lists, rates, buffers, cue_outs, level, syncs, sync_note_y, metro_outs, metro_level, vst, vst_note_y, notice_y }
+    Zones { r: Rect { x, y: 40, w: pw, h: notice_y + 88 - 40 }, split, labels, lists, rates, buffers, cue_outs, level, palettes, syncs, sync_note_y, metro_outs, metro_level, vst, vst_note_y, notice_y }
+}
+
+/// La muestra de una paleta: su cara, con lo encendido, lo MIDI y los loops
+/// en su pantalla. La puesta, con un contorno de tinta.
+fn draw_swatch(c: &mut Canvas, r: Rect, p: &palettes::Palette, worn: bool) {
+    skin::round_fill(c, r, 3, p.panel);
+    let glass = Rect { x: r.x + 6, y: r.y + 5, w: r.w - 12, h: r.h - 10 };
+    c.rect(glass.x, glass.y, glass.w, glass.h, p.screen);
+    for (k, (color, w)) in [(p.lit, 20), (p.indigo, 10), (p.coral, 6)].into_iter().enumerate() {
+        c.rect(glass.x + 4 + [0, 23, 36][k], glass.y + 3, w, 4, color);
+    }
+    skin::round_frame(c, r, 3, if worn { tok::ink() } else { tok::edge() });
 }
 
 /// Un texto recortado a lo que entra en `w` píxeles.
@@ -444,6 +482,7 @@ impl App {
             Sec::Buffer => tele_engine::BUFFER_SIZES.len() + 1,
             Sec::CueOut => self.out_pairs(),
             Sec::CueLevel => 1,
+            Sec::Palette => PALETTES.len(),
             Sec::ClockOut => s.list_len(2),
             Sec::ClockIn => s.list_len(3),
             Sec::Sync => 3,
@@ -469,6 +508,7 @@ impl App {
             },
             Sec::CueOut => Some(self.cue_pair()),
             Sec::CueLevel => Some(0),
+            Sec::Palette => PALETTES.iter().position(|p| p == palettes::now()),
             // Varios a la vez: se ven con [`Self::config_checked`].
             Sec::ClockOut => s.midi_outs.iter().position(|p| self.config.midi.clock_out.contains(p)),
             Sec::ClockIn => match &self.config.midi.clock_in {
@@ -546,6 +586,15 @@ impl App {
         }
     }
 
+    /// Pone una paleta: se ve en el próximo cuadro.
+    fn set_palette(&mut self, s: &mut ConfigSheet, i: usize) {
+        palettes::wear(&PALETTES[i]);
+        self.config.palette = PALETTES[i].id.to_string();
+        if let Err(e) = self.save_config() {
+            s.notice = format!("{}: {e}", t("save.error"));
+        }
+    }
+
     /// El nivel de una de las dos barras, y cómo se pone.
     fn config_level(&self, sec: Sec) -> i32 {
         (if sec == Sec::MetroLevel { self.config.metronome.level } else { self.config.cue.level }) as i32
@@ -578,6 +627,7 @@ impl App {
             Sec::Buffer => audio.buffer = i.checked_sub(1).map(|k| tele_engine::BUFFER_SIZES[k]),
             Sec::CueOut => return self.set_cue(s, Cue { out: i as u8 + 1, ..self.config.cue }),
             Sec::CueLevel | Sec::MetroLevel => return,
+            Sec::Palette => return self.set_palette(s, i),
             Sec::MetroOut => return self.set_metro(s, Metro { out: if i == 1 { MetroOut::Main } else { MetroOut::Cue }, ..self.config.metronome }),
             Sec::ClockOut | Sec::ClockIn | Sec::Sync => return self.config_midi(s, sec, i),
             Sec::Vst => return self.config_vst(s, i),
@@ -700,6 +750,8 @@ impl App {
                     self.config_choose(&mut s, Sec::Buffer, i);
                 } else if let Some(i) = z.cue_outs.iter().position(|r| on(*r)) {
                     self.config_choose(&mut s, Sec::CueOut, i);
+                } else if let Some(i) = z.palettes.iter().position(|r| on(*r)) {
+                    self.config_choose(&mut s, Sec::Palette, i);
                 } else if let Some(i) = z.syncs.iter().position(|r| on(*r)) {
                     self.config_choose(&mut s, Sec::Sync, i);
                 } else if let Some(i) = z.metro_outs.iter().position(|r| on(*r)) {
@@ -729,9 +781,9 @@ impl App {
         let z = self.config_zones(s, c.w as i32);
         let r = z.r;
         sheet(c, r, t("config.title"));
-        text_r(c, r.x + r.w - 12, r.y + 4, t("config.close"), tok::LABEL_DIM);
+        text_r(c, r.x + r.w - 12, r.y + 4, t("config.close"), tok::label_dim());
 
-        c.rect(z.split, r.y + 30, 1, r.h - 30 - 96, skin::RULE);
+        c.rect(z.split, r.y + 30, 1, r.h - 30 - 96, skin::rule());
         let titles = [
             "config.output",
             "config.input",
@@ -739,6 +791,7 @@ impl App {
             "config.buffer",
             "config.cue_out",
             "config.cue_level",
+            "config.palette",
             "config.clock_out",
             "config.clock_in",
             "config.sync",
@@ -748,8 +801,8 @@ impl App {
         ];
         // La leyenda de cada parte; la del foco, en tinta.
         for (i, key) in titles.into_iter().enumerate() {
-            let x = if i < AUDIO_SECS { r.x + 16 } else { z.split + 16 };
-            text(c, x, z.labels[i], t(key), if s.focus.0 == ORDER[i] { tok::INK } else { tok::LABEL_DIM });
+            let x = if i < LEFT_SECS { r.x + 16 } else { z.split + 16 };
+            text(c, x, z.labels[i], t(key), if s.focus.0 == ORDER[i] { tok::ink() } else { tok::label_dim() });
         }
 
         // Las listas, cada una en su visor: interfaces de audio y puertos MIDI.
@@ -759,7 +812,7 @@ impl App {
                 skin::screen(c, Rect { x: area.x - 1, y: area.y - 1, w: area.w + 2, h: area.h + 2 });
             }
             if len == 0 {
-                text(c, area.x + 10, area.y + 1, t("config.no_ports"), if area.h > 0 { glass(0.35) } else { tok::OFF });
+                text(c, area.x + 10, area.y + 1, t("config.no_ports"), if area.h > 0 { glass(0.35) } else { tok::off() });
             }
             for (row, i) in (s.top[k]..len).take(LIST_ROWS).enumerate() {
                 let y = area.y + row as i32 * ROW_H;
@@ -776,14 +829,14 @@ impl App {
                 // casillas en vez de redondeles.
                 mark(c, area.x + 10, y + 1, chosen, sec == Sec::ClockOut);
                 let name = fit(&name, area.w - 40 - note.map_or(0, |n| text_w(n) + 16));
-                text(c, area.x + 30, y + 1, &name, if chosen { tok::LIT } else { ink });
+                text(c, area.x + 30, y + 1, &name, if chosen { tok::lit() } else { ink });
                 if let Some(note) = note {
                     text_r(c, area.x + area.w - 10, y + 1, note, glass(0.4));
                 }
             }
             if len > LIST_ROWS {
                 let range = format!("{}–{} / {len}", s.top[k] + 1, (s.top[k] + LIST_ROWS).min(len));
-                text_r(c, area.x + area.w, z.labels[ORDER.iter().position(|o| *o == sec).unwrap_or(0)], &range, tok::LABEL_DIM);
+                text_r(c, area.x + area.w, z.labels[ORDER.iter().position(|o| *o == sec).unwrap_or(0)], &range, tok::label_dim());
             }
         }
 
@@ -801,7 +854,7 @@ impl App {
         for (sec, rects, labels) in chip_rows {
             let selected = self.config_selected(s, sec);
             for (i, (b, label)) in rects.iter().zip(&labels).enumerate() {
-                skin::chip_label(c, *b, label, selected == Some(i), tok::LIT);
+                skin::chip_label(c, *b, label, selected == Some(i), tok::lit());
                 if s.focus == (sec, i) {
                     focus_ring(c, *b);
                 }
@@ -815,25 +868,38 @@ impl App {
         }
         // Sin frecuencias que ofrecer, se muestra la que hay.
         if s.rates.is_empty() {
-            readout(c, r.x + 16, z.labels[2] + 23, &rate_label(self.engine.sample_rate as u32).to_lowercase(), tok::LIT);
+            readout(c, r.x + 16, z.labels[2] + 23, &rate_label(self.engine.sample_rate as u32).to_lowercase(), tok::lit());
         }
 
         // Nivel de la escucha y del metrónomo: un fader acostado, con la marca
         // de la unidad en 100, y el valor en su visor.
-        let tick = skin::mix(tok::PANEL, tok::LABEL, 0.25);
+        let tick = skin::mix(tok::panel(), tok::label(), 0.25);
         for (sec, b) in [(Sec::CueLevel, z.level), (Sec::MetroLevel, z.metro_level)] {
             let level = self.config_level(sec);
             for k in (0..=127).step_by(25) {
-                c.rect(b.x + k * LEVEL_PX, b.y + 1, 1, 4, if k == 100 { tok::FOCUS } else { tick });
+                c.rect(b.x + k * LEVEL_PX, b.y + 1, 1, 4, if k == 100 { tok::focus() } else { tick });
             }
             skin::slot(c, b.x - 3, b.y + 9, b.w + 6, 4);
             c.rect(b.x, b.y + 10, level * LEVEL_PX, 2, glass(0.6));
-            skin::fader_cap(c, b.x + level * LEVEL_PX, b.y + 11, 11, 16, true, if s.drag == Some(sec) { tok::LIT } else { tok::INK });
+            skin::fader_cap(c, b.x + level * LEVEL_PX, b.y + 11, 11, 16, true, if s.drag == Some(sec) { tok::lit() } else { tok::ink() });
             if s.focus.0 == sec {
                 focus_ring(c, Rect { x: b.x - 6, y: b.y, w: b.w + 12, h: b.h + 1 });
             }
-            readout(c, b.x + b.w + 16, b.y + 2, &level.to_string(), tok::LIT);
+            readout(c, b.x + b.w + 16, b.y + 2, &level.to_string(), tok::lit());
         }
+        // Las paletas: una muestra de cada una, y arriba el nombre de la que
+        // tiene el foco (o de la puesta).
+        for (i, (b, p)) in z.palettes.iter().zip(&PALETTES).enumerate() {
+            draw_swatch(c, *b, p, p == palettes::now());
+            if s.focus == (Sec::Palette, i) {
+                focus_ring(c, *b);
+            }
+        }
+        let named = if s.focus.0 == Sec::Palette { &PALETTES[s.focus.1.min(PALETTES.len() - 1)] } else { palettes::now() };
+        if let (Some(at), Some(last)) = (ORDER.iter().position(|o| *o == Sec::Palette), z.palettes.last()) {
+            text_r(c, last.x + last.w, z.labels[at], t(named.name), if named == palettes::now() { tok::lit() } else { tok::label_dim() });
+        }
+
         // Los VST: dos interruptores (prendidos, encendidos), elegir la carpeta
         // (apagado si no se usa una propia) y volver a escanear. Debajo, la
         // carpeta elegida y lo que encontró el último escaneo.
@@ -842,9 +908,9 @@ impl App {
             let lit = self.config_checked(s, Sec::Vst, i) || (i == VST_RESCAN && self.vst.scanning());
             if i == VST_BROWSE && !prefs.custom {
                 skin::chip(c, *b, false);
-                text(c, b.x + 8, b.y, &label, tok::OFF);
+                text(c, b.x + 8, b.y, &label, tok::off());
             } else {
-                skin::chip_label(c, *b, &label, lit, tok::LIT);
+                skin::chip_label(c, *b, &label, lit, tok::lit());
             }
             if s.focus == (Sec::Vst, i) {
                 focus_ring(c, *b);
@@ -852,27 +918,27 @@ impl App {
         }
         let room = r.x + r.w - z.split - 32;
         let folder = prefs.folder.clone().unwrap_or_else(|| t("vst.no_folder").to_string());
-        text(c, z.split + 16, z.vst_note_y, &fit(&folder, room), if prefs.custom && prefs.folder.is_some() { tok::LABEL } else { tok::LABEL_DIM });
-        text(c, z.split + 16, z.vst_note_y + 18, &fit(&self.vst.status(), room), if self.vst.scanning() { tok::LIT } else { tok::LABEL_DIM });
+        text(c, z.split + 16, z.vst_note_y, &fit(&folder, room), if prefs.custom && prefs.folder.is_some() { tok::label() } else { tok::label_dim() });
+        text(c, z.split + 16, z.vst_note_y + 18, &fit(&self.vst.status(), room), if self.vst.scanning() { tok::lit() } else { tok::label_dim() });
 
         // Al lado de CUE / MAIN: cómo se prende.
         if let Some(last) = z.metro_outs.last() {
             let x = last.x + last.w + 12;
-            text(c, x, last.y + 2, &fit(t("config.metro_note"), r.x + r.w - x - 16), tok::LABEL_DIM);
+            text(c, x, last.y + 2, &fit(t("config.metro_note"), r.x + r.w - x - 16), tok::label_dim());
         }
         let note = match (self.config.midi.link, self.config.midi.sync) {
             (true, _) => format!("link · {} {} · {}", self.engine.status().peers(), t("config.link_peers"), t("config.sync_link")),
             (_, true) => t("config.sync_ext").to_string(),
             _ => t("config.sync_int").to_string(),
         };
-        text(c, z.split + 16, z.sync_note_y, &fit(&note, r.x + r.w - z.split - 32), tok::LABEL_DIM);
+        text(c, z.split + 16, z.sync_note_y, &fit(&note, r.x + r.w - z.split - 32), tok::label_dim());
 
         // Hasta dos avisos, uno por renglón.
         for (i, note) in s.notice.split(" · ").filter(|n| !n.is_empty()).take(2).enumerate() {
-            text(c, r.x + 16, z.notice_y + i as i32 * 18, &fit(note, r.w - 32), tok::ALERT);
+            text(c, r.x + 16, z.notice_y + i as i32 * 18, &fit(note, r.w - 32), tok::alert());
         }
-        text(c, r.x + 16, z.notice_y + 42, &fit(&format!("{} ~/.telesintesis/config.toml", t("config.global")), r.w - 32), tok::LABEL_DIM);
-        text(c, r.x + 16, z.notice_y + 62, &fit(t("config.hint"), r.w - 32), tok::LABEL_DIM);
+        text(c, r.x + 16, z.notice_y + 42, &fit(&format!("{} ~/.telesintesis/config.toml", t("config.global")), r.w - 32), tok::label_dim());
+        text(c, r.x + 16, z.notice_y + 62, &fit(t("config.hint"), r.w - 32), tok::label_dim());
     }
 
     /// Par físico (0 = el principal) por el que sale la escucha: el elegido,
@@ -915,6 +981,7 @@ mod tests {
         assert_eq!(Config::load_from(&file), Config::default());
         assert_eq!(Config::default().cue, Cue { out: 1, level: 100 });
         let config = Config {
+            palette: "paper".into(),
             audio: AudioPrefs { output: Some("Scarlett 2i4 USB".into()), input: None, sample_rate: Some(44_100), buffer: Some(512) },
             cue: Cue { out: 2, level: 90 },
             metronome: Metro { on: true, out: MetroOut::Main, level: 70 },
@@ -926,9 +993,12 @@ mod tests {
         // Sin entrada no se escribe nada: al leer vuelve a ser «ninguna».
         assert!(!std::fs::read_to_string(&file).unwrap().contains("input ="));
         assert!(std::fs::read_to_string(&file).unwrap().contains("out = \"main\""));
+        // La paleta de fábrica no se escribe.
+        assert!(std::fs::read_to_string(&file).unwrap().starts_with("palette = \"paper\""));
         // Sin nada de MIDI elegido no se escribe la sección; ni la del metrónomo, si está como viene.
         Config::default().save_to(&file).unwrap();
         assert!(!std::fs::read_to_string(&file).unwrap().contains("[midi]"));
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("palette"));
         assert!(!std::fs::read_to_string(&file).unwrap().contains("[metronome]"));
         assert!(!std::fs::read_to_string(&file).unwrap().contains("[vst]"), "los VST como vienen (carpetas del sistema) no se escriben");
         assert_eq!(Config::default().metronome, Metro { on: false, out: MetroOut::Cue, level: 100 });
@@ -951,8 +1021,8 @@ mod tests {
         for (rows, pairs) in [([1, 1, 0, 1], 1), ([3, 4, 2, 3], 2), ([20, 20, 20, 20], 4), ([2, 2, 2, 2], 11), ([2, 2, 2, 2], 16)] {
             let z = zones(1200, rows, &tele_engine::SAMPLE_RATES, pairs);
             // Cada columna, de arriba hacia abajo.
-            assert!(z.labels[..AUDIO_SECS].windows(2).all(|w| w[0] < w[1]) && z.labels[AUDIO_SECS..].windows(2).all(|w| w[0] < w[1]));
-            for (k, label) in [(0, 0), (1, 1), (2, 6), (3, 7)] {
+            assert!(z.labels[..LEFT_SECS].windows(2).all(|w| w[0] < w[1]) && z.labels[LEFT_SECS..].windows(2).all(|w| w[0] < w[1]));
+            for (k, label) in [(0, 0), (1, 1), (2, 7), (3, 8)] {
                 assert_eq!(z.lists[k].h, rows[k].clamp(if k < 2 { 0 } else { 1 }, LIST_ROWS) as i32 * ROW_H);
                 assert!(z.lists[k].y > z.labels[label] && z.lists[k].y + z.lists[k].h < z.labels[label + 1]);
             }
@@ -965,6 +1035,9 @@ mod tests {
             assert!(z.cue_outs.iter().all(|b| b.x + b.w < z.split && b.y + b.h < z.level.y));
             assert!(z.buffers.last().is_some_and(|b| b.x + b.w < z.split) && z.level.y > z.labels[5] && z.notice_y > z.level.y + z.level.h && z.notice_y > z.sync_note_y + 16);
             assert!(z.r.y + z.r.h <= 800 - 8 && z.notice_y + 62 + 16 < z.r.y + z.r.h);
+            // Las muestras de las paletas, debajo del nivel de escucha y en su columna.
+            assert!(z.palettes.len() == PALETTES.len() && z.palettes[0].y > z.level.y + z.level.h && z.notice_y > z.palettes[0].y + CHIP_H);
+            assert!(z.palettes.last().is_some_and(|b| b.x + b.w < z.split - 8));
             // El metrónomo, debajo del clock del transporte y arriba de los avisos.
             assert!(z.metro_outs.len() == 2 && z.metro_outs[0].y > z.sync_note_y + 16 && z.metro_outs[0].x > z.split);
             assert!(z.metro_level.y > z.metro_outs[0].y + z.metro_outs[0].h && z.notice_y > z.metro_level.y + z.metro_level.h);

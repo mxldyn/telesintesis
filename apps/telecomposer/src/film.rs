@@ -368,14 +368,14 @@ impl Set<'_> {
         let ty = y + (STRIP as i32 - 32) / 2;
         let mut x = 28;
         if !self.step.is_empty() {
-            x = text_big(c, x, ty, &self.step, 2, tok::LIT) + 24;
+            x = text_big(c, x, ty, &self.step, 2, tok::lit()) + 24;
         }
-        text_big(c, x, ty, &self.caption, 2, tok::INK);
+        text_big(c, x, ty, &self.caption, 2, tok::ink());
         if let Some((label, _)) = &self.cap {
             let tw = text_w(label) * 2;
             let r = Rect { x: w - 28 - tw - 36, y: y + 12, w: tw + 36, h: STRIP as i32 - 24 };
             skin::key(c, r, false);
-            text_big(c, r.x + 18, ty, label, 2, tok::LIT);
+            text_big(c, r.x + 18, ty, label, 2, tok::lit());
         }
     }
 }
@@ -420,7 +420,7 @@ const ARROW: [&str; 17] = [
 ];
 
 fn arrow(c: &mut Canvas, x: i32, y: i32, pressed: bool) {
-    let fill = if pressed { tok::LIT } else { tok::INK };
+    let fill = if pressed { tok::lit() } else { tok::ink() };
     for pass in 0..2 {
         for (dy, row) in ARROW.iter().enumerate() {
             for (dx, ch) in row.chars().enumerate().filter(|(_, ch)| *ch != ' ') {
@@ -428,7 +428,7 @@ fn arrow(c: &mut Canvas, x: i32, y: i32, pressed: bool) {
                 if pass == 0 {
                     skin::shade(c, px + 3, py + 4, 2, 2, 0, 0.45);
                 } else {
-                    c.rect(px, py, 2, 2, if ch == '#' { tok::GROOVE } else { fill });
+                    c.rect(px, py, 2, 2, if ch == '#' { tok::groove() } else { fill });
                 }
             }
         }
@@ -441,7 +441,7 @@ fn ring(c: &mut Canvas, cx: f32, cy: f32, r: f32, alpha: f32) {
     for dy in -reach..=reach {
         for dx in -reach..=reach {
             let off = ((dx as f32).hypot(dy as f32) - r).abs();
-            c.blend(cx as i32 + dx, cy as i32 + dy, tok::LIT, (2.0 - off).clamp(0.0, 1.0) * alpha);
+            c.blend(cx as i32 + dx, cy as i32 + dy, tok::lit(), (2.0 - off).clamp(0.0, 1.0) * alpha);
         }
     }
 }

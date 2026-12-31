@@ -29,7 +29,7 @@ telesintesis quiere quedarse con lo mejor de los dos mundos:
 
 **Proyectos legibles.** Un proyecto es un archivo `.teleproj` en TOML: se puede abrir con un editor, comparar entre versiones y guardar en git.
 
-**Se ve como lo que es.** Un panel azul petróleo, teclas grandes, pantallas encendidas y cables que cuelgan. Lo que se puede hacer está a la vista, y casi todo tiene su tecla.
+**Se ve como lo que es.** Un panel gris grafito, teclas grandes, pantallas encendidas y cables que cuelgan. Lo que se puede hacer está a la vista, y casi todo tiene su tecla.
 
 **Escrito en Rust.** Por la seguridad en el código de tiempo real y porque el mismo programa se compila para macOS, Linux y Windows.
 

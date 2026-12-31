@@ -553,7 +553,7 @@ impl MachineUi for VstUi {
         // Los botones.
         let y = b.y + 7;
         let mut x = b.x + 8;
-        for (label, hit, on, color) in [("open", Hit::Open, open, tok::LIT), ("assign", Hit::Assign, assign, tok::ALERT), ("save", Hit::Save, self.naming.is_some(), tok::LIT)] {
+        for (label, hit, on, color) in [("open", Hit::Open, open, tok::lit()), ("assign", Hit::Assign, assign, tok::alert()), ("save", Hit::Save, self.naming.is_some(), tok::lit())] {
             let r = Rect { x, y, w: text_w(label) + 12, h: 18 };
             skin::chip_label(c, r, label, on, color);
             self.hits.push((r, hit));
@@ -565,15 +565,15 @@ impl MachineUi for VstUi {
         let room = ((pb.w - 22) / 8).max(1) as usize;
         match &self.naming {
             Some(name) => {
-                skin::round_frame(c, pb, 2, tok::FOCUS);
+                skin::round_frame(c, pb, 2, tok::focus());
                 let shown: String = name.chars().rev().take(room).collect::<Vec<_>>().into_iter().rev().collect();
-                text(c, pb.x + 6, pb.y + 1, &format!("{shown}_"), tok::LIT);
+                text(c, pb.x + 6, pb.y + 1, &format!("{shown}_"), tok::lit());
             }
             None => {
                 let name = if self.preset.is_empty() { "preset —".to_string() } else { self.preset.to_lowercase() };
                 let shown: String = name.chars().take(room).collect();
-                text(c, pb.x + 6, pb.y + 1, &shown, if self.preset.is_empty() { tok::OFF } else { tok::LIT });
-                text_r(c, pb.x + pb.w - 6, pb.y + 1, "▾", tok::OFF);
+                text(c, pb.x + 6, pb.y + 1, &shown, if self.preset.is_empty() { tok::off() } else { tok::lit() });
+                text_r(c, pb.x + pb.w - 6, pb.y + 1, "▾", tok::off());
                 self.hits.push((pb, Hit::Preset));
             }
         }
@@ -581,7 +581,7 @@ impl MachineUi for VstUi {
         // Segunda fila, el MIDI: de dónde recibe y por qué canal, cada uno
         // con su desplegable.
         let my = y + 25;
-        text(c, b.x + 10, my + 1, "midi in", tok::LABEL);
+        text(c, b.x + 10, my + 1, "midi in", tok::label());
         let on: Vec<&str> = self.sources.iter().filter(|s| s.1).map(|s| s.0.as_str()).collect();
         let from = match on.as_slice() {
             [] => "—".to_string(),
@@ -590,12 +590,12 @@ impl MachineUi for VstUi {
         };
         let sb = Rect { x: b.x + 10 + text_w("midi in") + 8, y: my, w: 208, h: 18 };
         let cb = Rect { x: b.x + b.w - 8 - 64, y: my, w: 64, h: 18 };
-        text_r(c, cb.x - 8, my + 1, "ch", tok::LABEL);
+        text_r(c, cb.x - 8, my + 1, "ch", tok::label());
         for (r, label, hit, lit) in [(sb, from, Hit::Source, !on.is_empty()), (cb, if self.channel == 0 { "all".to_string() } else { format!("{:02}", self.channel) }, Hit::Channel, true)] {
             skin::screen(c, r);
             let shown: String = label.chars().take(((r.w - 22) / 8).max(1) as usize).collect();
-            text(c, r.x + 6, r.y + 1, &shown, if lit { tok::LIT } else { tok::OFF });
-            text_r(c, r.x + r.w - 6, r.y + 1, "▾", tok::OFF);
+            text(c, r.x + 6, r.y + 1, &shown, if lit { tok::lit() } else { tok::off() });
+            text_r(c, r.x + r.w - 6, r.y + 1, "▾", tok::off());
             self.hits.push((r, hit));
         }
         // Las perillas: seis arriba y tres abajo.
@@ -606,31 +606,31 @@ impl MachineUi for VstUi {
             let cx = zone.x + zone.w / 2;
             let (sel, dragged) = (self.sel == i, self.drag.is_some_and(|d| d.0 == i));
             if sel {
-                skin::round_frame(c, zone, 3, if assign { tok::ALERT } else if armed.is_some() { tok::LIT } else { tok::FOCUS });
+                skin::round_frame(c, zone, 3, if assign { tok::alert() } else if armed.is_some() { tok::lit() } else { tok::focus() });
             }
             let room = ((zone.w - 4) / 8).max(1) as usize;
             let label: String = k.name.to_lowercase().chars().take(room).collect();
-            text_c(c, cx, zone.y + 2, &label, if dragged { tok::LIT } else if sel { tok::INK } else { tok::LABEL });
+            text_c(c, cx, zone.y + 2, &label, if dragged { tok::lit() } else if sel { tok::ink() } else { tok::label() });
             // Con A o B apretada, la que tiene algo fijado de ese lado va en
             // rojo, como un p-lock de teletrack; sin apretar, una luz apenas
             // dice que tiene algo fijado de algún lado.
             let set = armed.is_some_and(|side| k.sides[side as usize].is_some());
-            let (ring, pointer) = if set { (tok::ALERT, tok::ALERT) } else if dragged { (io.color, tok::LIT) } else { (io.color, tok::INK) };
+            let (ring, pointer) = if set { (tok::alert(), tok::alert()) } else if dragged { (io.color, tok::lit()) } else { (io.color, tok::ink()) };
             skin::knob(c, cx, zone.y + 20 + KNOB_R, KNOB_R, self.knob_value(i), ring, pointer);
             if armed.is_none() && k.locked() {
-                skin::led(c, Rect { x: cx + KNOB_R + 3, y: zone.y + 22, w: 7, h: 7 }, Some(tok::LABEL_DIM));
+                skin::led(c, Rect { x: cx + KNOB_R + 3, y: zone.y + 22, w: 7, h: 7 }, Some(tok::label_dim()));
             }
             let value = Rect { x: zone.x + 2, y: zone.y + 56, w: zone.w - 4, h: 18 };
             match self.typing.as_ref().filter(|t| t.0 == i) {
                 Some((_, typed)) => {
                     skin::screen(c, value);
-                    skin::round_frame(c, value, 2, tok::FOCUS);
+                    skin::round_frame(c, value, 2, tok::focus());
                     let shown: String = typed.chars().rev().take(room.saturating_sub(1)).collect::<Vec<_>>().into_iter().rev().collect();
-                    text_c(c, cx, value.y + 2, &format!("{shown}_"), tok::LIT);
+                    text_c(c, cx, value.y + 2, &format!("{shown}_"), tok::lit());
                 }
                 None => {
                     let shown: String = self.plugin.as_ref().map(|p| p.text(k.param as usize)).unwrap_or_default().to_lowercase().chars().take(room).collect();
-                    text_c(c, cx, value.y + 2, &shown, if set { tok::ALERT } else { tok::LIT });
+                    text_c(c, cx, value.y + 2, &shown, if set { tok::alert() } else { tok::lit() });
                 }
             }
             self.hits.push((zone, Hit::Knob(i)));
@@ -641,18 +641,18 @@ impl MachineUi for VstUi {
         for (r, label, side) in [(Rect { x: rx, y: ry + 14, w: 30, h: 36 }, 'A', false), (Rect { x: rx + 158, y: ry + 14, w: 30, h: 36 }, 'B', true)] {
             let on = armed == Some(side);
             let dy = skin::key(c, r, on);
-            letter(c, r.cx() - 6, r.y + 5 + dy, label, if on { tok::LIT } else { tok::INK });
+            letter(c, r.cx() - 6, r.y + 5 + dy, label, if on { tok::lit() } else { tok::ink() });
             self.hits.push((r, Hit::Side(side)));
         }
         let x = Rect { x: rx + 34, y: ry, w: 120, h: 56 };
         let (lo, hi) = xfade_span(x);
-        let tick = skin::mix(tok::PANEL, tok::LABEL, 0.25);
+        let tick = skin::mix(tok::panel(), tok::label(), 0.25);
         for k in 0..=10 {
-            c.rect(lo + k * (hi - lo) / 10, x.y + 4, 1, if k % 5 == 0 { 10 } else { 6 }, if k % 5 == 0 { tok::FOCUS } else { tick });
+            c.rect(lo + k * (hi - lo) / 10, x.y + 4, 1, if k % 5 == 0 { 10 } else { 6 }, if k % 5 == 0 { tok::focus() } else { tick });
         }
         skin::slot(c, lo - 8, x.y + x.h / 2 + 6, hi - lo + 17, 4);
         let kx = lo + (self.xfade as i32 * (hi - lo)) / 127;
-        skin::fader_cap(c, kx, x.y + 18 + (x.h - 22) / 2, 15, x.h - 22, true, if self.xfade_drag { tok::LIT } else { tok::INK });
+        skin::fader_cap(c, kx, x.y + 18 + (x.h - 22) / 2, 15, x.h - 22, true, if self.xfade_drag { tok::lit() } else { tok::ink() });
         self.hits.push((x, Hit::Xfade));
         // Lo que haya que decir: donde no hay perillas o, si están todas las
         // filas, en el renglón de abajo.
@@ -681,7 +681,7 @@ impl MachineUi for VstUi {
             };
             let room = (wide / 8).max(1) as usize;
             let lines: Vec<String> = message.chars().collect::<Vec<_>>().chunks(room).map(|l| l.iter().collect()).collect();
-            let color = if self.error.is_some() || assign { tok::ALERT } else if armed.is_some() { tok::LIT } else { tok::OFF };
+            let color = if self.error.is_some() || assign { tok::alert() } else if armed.is_some() { tok::lit() } else { tok::off() };
             for (k, line) in lines.iter().take(most).enumerate() {
                 text(c, b.x + 12, y0 + k as i32 * 16, line.trim_start(), color);
             }
@@ -694,13 +694,13 @@ impl MachineUi for VstUi {
                 skin::sheet(c, sheet);
                 skin::screen(c, Rect { x: sheet.x + 3, y: sheet.y + 3, w: sheet.w - 6, h: sheet.h - 6 });
                 if self.sources.is_empty() {
-                    text(c, sheet.x + 10, sheet.y + 5, "—", tok::OFF);
+                    text(c, sheet.x + 10, sheet.y + 5, "—", tok::off());
                 }
                 for (k, (name, on)) in self.sources.iter().enumerate() {
                     let row = Rect { x: sheet.x + 4, y: sheet.y + 4 + k as i32 * LIST_ROW, w: sheet.w - 8, h: LIST_ROW - 2 };
-                    skin::led(c, Rect { x: row.x + 6, y: row.y + 5, w: 7, h: 7 }, on.then_some(tok::GO));
+                    skin::led(c, Rect { x: row.x + 6, y: row.y + 5, w: 7, h: 7 }, on.then_some(tok::go()));
                     let shown: String = name.to_lowercase().chars().take(((row.w - 30) / 8).max(1) as usize).collect();
-                    text(c, row.x + 22, row.y + 1, &shown, if *on { tok::LIT } else { tok::LABEL });
+                    text(c, row.x + 22, row.y + 1, &shown, if *on { tok::lit() } else { tok::label() });
                     self.hits.push((row, Hit::SourcePick(k)));
                 }
             }
@@ -717,9 +717,9 @@ impl MachineUi for VstUi {
                     };
                     let on = ch == self.channel;
                     if on {
-                        skin::round_frame(c, row, 2, tok::FOCUS);
+                        skin::round_frame(c, row, 2, tok::focus());
                     }
-                    text_c(c, row.x + row.w / 2, row.y + 1, &if ch == 0 { "all".to_string() } else { format!("{ch:02}") }, if on { tok::LIT } else { tok::LABEL });
+                    text_c(c, row.x + row.w / 2, row.y + 1, &if ch == 0 { "all".to_string() } else { format!("{ch:02}") }, if on { tok::lit() } else { tok::label() });
                     self.hits.push((row, Hit::ChannelPick(ch)));
                 }
             }
@@ -732,14 +732,14 @@ impl MachineUi for VstUi {
             skin::sheet(c, sheet);
             skin::screen(c, Rect { x: sheet.x + 3, y: sheet.y + 3, w: sheet.w - 6, h: sheet.h - 6 });
             if names.is_empty() {
-                text(c, sheet.x + 10, sheet.y + 5, t("vst.no_presets"), tok::OFF);
+                text(c, sheet.x + 10, sheet.y + 5, t("vst.no_presets"), tok::off());
             }
             for (k, name) in names.iter().enumerate() {
                 let row = Rect { x: sheet.x + 4, y: sheet.y + 4 + k as i32 * LIST_ROW, w: sheet.w - 8, h: LIST_ROW - 2 };
                 // Adelante, su número de programa.
-                text(c, row.x + 6, row.y + 1, &format!("{:02}", k + 1), tok::OFF);
+                text(c, row.x + 6, row.y + 1, &format!("{:02}", k + 1), tok::off());
                 let shown: String = name.to_lowercase().chars().take(room.saturating_sub(3)).collect();
-                text(c, row.x + 30, row.y + 1, &shown, if *name == self.preset { tok::LIT } else { tok::LABEL });
+                text(c, row.x + 30, row.y + 1, &shown, if *name == self.preset { tok::lit() } else { tok::label() });
                 self.hits.push((row, Hit::PresetPick(k)));
             }
         }

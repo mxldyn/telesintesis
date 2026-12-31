@@ -169,7 +169,7 @@ impl<S: Screen> Runner<S> {
         let (Some(w), Some(h)) = (NonZeroU32::new(pw as u32), NonZeroU32::new(ph as u32)) else { return Ok(()) };
         surface.resize(w, h)?;
         let mut buffer = surface.buffer_mut()?;
-        blit_scaled(&self.canvas, &mut buffer, pw, ph, palette::BORDER);
+        blit_scaled(&self.canvas, &mut buffer, pw, ph, palette::border());
         buffer.present()?;
         Ok(())
     }

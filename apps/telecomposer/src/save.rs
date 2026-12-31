@@ -407,7 +407,7 @@ impl App {
         let (open, save, save_as, config) = header_zones(c.w as i32);
         for (z, label, down) in [(open, "open.button", false), (save, "save.button", false), (save_as, "save.as_button", false), (config, "config.button", self.config_sheet.is_some())] {
             let dy = skin::key(c, Rect { x: z.x, y: z.y - 2, w: z.w, h: z.h + 3 }, down);
-            text_c(c, z.x + z.w / 2, z.y - 1 + dy, t(label), if down { tok::INK } else { tok::LABEL });
+            text_c(c, z.x + z.w / 2, z.y - 1 + dy, t(label), if down { tok::ink() } else { tok::label() });
         }
     }
 
@@ -420,10 +420,10 @@ impl App {
                 // En la línea de abajo del todo, sobre la ayuda (arriba tapaba
                 // las barras de las máquinas): un visor con el aviso encendido.
                 let (w, y) = (c.w as i32, c.h as i32 - 20);
-                c.rect(0, y, w, 20, tok::FRAME);
+                c.rect(0, y, w, 20, tok::frame());
                 skin::screen(c, Rect { x: 4, y: y + 1, w: w - 8, h: 17 });
                 let shown: String = msg.chars().take(((w - 24) / 8).max(1) as usize).collect();
-                c.text(12, y + 2, &shown, tok::LIT);
+                c.text(12, y + 2, &shown, tok::lit());
             }
         }
         if self.view == crate::View::Machine {
@@ -454,11 +454,11 @@ impl App {
             let label = if e.folder { format!("{}/", e.name) } else { e.name.clone() };
             let label: String = label.chars().take(((z.list.w - 24) / 8).max(4) as usize).collect();
             // Las carpetas, que es por donde se anda, más encendidas.
-            text(c, z.list.x + 10, y + 1, &label, if e.folder { ink } else { skin::mix(tok::SCREEN, ink, 0.6) });
+            text(c, z.list.x + 10, y + 1, &label, if e.folder { ink } else { skin::mix(tok::screen(), ink, 0.6) });
         }
         if d.entries.len() > ROWS {
             let range = format!("{}–{} / {}", d.top + 1, (d.top + ROWS).min(d.entries.len()), d.entries.len());
-            text_r(c, r.x + r.w - 12, r.y + 4, &range, tok::LABEL_DIM);
+            text_r(c, r.x + r.w - 12, r.y + 4, &range, tok::label_dim());
         }
         // Carpeta nueva: una tecla, o el campo mientras se escribe el nombre.
         match &d.new_folder {
@@ -466,20 +466,20 @@ impl App {
                 skin::screen(c, z.folder);
                 focus_ring(c, z.folder);
                 let shown = tail(name, z.folder.w - 24 - text_w(t("save.folder_keys")) - 16);
-                c.text(z.folder.x + 8, z.folder.y + 2, &shown, tok::LIT);
-                c.rect(z.folder.x + 8 + text_w(&shown) + 1, z.folder.y + 3, 2, 14, tok::LIT);
+                c.text(z.folder.x + 8, z.folder.y + 2, &shown, tok::lit());
+                c.rect(z.folder.x + 8 + text_w(&shown) + 1, z.folder.y + 3, 2, 14, tok::lit());
                 text_r(c, z.folder.x + z.folder.w - 8, z.folder.y + 2, t("save.folder_keys"), glass(0.4));
             }
             None => {
                 let label = t("save.new_folder");
                 let bw = text_w(label) + 16;
-                skin::chip_label(c, Rect { x: z.folder.x, y: z.folder.y, w: bw, h: 19 }, label, false, tok::LIT);
+                skin::chip_label(c, Rect { x: z.folder.x, y: z.folder.y, w: bw, h: 19 }, label, false, tok::lit());
                 // Y al lado, subir a la carpeta anterior.
                 let (ux, uw) = (up_x(&z), text_w(t("save.up")) + 16);
-                skin::chip_label(c, Rect { x: ux, y: z.folder.y, w: uw, h: 19 }, t("save.up"), false, tok::LIT);
+                skin::chip_label(c, Rect { x: ux, y: z.folder.y, w: uw, h: 19 }, t("save.up"), false, tok::lit());
                 let bw = ux + uw - z.folder.x;
                 if !d.error.is_empty() {
-                    text(c, z.folder.x + bw + 12, z.folder.y + 1, &tail(&d.error, z.folder.w - bw - 12), tok::ALERT);
+                    text(c, z.folder.x + bw + 12, z.folder.y + 1, &tail(&d.error, z.folder.w - bw - 12), tok::alert());
                 }
             }
         }
@@ -491,23 +491,23 @@ impl App {
             focus_ring(c, field);
         }
         let shown = tail(&d.name, field.w - 24);
-        c.text(field.x + 8, field.y + 4, &shown, tok::LIT);
+        c.text(field.x + 8, field.y + 4, &shown, tok::lit());
         if naming {
-            c.rect(field.x + 8 + text_w(&shown) + 1, field.y + 4, 2, 16, tok::LIT);
+            c.rect(field.x + 8 + text_w(&shown) + 1, field.y + 4, 2, 16, tok::lit());
         }
-        text(c, r.x + 12, field.y + 27, &format!("→ {}", tail(&d.file().to_string_lossy(), r.w - 48)), tok::LABEL_DIM);
+        text(c, r.x + 12, field.y + 27, &format!("→ {}", tail(&d.file().to_string_lossy(), r.w - 48)), tok::label_dim());
         // Copiar samples: una llave.
         let on = d.focus == Focus::Collect && d.new_folder.is_none();
         let sw = Rect { x: z.collect.x, y: z.collect.y, w: 22, h: 16 };
-        skin::switch(c, sw, d.collect, tok::LIT);
+        skin::switch(c, sw, d.collect, tok::lit());
         if on {
             focus_ring(c, sw);
         }
-        text(c, sw.x + 30, sw.y, t("save.collect"), if on { tok::INK } else { tok::LABEL });
-        text(c, sw.x + 30, sw.y + 18, t("save.collect_hint"), tok::LABEL_DIM);
+        text(c, sw.x + 30, sw.y, t("save.collect"), if on { tok::ink() } else { tok::label() });
+        text(c, sw.x + 30, sw.y + 18, t("save.collect_hint"), tok::label_dim());
         // Las ayudas (un clic ahí cancela) y la tecla de guardar.
-        text(c, z.cancel.x, z.cancel.y + 3, t("save.cancel"), tok::LABEL_DIM);
-        key_label(c, z.confirm, t("save.confirm"), false, tok::INK);
+        text(c, z.cancel.x, z.cancel.y + 3, t("save.cancel"), tok::label_dim());
+        key_label(c, z.confirm, t("save.confirm"), false, tok::ink());
     }
 }
 
@@ -518,7 +518,7 @@ impl App {
 pub(crate) fn sheet(c: &mut Canvas, r: Rect, title: &str) {
     skin::sheet(c, r);
     skin::panel(c, Rect { x: r.x + 3, y: r.y + 23, w: r.w - 6, h: r.h - 26 });
-    skin::spaced(c, r.x + 12, r.y + 4, title, 1, tok::INK);
+    skin::spaced(c, r.x + 12, r.y + 4, title, 1, tok::ink());
 }
 
 /// Una tecla con su leyenda centrada. Trabada (`on`) queda apretada y la
@@ -526,17 +526,17 @@ pub(crate) fn sheet(c: &mut Canvas, r: Rect, title: &str) {
 /// la tecla que confirma).
 pub(crate) fn key_label(c: &mut Canvas, r: Rect, label: &str, on: bool, lit: u32) {
     let dy = skin::key(c, r, on);
-    text_c(c, r.cx(), r.y + (r.h - 16) / 2 - 1 + dy, label, if on || lit == tok::INK { lit } else { tok::LABEL });
+    text_c(c, r.cx(), r.y + (r.h - 16) / 2 - 1 + dy, label, if on || lit == tok::ink() { lit } else { tok::label() });
 }
 
 /// El contorno del foco, pegado a una pieza chica (una tecla, un visor).
 pub(crate) fn focus_ring(c: &mut Canvas, r: Rect) {
-    skin::round_frame(c, Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 3, tok::FOCUS);
+    skin::round_frame(c, Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 3, tok::focus());
 }
 
 /// Un tono del visor: su color, más o menos encendido.
 pub(crate) fn glass(alpha: f32) -> u32 {
-    skin::mix(tok::SCREEN, tok::LIT, alpha)
+    skin::glass(alpha)
 }
 
 /// Un visor chico, del ancho de lo que muestra, con el valor encendido de
@@ -558,7 +558,7 @@ pub(crate) fn mark(c: &mut Canvas, x: i32, y: i32, chosen: bool, many: bool) {
         (false, false) => "○",
     };
     if chosen {
-        c.text(x, y, glyph, tok::GO);
+        c.text(x, y, glyph, tok::go());
     } else {
         text(c, x, y, glyph, glass(0.35));
     }

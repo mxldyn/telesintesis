@@ -88,7 +88,7 @@ const BLINK: u8 = 13;
 
 /// El color de un pad en la paleta del aparato (encendido, a media luz),
 /// en el orden de `tele_ui::PAD_COLORS`.
-const PALETTE: [(u8, u8); 12] = [(29, 30), (5, 6), (13, 14), (17, 18), (21, 22), (33, 34), (37, 38), (45, 46), (49, 50), (53, 54), (57, 58), (3, 1)];
+const PALETTE: [(u8, u8); 12] = [(36, 38), (5, 6), (13, 14), (17, 18), (21, 22), (33, 34), (37, 38), (45, 46), (49, 50), (53, 54), (57, 58), (3, 1)];
 
 /// El mensaje que lo pone en un modo: 0x40 el genérico (como arranca), 0x41
 /// el que deja las luces al programa.
@@ -442,7 +442,7 @@ mod tests {
         let pad = |color, light| pad_light(SurfacePad { color, light });
         assert_eq!(pad(1, PadLight::Off), (0, 0, 0));
         assert_eq!((pad(1, PadLight::Dim), pad(1, PadLight::On)), ((6, 0, 0), (5, 0, 0)));
-        assert_eq!((pad(0, PadLight::Playing), pad(6, PadLight::Queued)), ((30, PULSE, 29), (0, BLINK, 37)));
+        assert_eq!((pad(0, PadLight::Playing), pad(6, PadLight::Queued)), ((38, PULSE, 36), (0, BLINK, 37)));
         assert_eq!(PALETTE.len(), tele_ui::PAD_COLORS.len());
     }
 

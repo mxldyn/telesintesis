@@ -284,19 +284,19 @@ impl App {
             let (n, max) = (label.chars().count(), chars(z.list.w - 24));
             let label: String = if n > max { format!("…{}", label.chars().skip(n + 1 - max).collect::<String>()) } else { label };
             // Los proyectos, que es lo que se busca, más encendidos.
-            text(c, z.list.x + 10, y + 1, &label, if e.folder { skin::mix(tok::SCREEN, ink, 0.6) } else { ink });
+            text(c, z.list.x + 10, y + 1, &label, if e.folder { skin::mix(tok::screen(), ink, 0.6) } else { ink });
         }
         if d.entries.len() > ROWS {
-            text_r(c, r.x + r.w - 12, r.y + 4, &format!("{}–{} / {}", d.top + 1, (d.top + ROWS).min(d.entries.len()), d.entries.len()), tok::LABEL_DIM);
+            text_r(c, r.x + r.w - 12, r.y + 4, &format!("{}–{} / {}", d.top + 1, (d.top + ROWS).min(d.entries.len()), d.entries.len()), tok::label_dim());
         }
         // Subir de carpeta (apagada en la lista de últimos proyectos), y esa
         // lista: su tecla queda apretada mientras se la ve.
         let dy = skin::chip(c, z.up, false);
-        text(c, z.up.x + 8, z.up.y + 1 + dy, t("save.up"), if d.show_recent { tok::OFF } else { tok::LABEL });
-        skin::chip_label(c, z.recent, t("open.recent"), d.show_recent, tok::LIT);
+        text(c, z.up.x + 8, z.up.y + 1 + dy, t("save.up"), if d.show_recent { tok::off() } else { tok::label() });
+        skin::chip_label(c, z.recent, t("open.recent"), d.show_recent, tok::lit());
         // Las ayudas (un clic ahí cancela) y la tecla de abrir.
-        text(c, z.cancel.x, z.cancel.y + 3, t("open.cancel"), tok::LABEL_DIM);
-        key_label(c, z.confirm, t("open.confirm"), false, tok::INK);
+        text(c, z.cancel.x, z.cancel.y + 3, t("open.cancel"), tok::label_dim());
+        key_label(c, z.confirm, t("open.confirm"), false, tok::ink());
     }
 }
 
