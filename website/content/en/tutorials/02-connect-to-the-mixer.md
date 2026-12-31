@@ -43,7 +43,7 @@ Take the plug to input **02** of the mixer and let go. The cable stays plugged i
 
 - **Remove it:** pull the plug at the input end and drop it in mid-air. Or put the pointer over the jack and press `⌫`.
 - **Move it:** pull the plug and drop it on another input.
-- **One input, one cable:** if you plug something in where there was already a cable, the new one replaces it.
+- **One audio input, one cable:** if you plug something in where there was already a cable, the new one replaces it.
 
 > **Tip:** everything can be undone with `⌘Z`, cables included.
 

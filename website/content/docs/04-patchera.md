@@ -44,11 +44,12 @@ El cable sale de un color al azar, cuelga y se balancea un rato hasta quedarse q
 - **Tirá de la ficha que está en la entrada** y soltala en cualquier lado. O llevala a otra entrada, para mudarla.
 - `⌫` con el ratón sobre un jack le saca **todos** sus cables.
 
-## Una entrada, un cable
+## Cuántos cables entran en un jack
 
 La regla que ordena todo:
 
-- A una **entrada** llega un solo cable, de audio o de MIDI. Si enchufás otro, reemplaza al que estaba.
+- A una **entrada de audio** llega un solo cable. Si enchufás otro, reemplaza al que estaba.
+- A una **entrada MIDI** pueden llegar varios, por ejemplo dos teletracks a la misma interfaz, y lo que traen se mezcla. Al tirar de la ficha sale el último que enchufaste.
 - Una **salida** puede ir a varias entradas.
 
 > **Nota:** la entrada de un canal acá es la misma «entrada» de [su detalle en el mixer](/es/docs/mixer). Lo que cambiás en un lado se ve en el otro.

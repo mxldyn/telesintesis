@@ -43,7 +43,7 @@ Llevá la ficha hasta la entrada **02** del mixer y soltá. El cable queda enchu
 
 - **Sacarlo:** tirá de la ficha del lado de la entrada y soltala en el aire. O poné el cursor sobre el jack y apretá `⌫`.
 - **Cambiarlo de lugar:** tirá de la ficha y soltala en otra entrada.
-- **Una entrada, un cable:** si enchufás algo donde ya había un cable, el nuevo lo reemplaza.
+- **Una entrada de audio, un cable:** si enchufás algo donde ya había un cable, el nuevo lo reemplaza.
 
 > **Idea:** todo se deshace con `⌘Z`, también los cables.
 

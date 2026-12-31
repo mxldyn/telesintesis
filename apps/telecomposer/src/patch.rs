@@ -1,7 +1,8 @@
 //! La patchera (shift-tab): un panel por máquina, por externa y uno del
 //! mixer, con sus jacks de audio y sus conectores MIDI, y los cables que van
 //! de una salida a una entrada. Un cable se tiende arrastrando de un jack al
-//! otro, y se saca tirando de la ficha que está en la entrada.
+//! otro, y se saca tirando de la ficha que está en la entrada. A una entrada
+//! MIDI pueden llegar varios.
 //!
 //! No guarda nada propio: los cables de audio son la entrada de cada canal
 //! (`setup.channels[..].input`) y los de MIDI las rutas (`setup.routes`).
@@ -230,6 +231,13 @@ fn cable_key(from: &Jack, to: &Jack) -> String {
         (Jack::ChanOut(ch), Jack::DeviceOut(k)) => format!("o:{}>out {}", if *ch == MASTER { "main".to_string() } else { format!("ch {}", ch + 1) }, k + 1),
         _ => String::new(),
     }
+}
+
+/// Suma la ruta MIDI de `from` a `to`, sin sacar las que ya llegan a `to`.
+/// La que estaba queda última: es la que sale primero al tirar de la entrada.
+fn plug_midi(routes: &mut Vec<Route>, from: &str, to: &str) {
+    routes.retain(|r| !(r.from == from && r.to == to));
+    routes.push(Route { from: from.into(), to: to.into() });
 }
 
 /// El color que le toca a un cable que no tiene uno guardado: siempre el mismo.
@@ -560,8 +568,9 @@ impl App {
         self.setup.cables.retain(|k, _| keys.contains(k));
     }
 
-    /// Tiende un cable de `out` a `inp`. Una entrada tiene lugar para un
-    /// solo cable: el que estaba se va.
+    /// Tiende un cable de `out` a `inp`. Una entrada de audio tiene lugar
+    /// para un solo cable: el que estaba se va. A una de MIDI pueden llegar
+    /// varios, y lo que traen se mezcla.
     fn patch_connect(&mut self, out: &Jack, inp: &Jack, color: u8) {
         let out_jack = out;
         // Lo que estaba guardado para esa entrada (o esa salida del mixer)
@@ -582,9 +591,7 @@ impl App {
                 self.push_routing(*ch);
             }
             (Jack::MidiOut(from), Jack::MidiIn(to)) => {
-                // Lo mismo una entrada MIDI: un jack, una ficha.
-                self.setup.routes.retain(|r| r.to != *to);
-                self.setup.routes.push(Route { from: from.clone(), to: to.clone() });
+                plug_midi(&mut self.setup.routes, from, to);
                 self.setup.cables.insert(cable_key(out, inp), color);
                 self.prune_colors();
                 self.sync_routes();
@@ -892,6 +899,17 @@ mod tests {
         let (audio, ch) = (Jack::AudioOut("teletrack:3".into()), Jack::AudioIn(2));
         assert!(audio.fits(&ch) && !audio.fits(&other) && !audio.fits(&Jack::AudioOut("vst".into())) && !ch.fits(&Jack::AudioIn(3)));
         assert_eq!((cable_key(&audio, &ch).as_str(), cable_key(&out, &other).as_str()), ("a:teletrack:3>ch 3", "m:teletrack>vst"));
+    }
+
+    #[test]
+    fn a_midi_input_takes_several_cables_and_the_same_one_only_once() {
+        let mut routes = Vec::new();
+        for from in ["teletrack", "teletrack-2", "teletrack"] {
+            plug_midi(&mut routes, from, "Scarlett");
+        }
+        plug_midi(&mut routes, "teletrack", "vst");
+        let got: Vec<_> = routes.iter().map(|r| (r.from.as_str(), r.to.as_str())).collect();
+        assert_eq!(got, [("teletrack-2", "Scarlett"), ("teletrack", "Scarlett"), ("teletrack", "vst")]);
     }
 
     #[test]

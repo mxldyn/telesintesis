@@ -44,11 +44,12 @@ The cable comes out in a random colour, hangs and swings for a moment until it s
 - **Pull the plug that's in the input** and drop it anywhere. Or take it to another input, to move it.
 - `⌫` with the mouse over a jack removes **all** its cables.
 
-## One input, one cable
+## How many cables a jack takes
 
 The rule that keeps everything in order:
 
-- An **input** takes a single cable, audio or MIDI. Plug in another and it replaces the one that was there.
+- An **audio input** takes a single cable. Plug in another and it replaces the one that was there.
+- A **MIDI input** can take several, for example two teletracks into the same interface, and what they bring is mixed. Pulling the plug takes out the last one you plugged in.
 - An **output** can go to several inputs.
 
 > **Note:** a channel's input here is the same "input" as in [its detail in the mixer](/docs/mixer). What you change in one place shows in the other.

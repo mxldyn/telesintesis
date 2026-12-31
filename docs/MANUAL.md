@@ -608,8 +608,10 @@ de cinco contactos, de MIDI.
   El color se guarda en el proyecto.
 - **Sacarlo**: tirar de la ficha que está en la entrada y soltarla en cualquier lado (o llevarla a otra
   entrada). `⌫` con el ratón sobre un jack le saca todos sus cables.
-- **Una entrada, un cable** (de audio o MIDI): el nuevo reemplaza al que estaba. Una salida puede ir a
-  varias entradas. Es lo mismo que la entrada del canal: lo que se cambia acá se ve allá.
+- **Una entrada de audio, un cable**: el nuevo reemplaza al que estaba. **A una entrada MIDI pueden llegar varios**
+  (por ejemplo, dos teletracks a la misma interfaz) y todo lo que traen se mezcla; si las dos usan los mismos canales,
+  el aparato recibe las notas y los programas de ambas. Al tirar de la ficha sale el último que se enchufó, y `⌫` los
+  saca a todos. Una salida puede ir a varias entradas. Es lo mismo que la entrada del canal: lo que se cambia acá se ve allá.
 - **teletrack** tiene una salida por pista de audio (`T1`…`T8`) además de `MAIN`. Una pista enchufada a un
   canal **deja de sonar por `MAIN`**: sale sólo por su canal, con su volumen, pan y efectos de pista, para
   no oírse dos veces. Al desenchufarla vuelve a `MAIN`.

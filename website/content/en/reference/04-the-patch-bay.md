@@ -12,8 +12,10 @@ five-pin ones are MIDI.
   The colour is saved in the project.
 - **Pulling it out**: pull the plug that is in the input and drop it anywhere (or take it to another
   input). `⌫` with the mouse over a jack pulls out all of its cables.
-- **One input, one cable** (audio or MIDI): the new one replaces the one that was there. An output can go to
-  several inputs. It is the same thing as the channel's input: what is changed here shows there.
+- **One audio input, one cable**: the new one replaces the one that was there. **A MIDI input can take several**
+  (for example, two teletracks into the same interface) and everything they bring is mixed; if both use the same
+  channels, the device receives the notes and programs of both. Pulling the plug takes out the last one plugged in, and
+  `⌫` removes them all. An output can go to several inputs. It is the same thing as the channel's input: what is changed here shows there.
 - **teletrack** has one output per audio track (`T1`…`T8`) besides `MAIN`. A track plugged into a
   channel **stops sounding through `MAIN`**: it comes out only through its channel, with its track volume, pan and effects, so
   that it is not heard twice. When unplugged it returns to `MAIN`.
