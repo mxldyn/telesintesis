@@ -24,7 +24,9 @@
 //!
 //! De la máquina elegida (lo que ella saque a una superficie; teletrack:
 //! sus patterns, sus ocho perillas y su crossfader):
-//! - la grilla de 8 × 5 pads, y las flechas de BANK SELECT para correrla;
+//! - la grilla de 8 × 5 pads, y las flechas de BANK SELECT para correrla.
+//!   Con su detalle abierto (y no en la vista de conjunto), la grilla es la
+//!   secuencia de la pista elegida: se ve y se edita;
 //! - CLIP STOP 1-8: sus botones de disparo (teletrack: los slices de la
 //!   pista elegida; ← → pasan a los ocho siguientes) y STOP ALL CLIPS, que
 //!   detiene lo disparado;
@@ -199,11 +201,19 @@ impl App {
         }
     }
 
+    /// Si la grilla muestra la secuencia de la máquina: sólo en su detalle,
+    /// y no en su vista de conjunto, donde los pads son sus patterns.
+    fn apc_steps(&self) -> bool {
+        let m = self.apc_machine().and_then(|i| self.machines.get(i));
+        self.view == View::Machine && m.is_some_and(|m| !m.surface_overview_on() && !m.surface_steps(COLS, ROWS).is_empty())
+    }
+
     /// Un mensaje del aparato.
     pub(crate) fn apc_input(&mut self, msg: MidiMsg) {
         let [_, number, value] = msg.data;
         let channel = msg.channel().unwrap_or(0) as usize;
         let machine = self.apc_machine();
+        let steps = self.apc_steps();
         if number == SHIFT && matches!(msg.kind(), 0x80 | 0x90) {
             self.apc.shift = msg.is_note_on();
         } else if matches!(number, NUDGE_MINUS | NUDGE_PLUS) && matches!(msg.kind(), 0x80 | 0x90) {
@@ -295,13 +305,13 @@ impl App {
                         _ => (1, 0),
                     };
                     if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
-                        m.surface_scroll(dx, dy, COLS, ROWS);
+                        if steps { m.surface_steps_scroll(dx, dy, COLS, ROWS) } else { m.surface_scroll(dx, dy, COLS, ROWS) }
                     }
                 }
                 note if (note as usize) < PADS => {
                     let (col, row) = (note as usize % COLS, ROWS - 1 - note as usize / COLS);
                     if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
-                        m.surface_pad(col, row, COLS, ROWS);
+                        if steps { m.surface_steps_pad(col, row, COLS, ROWS) } else { m.surface_pad(col, row, COLS, ROWS) }
                     }
                 }
                 _ => {}
@@ -413,7 +423,8 @@ impl App {
                 }
             }
         }
-        let mut pads = machine.map(|m| m.surface_pads(COLS, ROWS)).unwrap_or_default();
+        let steps = self.apc_steps();
+        let mut pads = machine.map(|m| if steps { m.surface_steps(COLS, ROWS) } else { m.surface_pads(COLS, ROWS) }).unwrap_or_default();
         pads.resize(PADS, SurfacePad::default());
         Lights { keys, pads: pads.into_iter().map(pad_light).collect() }
     }

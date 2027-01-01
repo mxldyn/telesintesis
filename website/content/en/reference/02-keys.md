@@ -394,20 +394,48 @@ goes out through the CUE output: the physical pair and the level are chosen in t
 | `z` + step | accent |
 | `m` · `p`/`l` + step · `c`/`v` | mute · pattern / length · copy / paste |
 
-**telefemme** (same keys for steps and p-locks; `n` switches to tracks 9–16)
+**telefemme** (four-operator FM synthesiser, 16 tracks and 16 voices)
 
-| Page | Parameters |
+| Key | Action |
 |---|---|
-| OSC | ALGO (8 algorithms, with a diagram), RAT1–RAT4 (ratio of each operator), DTUN, FDBK (feedback of op 4) |
-| MOD | LEV1–LEV4 (modulation index, or volume if the operator is a carrier), MATK MDEC MEND (modulator envelope) |
-| FILT | TYPE (LP/HP/BP), FREQ, RESO, FENV (± octaves), FATK, FDEC |
-| AMP | ATK DEC SUS REL, VOL, PAN |
-| LFO | speed, depth, destination (PITCH MOD FREQ VOL PAN) and shape, × 2 |
-| NOTE | NOTE (`PgUp`/`PgDn` = octave), VEL, LEN (in steps), COND (ALWAYS, 12–88 %, 1:2 … 4:4) |
-| FX | DRV (saturation), BITS, SRR (sample rate reduction) |
+| `←` `→` · `⌥←` `⌥→` | track · step with the cursor |
+| `Shift-Enter` · `j` | adds or removes the step's trig · lock trig (only changes parameters, no note) |
+| `k` | holds the step for p-locks: the knobs write on it, and the notes you play stay on it. `k` or `Esc` lets go |
+| `↑` `↓` (with `Shift`, by 8) | moves the last knob touched |
+| `⌫` | removes that knob's lock on the step; if there is none, empties the step |
+| `v` | STEP / ROLL / ALL view |
+| `[` `]` · `f` | page · follow what is playing |
+| `{` `}` · `Tab` | previous / next pattern · PATTERNS view |
+| `l` | presets (`⌫` on one of your own deletes it, after asking) |
+| `m` · `e` · `g` | mute the track · FILL · record |
+| `Enter` | the sequence goes back to the start |
+| `1`…`0`, and with `⇪` also `q w r t y i o` · `,` `.` | play notes (white and black keys) · octave |
+| `⌥⇧←` `⌥⇧→` | shifts the track's trigs by one step |
+| `⌘C` `⌘V` | copies and pastes the step, the chosen notes in the roll or, in PATTERNS, the pattern |
 
-Each trig can p-lock any of them: `Shift`+step, go to NOTE and choose the note and
-the condition (◇ in the grid = trig with a condition). `b` plays the track.
+With the mouse: a click on a step adds or removes it and dragging paints; `⌘`-click only selects it; `⌥`-click auditions it;
+`Shift`-click adds a lock trig. Knobs are dragged (with `⌘`, finely), turn with the wheel, and a double click takes them back to
+their factory value (or removes the lock). The points of the envelopes, the filter and the algorithm can be dragged.
+
+- **Engine** (FM TONE): `c`, `a`, `b1` and `b2` are the ratios of the operators; A modulates with its envelope (ENV A) and
+  group B with its own (ENV B). Eight algorithms; in the drawing, the filled boxes are what you hear at outputs X and Y, and the
+  orange loop is the operator that feeds back. `harm` adds harmonics (negative, to C; positive, to A and B1), `dtun` detunes A
+  and B2, `mix x-y` blends the two outputs. `2/2` shows the offsets, the key tracking and the envelope delays.
+- **Filter**: `multi` (from low-pass to high-pass with `type`) or `lp4`, its envelope, and before or after it (`b-w pre` /
+  `post`) a band set with `base` and `wdth`. **Amp**: `adsr` or `ahd`. **Fx**: overdrive, bits and sample rate.
+- **LFO**: three per track, to any parameter of the sound; `bpm` ties them to the tempo.
+- **Sends**: the machine's own delay, reverb and chorus, one of each for the whole pattern (`edit`). Each track sends its share.
+- **Patterns**: 128 (A01–H16), each with its 16 sounds, up to 128 steps, and length and speed per track
+  (`per track`; `master` is how often they all start over). `change` says when the requested pattern comes in.
+- **Trigs**: up to eight notes per step, each with its velocity, length and microtiming; condition (FILL, PRE, NEI, 1ST, LST, A:B;
+  another click inverts it), probability and retrig.
+- **Presets**: 26 from the factory. Your own are saved in `~/.telesintesis/telefemme.presets` and are there in every project.
+- **On the thumbnail**: the knobs show the chosen page (TRIG SYN FLTR AMP FX MOD; another click on the same one goes to its next
+  sheet) and the sixteen keys are the steps, or whatever PRESET, MUTE, KEYS, TRK, PTN and BANK choose. On the keyboard,
+  `a`…`k` and `z`…`,` are those sixteen, and `1`–`8` mute. On the `ratio b` knob, up and down move B1 and
+  sideways, B2.
+
+Projects made with the previous telefemme open and are converted; the sound may change slightly.
 
 **teletaur** (a single voice: the grid shows the note, accent and slide of each step)
 

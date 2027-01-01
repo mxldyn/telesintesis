@@ -2158,6 +2158,24 @@ impl MachineUi for TeletrackUi {
         }
     }
 
+    fn surface_steps(&self, cols: usize, rows: usize) -> Vec<tele_ui::SurfacePad> {
+        self.step_pads(cols, rows)
+    }
+
+    fn surface_steps_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
+        self.press_step_pad(col, row, cols, rows);
+    }
+
+    fn surface_steps_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
+        // De costado, los slices de los botones de disparo; arriba y abajo, la secuencia.
+        if dx != 0 {
+            self.scroll_slices(dx, cols);
+        }
+        if dy != 0 {
+            self.scroll_step_pads(dy, cols, rows);
+        }
+    }
+
     fn surface_overview(&mut self) -> bool {
         if self.gui.view == crate::gui::View::Patterns {
             self.gui.patterns.drawer = false;
@@ -2192,8 +2210,7 @@ impl MachineUi for TeletrackUi {
 
     fn surface_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
         // De costado, también la página de slices de los botones de disparo.
-        let (count, page) = self.slice_page(cols);
-        self.gui.surface_slices = (page as i32 + dx).clamp(0, (count.saturating_sub(1) / cols.max(1)) as i32) as usize;
+        self.scroll_slices(dx, cols);
         let (bank0, col0) = self.surface_window(cols, rows);
         let step = |at: usize, d: i32, by: usize, max: usize| (at as i32 + d * by as i32).clamp(0, max as i32) as usize;
         self.gui.surface_at = (step(bank0, dy, 1, self.song.banks.saturating_sub(rows)), step(col0, dx, cols, PATTERNS.saturating_sub(cols)));

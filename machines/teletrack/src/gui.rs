@@ -995,6 +995,8 @@ pub struct Gui {
     pub(crate) surface_at: (usize, usize),
     /// La página de slices que muestran sus botones de disparo.
     pub(crate) surface_slices: usize,
+    /// El tramo de la secuencia que muestran sus pads (ver `step_pads_from`).
+    surface_step: usize,
     /// La última vez que una superficie pidió su grilla de pads, y de qué
     /// tamaño: mientras haya una conectada, PATTERNS marca lo que muestra.
     pub(crate) surface_seen: std::cell::Cell<Option<(usize, usize, Instant)>>,
@@ -1123,6 +1125,7 @@ impl Default for Gui {
             page_focus: false,
             surface_at: (0, 0),
             surface_slices: 0,
+            surface_step: 0,
             surface_seen: Default::default(),
             patterns: Default::default(),
             browser: Default::default(),
@@ -1301,6 +1304,74 @@ impl TeletrackUi {
         if matches!(self.target, Target::Step(_)) {
             self.target = Target::Step(self.gui.step);
         }
+    }
+
+    /// El primer paso de los que entran en los pads de una superficie. Va con
+    /// la página a la vista, que es más larga que la grilla: adentro de ella
+    /// vale el tramo elegido. Siguiendo lo que suena, el que suena.
+    fn step_pads_from(&self, cols: usize, rows: usize) -> usize {
+        let per = tele_ui::steps::block_len(cols, rows);
+        let pos = self.playhead(self.track, self.host_playing);
+        let from = if self.gui.follow && pos >= 0 {
+            pos as usize
+        } else if self.gui.surface_step / PAGE == self.gui.page {
+            self.gui.surface_step
+        } else {
+            self.gui.page * PAGE
+        };
+        from.min(self.pat().track_len(self.track) - 1) / per * per
+    }
+
+    pub(crate) fn step_pads(&self, cols: usize, rows: usize) -> Vec<tele_ui::SurfacePad> {
+        use tele_ui::steps::StepPad;
+        // Como en la pantalla: azul las de audio, violeta las MIDI.
+        const AUDIO: u8 = 7;
+        const MIDI: u8 = 8;
+        let track = self.track;
+        let head = usize::try_from(self.playhead(track, self.host_playing)).ok();
+        let color = if is_midi(track) { MIDI } else { AUDIO };
+        tele_ui::steps::step_pads(cols, rows, self.step_pads_from(cols, rows), self.pat().track_len(track), color, head, |s| {
+            let trig = self.trig(track, s);
+            if trig.on {
+                StepPad::Trig
+            } else if trig.has_locks() {
+                StepPad::Locks
+            } else {
+                StepPad::Empty
+            }
+        })
+    }
+
+    pub(crate) fn press_step_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
+        use tele_ui::steps::{StepHit, step_hit};
+        let first = self.step_pads_from(cols, rows);
+        match step_hit(col, row, cols, rows, first, self.pat().track_len(self.track)) {
+            Some(StepHit::Step(step)) => {
+                self.toggle_trig(self.track, step);
+                // El cursor va al paso sin dejar de seguir lo que suena.
+                let follow = self.gui.follow;
+                self.gui.surface_step = step;
+                self.move_cursor(step);
+                self.gui.follow = follow;
+            }
+            Some(StepHit::Block(from)) => self.show_step_pads(from),
+            None => {}
+        }
+    }
+
+    pub(crate) fn scroll_step_pads(&mut self, by: i32, cols: usize, rows: usize) {
+        let per = tele_ui::steps::block_len(cols, rows) as i32;
+        let to = self.step_pads_from(cols, rows) as i32 + by * per;
+        if (0..self.pat().track_len(self.track) as i32).contains(&to) {
+            self.show_step_pads(to as usize);
+        }
+    }
+
+    /// Lleva la grilla a un tramo, y la pantalla a su página.
+    fn show_step_pads(&mut self, from: usize) {
+        self.gui.surface_step = from;
+        self.gui.follow = false;
+        self.gui.page = from / PAGE;
     }
 
     fn set_page(&mut self, page: usize) {
@@ -3353,6 +3424,12 @@ impl TeletrackUi {
     pub(crate) fn slice_page(&self, n: usize) -> (usize, usize) {
         let count = if is_midi(self.track) { 0 } else { self.cur_slices().len() };
         (count, self.gui.surface_slices.min(count.saturating_sub(1) / n.max(1)))
+    }
+
+    /// Pasa a los `n` slices de al lado en los botones de disparo.
+    pub(crate) fn scroll_slices(&mut self, by: i32, n: usize) {
+        let (count, page) = self.slice_page(n);
+        self.gui.surface_slices = (page as i32 + by).clamp(0, (count.saturating_sub(1) / n.max(1)) as i32) as usize;
     }
 
     /// La luz de cada botón: encendido donde hay un slice, latiendo el que
@@ -9975,6 +10052,46 @@ mod tile_slice_tests {
         assert!(ui.playing_at(0).is_none());
         ui.surface_scroll(-1, 0, 8, 5);
         assert_eq!(ui.gui.surface_slices, 0);
+    }
+
+    #[test]
+    fn with_the_detail_open_the_pads_show_and_edit_the_steps_of_the_chosen_track() {
+        use tele_ui::{MachineUi, PadLight, SurfacePad};
+        let (_, mut ui) = crate::new(Arc::new(teleplug::Registry::default()));
+        let id = ui.pattern_index();
+        ui.pat_mut(id).per_track = false;
+        ui.pat_mut(id).length = 128;
+        ui.select_track(0);
+        ui.set_lock(0, 1, Param::Vol, 5);
+        let on = |color| SurfacePad { color, light: PadLight::On };
+        ui.surface_steps_pad(0, 0, 8, 5);
+        let pads = ui.surface_steps(8, 5);
+        assert!(ui.trig(0, 0).on);
+        assert_eq!((pads[0], pads[1], pads[2]), (on(7), on(2), SurfacePad::default()));
+        // El mismo pad lo apaga; el que sólo tenía locks se enciende y los conserva.
+        ui.surface_steps_pad(0, 0, 8, 5);
+        ui.surface_steps_pad(1, 0, 8, 5);
+        assert!(!ui.trig(0, 0).on && ui.trig(0, 1).on && ui.trig(0, 1).has_locks());
+        // Otra pista, y de MIDI: su propia secuencia y su color.
+        ui.select_track(TRACKS);
+        assert_eq!(ui.surface_steps(8, 5)[1], SurfacePad::default());
+        ui.surface_steps_pad(3, 1, 8, 5);
+        assert!(ui.trig(TRACKS, 11).on);
+        assert_eq!(ui.surface_steps(8, 5)[11], on(8));
+        // La última fila y las flechas eligen el tramo, y la pantalla va con ellas.
+        ui.surface_steps_pad(3, 4, 8, 5);
+        ui.surface_steps_pad(0, 0, 8, 5);
+        assert!(ui.trig(TRACKS, 96).on && ui.gui.page == 1);
+        ui.surface_steps_scroll(0, -1, 8, 5);
+        ui.surface_steps_pad(0, 0, 8, 5);
+        assert!(ui.trig(TRACKS, 64).on);
+        // Siguiendo lo que suena, el tramo es el que suena, con su paso marcado.
+        ui.host_playing = true;
+        ui.gui.follow = true;
+        ui.shared.pos[TRACKS].store(34, Ordering::Relaxed);
+        assert_eq!(ui.surface_steps(8, 5)[2], on(4));
+        ui.surface_steps_pad(7, 3, 8, 5);
+        assert!(ui.trig(TRACKS, 63).on && ui.gui.follow);
     }
 
     #[test]

@@ -1,53 +1,111 @@
-//! Formato de archivo de telefemme: TOML con lo que difiere de los patches
-//! por defecto y los trigs presentes.
+//! Formato de archivo de telefemme: TOML con los patterns que no son el de
+//! fábrica y, de cada pista, lo que difiere de un sonido en blanco. Todo lo
+//! que se numera empieza en 1.
 
 use crate::model::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::Arc;
+
+/// El formato de ahora. El primer telefemme no llevaba número (ver `old`).
+pub(crate) const FORMAT: u8 = 2;
 
 type ParamMap = BTreeMap<String, u8>;
 
-#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
-pub(crate) struct TelefemmeFile {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub mutes: Vec<u8>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub patches: Vec<PatchFile>,
-    #[serde(default)]
-    pub patterns: Vec<PatternFile>,
+fn is_default<T: Default + PartialEq>(x: &T) -> bool {
+    *x == T::default()
 }
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
-pub(crate) struct PatchFile {
-    pub track: u8,
-    pub params: ParamMap,
+pub(crate) struct TelefemmeFile {
+    pub format: u8,
+    /// El pattern que estaba elegido.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub current: u8,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mutes: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub patterns: Vec<PatternFile>,
 }
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 pub(crate) struct PatternFile {
     pub pattern: u8,
-    pub length: u8,
-    #[serde(default)]
-    pub trigs: Vec<TrigFile>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<u8>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub per_track: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub change: u8,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sends: ParamMap,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracks: Vec<TrackFile>,
 }
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
-pub(crate) struct TrigFile {
+pub(crate) struct TrackFile {
     pub track: u8,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<u8>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub params: ParamMap,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trigs: Vec<TrigFile>,
+}
+
+/// Un paso con algo: con notas, o sólo con valores fijados.
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub(crate) struct TrigFile {
     pub step: u8,
+    /// Nota, velocity, largo y microtiming; -1 = lo que diga la pista.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<[i16; 4]>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub locks: ParamMap,
 }
 
-fn index(v: u8, max: usize, what: &str) -> Result<usize, String> {
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub(crate) struct PresetFile {
+    #[serde(default)]
+    pub preset: Vec<PresetEntry>,
+}
+
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub(crate) struct PresetEntry {
+    pub name: String,
+    #[serde(default)]
+    pub params: ParamMap,
+}
+
+/// De 1.. a 0.., si entra.
+pub(crate) fn index(v: u8, max: usize, what: &str) -> Result<usize, String> {
     match v as usize {
         i @ 1.. if i <= max => Ok(i - 1),
         _ => Err(format!("{what} fuera de rango: {v} (1..{max})")),
     }
 }
 
-fn to_map(values: &Values, keep: impl Fn(Param) -> bool) -> ParamMap {
-    ALL_PARAMS.into_iter().filter(|&p| keep(p)).map(|p| (p.key().to_string(), values[p as usize])).collect()
+/// Lo que difiere de un sonido en blanco.
+pub(crate) fn params_of(values: &Values) -> ParamMap {
+    let blank = default_patch();
+    ALL_PARAMS.into_iter().filter(|&p| values[p as usize] != blank[p as usize]).map(|p| (p.key().to_string(), values[p as usize])).collect()
+}
+
+pub(crate) fn read_params(map: &ParamMap, warnings: &mut Vec<String>) -> Values {
+    let mut v = default_patch();
+    apply(map, &mut v, warnings);
+    v
 }
 
 fn apply(map: &ParamMap, into: &mut Values, warnings: &mut Vec<String>) {
@@ -59,59 +117,105 @@ fn apply(map: &ParamMap, into: &mut Values, warnings: &mut Vec<String>) {
     }
 }
 
-pub(crate) fn to_file(bank: &Bank, mutes: &[bool; TRACKS]) -> TelefemmeFile {
-    let defaults = default_patches();
-    let patches = bank
-        .patches
-        .iter()
-        .enumerate()
-        .filter(|(t, p)| **p != defaults[*t])
-        .map(|(t, p)| PatchFile { track: t as u8 + 1, params: to_map(p, |q| p[q as usize] != defaults[t][q as usize]) })
-        .collect();
-    let patterns = bank
-        .patterns
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| **p != Pattern::default())
-        .map(|(i, p)| {
-            let mut trigs = Vec::new();
-            for (t, row) in p.trigs.iter().enumerate() {
-                for (s, trig) in row.iter().enumerate() {
-                    if trig.on {
-                        let locks = to_map(&trig.locks, |q| trig.locks[q as usize] != NO_LOCK);
-                        trigs.push(TrigFile { track: t as u8 + 1, step: s as u8 + 1, locks });
-                    }
-                }
-            }
-            PatternFile { pattern: i as u8 + 1, length: p.length, trigs }
-        })
-        .collect();
-    TelefemmeFile { mutes: (0..TRACKS).filter(|&t| mutes[t]).map(|t| t as u8 + 1).collect(), patches, patterns }
+fn trig_file(step: usize, t: &Trig) -> TrigFile {
+    let raw = |v: u8| if v == NO_LOCK { -1 } else { v as i16 };
+    TrigFile {
+        step: step as u8 + 1,
+        notes: t.notes().iter().map(|n| [raw(n.note), raw(n.vel), raw(n.len), n.micro as i16]).collect(),
+        locks: ALL_PARAMS.into_iter().filter(|&p| t.locks[p as usize] != NO_LOCK).map(|p| (p.key().to_string(), t.locks[p as usize])).collect(),
+    }
 }
 
-pub(crate) type Loaded = (Bank, [bool; TRACKS], Vec<String>);
+fn read_trig(f: &TrigFile, warnings: &mut Vec<String>) -> Trig {
+    let mut t = Trig { kind: TrigKind::Lock, ..Trig::default() };
+    for &[note, vel, len, micro] in f.notes.iter().take(NOTES) {
+        let value = |v: i16, max: u8| if v < 0 { NO_LOCK } else { v.min(max as i16) as u8 };
+        t.add(NoteEv { note: value(note, 127), vel: value(vel, 127), len: value(len, LEN_INF), micro: micro.clamp(-MICRO_MAX as i16, MICRO_MAX as i16) as i8 });
+    }
+    apply(&f.locks, &mut t.locks, warnings);
+    t
+}
+
+fn track_file(i: usize, t: &Track) -> TrackFile {
+    let blank = Track::default();
+    let differs = |a: u8, b: u8| (a != b).then_some(a);
+    TrackFile {
+        track: i as u8 + 1,
+        name: t.name.as_str().into(),
+        level: differs(t.level, blank.level),
+        length: differs(t.length, blank.length),
+        speed: differs(t.speed, blank.speed),
+        params: params_of(&t.values),
+        trigs: t.trigs.iter().enumerate().filter(|(_, t)| t.kind != TrigKind::Off).map(|(s, t)| trig_file(s, t)).collect(),
+    }
+}
+
+pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; TRACKS]) -> TelefemmeFile {
+    let fresh = crate::presets::default_pattern();
+    let blank = (Track::default(), Pattern::default());
+    TelefemmeFile {
+        format: FORMAT,
+        current: if current == 0 { 0 } else { current as u8 + 1 },
+        mutes: (0..TRACKS).filter(|&t| mutes[t]).map(|t| t as u8 + 1).collect(),
+        patterns: patterns
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| ***p != fresh)
+            .map(|(i, p)| PatternFile {
+                pattern: i as u8 + 1,
+                name: p.name.as_str().into(),
+                length: (p.length != blank.1.length).then_some(p.length),
+                speed: (p.speed != blank.1.speed).then_some(p.speed),
+                per_track: p.per_track,
+                change: p.change,
+                sends: ALL_SENDS.into_iter().filter(|s| p.sends[*s as usize] != s.default_value()).map(|s| (s.key().to_string(), p.sends[s as usize])).collect(),
+                tracks: p.tracks.iter().enumerate().filter(|(_, t)| ***t != blank.0).map(|(i, t)| track_file(i, t)).collect(),
+            })
+            .collect(),
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct Loaded {
+    /// Siempre `PATTERNS`.
+    pub patterns: Vec<Arc<Pattern>>,
+    pub mutes: [bool; TRACKS],
+    pub warnings: Vec<String>,
+}
 
 pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
-    let mut bank = Bank::default();
-    let mut warnings = Vec::new();
-    for pf in &f.patches {
-        let t = index(pf.track, TRACKS, "pista")?;
-        apply(&pf.params, &mut bank.patches[t], &mut warnings);
+    if f.format > FORMAT {
+        return Err(format!("el proyecto es de una versión más nueva (formato {})", f.format));
     }
+    let mut warnings = Vec::new();
+    let mut patterns = crate::presets::blank_patterns();
     for pf in &f.patterns {
-        let p = &mut bank.patterns[index(pf.pattern, PATTERNS, "pattern")?];
-        p.length = pf.length.clamp(1, STEPS as u8);
-        for tf in &pf.trigs {
-            let trig = &mut p.trigs[index(tf.track, TRACKS, "pista")?][index(tf.step, STEPS, "paso")?];
-            trig.on = true;
-            apply(&tf.locks, &mut trig.locks, &mut warnings);
+        let mut p = Pattern { name: Name::new(&pf.name), per_track: pf.per_track, change: pf.change.min(CHANGES.len() as u8 - 1), ..Pattern::default() };
+        p.length = pf.length.unwrap_or(p.length).min(STEPS as u8);
+        p.speed = pf.speed.unwrap_or(p.speed).min(SPEEDS.len() as u8 - 1);
+        for (k, &v) in &pf.sends {
+            match ALL_SENDS.into_iter().find(|s| s.key() == k) {
+                Some(s) => p.sends[s as usize] = v.min(127),
+                None => warnings.push(format!("parámetro desconocido: {k}")),
+            }
         }
+        for tf in &pf.tracks {
+            let mut t = Track { name: Name::new(&tf.name), values: read_params(&tf.params, &mut warnings), ..Track::default() };
+            t.level = tf.level.unwrap_or(t.level).min(127);
+            t.length = tf.length.unwrap_or(t.length).clamp(1, STEPS as u8);
+            t.speed = tf.speed.unwrap_or(t.speed).min(SPEEDS.len() as u8 - 1);
+            for trig in &tf.trigs {
+                t.trigs[index(trig.step, STEPS, "paso")?] = read_trig(trig, &mut warnings);
+            }
+            p.tracks[index(tf.track, TRACKS, "pista")?] = Arc::new(t);
+        }
+        patterns[index(pf.pattern, PATTERNS, "pattern")?] = Arc::new(p);
     }
     let mut mutes = [false; TRACKS];
     for &m in &f.mutes {
         mutes[index(m, TRACKS, "mute")?] = true;
     }
-    Ok((bank, mutes, warnings))
+    Ok(Loaded { patterns, mutes, warnings })
 }
 
 #[cfg(test)]
@@ -119,22 +223,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn round_trip_through_toml() {
-        let mut bank = Bank::default();
-        bank.patches[9][Param::Algo as usize] = 5;
-        bank.patches[0][Param::Freq as usize] = 40;
-        bank.patterns[2].length = 7;
-        bank.patterns[2].trigs[15][3].on = true;
-        bank.patterns[2].trigs[15][3].locks[Param::Note as usize] = 70;
-        bank.patterns[2].trigs[15][3].locks[Param::Cond as usize] = 9;
-        bank.patterns[2].trigs[0][0].on = true;
+    fn everything_survives_the_file() {
+        let fresh = Arc::new(crate::presets::default_pattern());
+        let mut patterns = vec![Arc::clone(&fresh); PATTERNS];
+        let mut p = (*fresh).clone();
+        (p.name, p.length, p.speed, p.per_track, p.change) = (Name::new("intro"), 0, 6, true, 3);
+        p.sends[Send::RevDec as usize] = 3;
+        let mut t = Track { name: Name::new("mío"), level: 12, length: 128, speed: 0, ..Track::default() };
+        t.values[Param::Algo as usize] = 5;
+        t.trigs[127] = Trig::note(NoteEv { note: 70, vel: 1, len: LEN_INF, micro: -23 });
+        t.trigs[127].add(NoteEv::new(0));
+        t.trigs[127].locks[Param::Freq as usize] = 0;
+        t.trigs[3] = Trig { kind: TrigKind::Lock, ..Trig::default() };
+        p.tracks[15] = Arc::new(t);
+        p.tracks[2] = Arc::new(Track::default());
+        patterns[127] = Arc::new(p);
         let mut mutes = [false; TRACKS];
         mutes[11] = true;
-        let text = toml::to_string(&to_file(&bank, &mutes)).unwrap();
-        assert!(text.contains("cond = 9") && text.contains("algo = 5"), "{text}");
-        let (loaded, m, w) = from_file(&toml::from_str(&text).unwrap()).unwrap();
-        assert_eq!(loaded, bank, "{text}");
-        assert_eq!(m, mutes);
-        assert!(w.is_empty());
+        let text = toml::to_string(&to_file(&patterns, 127, &mutes)).unwrap();
+        let file: TelefemmeFile = toml::from_str(&text).unwrap();
+        assert_eq!(file.current, 128);
+        let l = from_file(&file).unwrap();
+        assert!(l.patterns == patterns && l.mutes == mutes && l.warnings.is_empty(), "{text}");
+    }
+
+    #[test]
+    fn a_new_machine_writes_almost_nothing() {
+        let patterns = crate::presets::blank_patterns();
+        assert_eq!(toml::to_string(&to_file(&patterns, 0, &[false; TRACKS])).unwrap().trim(), "format = 2");
+    }
+
+    #[test]
+    fn what_it_does_not_know_is_reported_and_bad_numbers_are_errors() {
+        let read = |s: &str| from_file(&toml::from_str(s).unwrap());
+        let l = read("format = 2\npatterns = [{pattern = 1, tracks = [{track = 1, params = {zzz = 3, algo = 200}}]}]").unwrap();
+        assert_eq!(l.warnings.len(), 1);
+        assert_eq!(l.patterns[0].tracks[0].values[Param::Algo as usize], ALGORITHMS - 1);
+        assert!(read("format = 2\npatterns = [{pattern = 129}]").is_err());
+        assert!(read("format = 9").is_err());
     }
 }

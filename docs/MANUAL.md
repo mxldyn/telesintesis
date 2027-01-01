@@ -419,20 +419,49 @@ sale por la salida CUE: el par físico y el nivel se eligen en la [configuració
 | `z` + paso | acento |
 | `m` · `p`/`l` + paso · `c`/`v` | mute · pattern / largo · copiar / pegar |
 
-**telefemme** (mismas teclas de pasos y p-locks; `n` pasa a las pistas 9–16)
+**telefemme** (sintetizador FM de cuatro operadores, 16 pistas y 16 voces)
 
-| Página | Parámetros |
+| Tecla | Acción |
 |---|---|
-| OSC | ALGO (8 algoritmos, con diagrama), RAT1–RAT4 (ratio de cada operador), DTUN, FDBK (realimentación del op 4) |
-| MOD | LEV1–LEV4 (índice de modulación, o volumen si el operador es portador), MATK MDEC MEND (envolvente de moduladores) |
-| FILT | TYPE (LP/HP/BP), FREQ, RESO, FENV (± octavas), FATK, FDEC |
-| AMP | ATK DEC SUS REL, VOL, PAN |
-| LFO | velocidad, profundidad, destino (PITCH MOD FREQ VOL PAN) y forma, × 2 |
-| NOTE | NOTE (`PgUp`/`PgDn` = octava), VEL, LEN (en pasos), COND (ALWAYS, 12–88 %, 1:2 … 4:4) |
-| FX | DRV (saturación), BITS, SRR (reducción de frecuencia de muestreo) |
+| `←` `→` · `⌥←` `⌥→` | pista · paso con el cursor |
+| `Shift-Enter` · `j` | pone o saca el trig del paso · lock trig (sólo cambia parámetros, sin nota) |
+| `k` | toma el paso para p-lockear: las perillas escriben en él, y las notas que se tocan quedan en él. `k` o `Esc` lo sueltan |
+| `↑` `↓` (con `Shift`, de a 8) | mueve la última perilla tocada |
+| `⌫` | saca el lock de esa perilla en el paso; si no tiene, vacía el paso |
+| `v` | vista STEP / ROLL / ALL |
+| `[` `]` · `f` | página · seguir lo que suena |
+| `{` `}` · `Tab` | pattern anterior / siguiente · vista PATTERNS |
+| `l` | presets (`⌫` sobre uno propio lo borra, con confirmación) |
+| `m` · `e` · `g` | mute de la pista · FILL · grabar |
+| `Enter` | la secuencia vuelve al principio |
+| `1`…`0`, y con `⇪` también `q w r t y i o` · `,` `.` | tocan notas (blancas y negras) · octava |
+| `⌥⇧←` `⌥⇧→` | corre los trigs de la pista un paso |
+| `⌘C` `⌘V` | copia y pega el paso, las notas elegidas del roll o, en PATTERNS, el pattern |
 
-Cada trig puede p-lockear cualquiera de ellos: `Shift`+paso, ir a NOTE y elegir nota y
-condición (◇ en la grilla = trig con condición). `b` toca la pista.
+Con el ratón: un clic en un paso lo pone o lo saca y arrastrar pinta; `⌘`clic sólo lo elige; `⌥`clic lo escucha;
+`Shift`-clic pone un lock trig. Las perillas se arrastran (con `⌘`, fino), giran con la rueda y dos clics las vuelven a su
+valor de fábrica (o sacan el lock). En las envolventes, el filtro y el algoritmo se arrastran sus puntos.
+
+- **Motor** (FM TONE): `c`, `a`, `b1` y `b2` son las relaciones de los operadores; A modula con su envolvente (ENV A) y el
+  grupo B con la suya (ENV B). Ocho algoritmos; en el dibujo, lo lleno es lo que se oye por las salidas X e Y, y la vuelta
+  naranja, el operador que se realimenta. `harm` les suma armónicos (negativo, a C; positivo, a A y B1), `dtun` desafina A
+  y B2, `mix x-y` cruza las dos salidas. `2/2` muestra los desplazamientos, el seguimiento de teclado y las demoras
+  de las envolventes.
+- **Filtro**: `multi` (de pasabajos a pasaaltos con `type`) o `lp4`, su envolvente, y antes o después (`b-w pre` / `post`)
+  una banda con `base` y `wdth`. **Amp**: `adsr` o `ahd`. **Fx**: saturación, bits y frecuencia de muestreo.
+- **LFO**: tres por pista, a cualquier parámetro del sonido; `bpm` los ata al tempo.
+- **Envíos**: delay, reverb y chorus de la máquina, uno de cada para todo el pattern (`editar`). Cada pista manda lo suyo.
+- **Patterns**: 128 (A01–H16), cada uno con sus 16 sonidos, hasta 128 pasos y largo y velocidad por pista
+  (`por pista`; `master` es cada cuánto vuelven todas a empezar). `cambio` dice cuándo entra el pattern pedido.
+- **Trigs**: hasta ocho notas por paso, cada una con su velocity, largo y microtiming; condición (FILL, PRE, NEI, 1ST, LST, A:B;
+  otro clic la da vuelta), probabilidad y retrig.
+- **Presets**: 26 de fábrica. Los propios se guardan en `~/.telesintesis/telefemme.presets` y están en todos los proyectos.
+- **En la miniatura**: las perillas muestran la página elegida (TRIG SYN FLTR AMP FX MOD; otro clic en la misma pasa a su hoja
+  siguiente) y las dieciséis teclas son los pasos, o lo que elijan PRESET, MUTE, KEYS, TRK, PTN y BANK. En el teclado,
+  `a`…`k` y `z`…`,` son esas dieciséis, y `1`–`8` mutean. En la perilla `ratio b`, arriba y abajo mueven B1 y a los
+  lados, B2.
+
+Los proyectos hechos con la telefemme anterior se abren y se convierten; el sonido puede cambiar un poco.
 
 **teletaur** (una sola voz: la grilla muestra nota, acento y slide de cada paso)
 
@@ -664,7 +693,7 @@ Del composer, siempre:
 
 - **Faders 1-8 y MASTER**: el volumen de los canales 1-8 del mixer y el del principal.
 - **Botones 1-8 (ACTIVATOR) y SOLO**: mute y solo de esos canales. El número encendido = el canal suena.
-- **DEVICE ← →** (1 y 2): la máquina anterior y la siguiente en la pantalla principal. Dentro del detalle de una teletrack recorren sus pistas: las ocho de audio y después las ocho MIDI, dando la vuelta (en las otras máquinas, pasan a la máquina de al lado). Con la vista PATTERNS abierta, pasan a la vista PATTERNS de la teletrack de al lado (las máquinas que no tienen esa vista se saltean).
+- **DEVICE ← →** (1 y 2): la máquina anterior y la siguiente en la pantalla principal. Dentro del detalle de una teletrack recorren sus pistas: las ocho de audio y después las ocho MIDI, dando la vuelta; en el de una telefemme, sus dieciséis (en las otras máquinas, pasan a la máquina de al lado). Con la vista PATTERNS abierta, pasan a la vista PATTERNS de la teletrack de al lado (las máquinas que no tienen esa vista se saltean).
 - **DETAIL VIEW** (8): la vista siguiente del mixer, como `Tab`.
 - **CLIP/DEV. VIEW** (7): entra al detalle de la máquina elegida, o sale. Encendido = adentro.
 - **SESSION**: va a la vista PATTERNS de la teletrack elegida (entra a la máquina si hace falta). Otra vez, vuelve a su vista principal. Encendido = se ve PATTERNS.
@@ -677,9 +706,12 @@ Del composer, siempre:
 De la máquina elegida (la que se ve o, en la pantalla principal, la del foco; con el foco en el mixer, la última que lo tuvo). Con una teletrack:
 
 - **Los pads**: los patterns, una fila por banco (arriba el primero) y ocho por fila. Apretar uno pasa a ese pattern, como `Enter` en la grilla (si suena, según su regla de cambio). Cada pad lleva el color de su pattern: a media luz los que tienen algo, encendido el elegido, latiendo el que suena y parpadeando el que está en cola. Las flechas de **BANK SELECT** corren la grilla: ← → entre los patterns 1-8 y 9-16, ↑ ↓ de a un banco.
+- **Los pads, con el detalle abierto** (teletrack o telefemme): la secuencia de la pista elegida, sea de audio o MIDI. Las cuatro filas de arriba son 32 pasos: encendidos los que tienen trig (azul en las pistas de audio, violeta en las MIDI, rosa en telefemme), amarillos los que sólo tienen p-locks, apagados los vacíos, y en verde el que va sonando. Apretar uno lo enciende o lo apaga. La fila de abajo son los tramos de 32 pasos: blanco fuerte el que se ve, latiendo el que suena; apretar uno (o las flechas ↑ ↓ de **BANK SELECT**) lleva a él y deja de seguir lo que suena (`f` vuelve a seguirlo). **DEVICE ← →** cambian de pista. Con la vista PATTERNS (**SESSION**), y desde la pantalla principal, los pads son los patterns.
 - **CLIP STOP 1-8**: disparan los slices 1-8 del sample de la pista elegida (sin slices, el 1 toca el sample entero). Encendidos donde hay un slice; parpadea el que suena. Las flechas ← → de BANK SELECT pasan a los slices 9-16 y a los que sigan (las mismas flechas corren los patterns de la grilla). **STOP ALL CLIPS** detiene lo que suena en esa pista.
 - **Las perillas** (sin un canal elegido con TRACK SELECTION): las ocho de DEVICE CONTROL y las ocho de arriba mueven las ocho perillas de la miniatura (las dos filas hacen lo mismo); el anillo muestra el valor, y queda apagado en las que no tienen nada asignado.
 - **El deslizador A-B**: el crossfader.
+
+Con una telefemme, los pads y las perillas hacen lo mismo con sus patterns y la página a la vista en su miniatura; **CLIP STOP 1-8** tocan las notas de la escala desde la octava elegida, y en su detalle las flechas ← → de BANK SELECT la cambian. **STOP ALL CLIPS** calla todo.
 
 El color de un pattern se elige en su ficha (vista PATTERNS, fila COLOR; con varios elegidos va a todos). Se guarda con el proyecto.
 
@@ -951,7 +983,7 @@ cargo run --release -p telecomposer --example blocks -- proyecto.teleproj 30 128
 cargo run --release -p telecomposer --example blocks -- proyecto.teleproj 80 128 9 6   # ídem, cambiando de pattern cada 9 s entre los 6 primeros
 cargo run --release -p teledrumz --example bench           # CPU de teledrumz, peor caso (0,7 %)
 cargo run --release -p tele-engine --example bench          # CPU del mixer, 16 canales con efectos (0,8 %)
-cargo run --release -p telefemme --example bench           # CPU de telefemme, 16 voces (4,1 %)
+cargo run --release -p telefemme --example bench           # CPU de telefemme, 16 voces (1,6 %; con todo encendido, 4,1 %)
 cargo run --release -p teletaur --example bench            # CPU de teletaur (0,12 %)
 ```
 

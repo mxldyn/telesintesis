@@ -3490,6 +3490,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tele-seq"
+version = "0.1.0"
+
+[[package]]
 name = "tele-ui"
 version = "0.1.0"
 dependencies = [
@@ -3557,7 +3561,11 @@ dependencies = [
  "rtrb",
  "serde",
  "tele-core",
+ "tele-fx",
+ "tele-gfx",
+ "tele-seq",
  "tele-ui",
+ "teleplug",
  "toml",
 ]
 
@@ -3603,6 +3611,7 @@ dependencies = [
  "tele-dsp",
  "tele-fx",
  "tele-gfx",
+ "tele-seq",
  "tele-ui",
  "tele-vst",
  "teleplug",

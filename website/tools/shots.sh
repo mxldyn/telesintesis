@@ -41,4 +41,5 @@ s tut-pattern-cadena --machine 1 --keys "tab M-c right M-v left S-enter right S-
 # La guía
 sh tools/shots-composer.sh
 sh tools/shots-teletrack.sh
+sh tools/shots-telefemme.sh
 sh tools/shots-conectar.sh

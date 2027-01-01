@@ -113,12 +113,12 @@ impl Plugin for Chorus {
         // La suma de muchos taps no sube tanto: va como la raíz. Y el
         // panorama de potencia constante pone √2 en el centro.
         let gain = std::f32::consts::SQRT_2 / (taps as f32).sqrt();
-        let pans: Vec<(f32, f32)> = (0..taps)
-            .map(|k| {
-                let angle = (0.5 + (spot(k) - 0.5) * self.width) * std::f32::consts::FRAC_PI_2;
-                (angle.cos() * gain, angle.sin() * gain)
-            })
-            .collect();
+        let mut pans = [(0.0, 0.0); TAP_COUNTS.len() + 1];
+        for (k, p) in pans[..taps].iter_mut().enumerate() {
+            let angle = (0.5 + (spot(k) - 0.5) * self.width) * std::f32::consts::FRAC_PI_2;
+            *p = (angle.cos() * gain, angle.sin() * gain);
+        }
+        let pans = &pans[..taps];
         let (dry, wet_gain) = mix_gains(self.mix);
         for (xl, xr) in left.iter_mut().zip(right.iter_mut()) {
             self.delay_now += (self.delay - self.delay_now) * 0.001;

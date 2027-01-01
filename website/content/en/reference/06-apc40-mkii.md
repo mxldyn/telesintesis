@@ -8,7 +8,7 @@ For the composer, always:
 
 - **Faders 1-8 and MASTER**: the volume of mixer channels 1-8 and of the master.
 - **Buttons 1-8 (ACTIVATOR) and SOLO**: mute and solo for those channels. The number lit = the channel sounds.
-- **DEVICE ← →** (1 and 2): the previous and the next machine on the main screen. Inside the detail of a teletrack they step through its tracks: the eight audio ones and then the eight MIDI ones, wrapping around (in the other machines, they move to the neighbouring machine). With the PATTERNS view open, they move to the PATTERNS view of the neighbouring teletrack (machines that do not have that view are skipped).
+- **DEVICE ← →** (1 and 2): the previous and the next machine on the main screen. Inside the detail of a teletrack they step through its tracks: the eight audio ones and then the eight MIDI ones, wrapping around; in that of a telefemme, its sixteen (in the other machines, they move to the neighbouring machine). With the PATTERNS view open, they move to the PATTERNS view of the neighbouring teletrack (machines that do not have that view are skipped).
 - **DETAIL VIEW** (8): the next view of the mixer, like `Tab`.
 - **CLIP/DEV. VIEW** (7): enters the detail of the chosen machine, or leaves it. Lit = inside.
 - **SESSION**: goes to the PATTERNS view of the chosen teletrack (it enters the machine if needed). Pressed again, it returns to its main view. Lit = PATTERNS is showing.
@@ -21,8 +21,11 @@ For the composer, always:
 For the chosen machine (the one on view or, on the main screen, the one with the focus; with the focus on the mixer, the last one that had it). With a teletrack:
 
 - **The pads**: the patterns, one row per bank (the first at the top) and eight per row. Pressing one switches to that pattern, like `Enter` in the grid (if it is playing, according to its change rule). Each pad carries the colour of its pattern: dimmed for those that have something, lit for the chosen one, pulsing for the one that is playing and blinking for the one that is queued. The **BANK SELECT** arrows scroll the grid: ← → between patterns 1-8 and 9-16, ↑ ↓ one bank at a time.
+- **The pads, with the detail open** (teletrack or telefemme): the sequence of the chosen track, audio or MIDI. The four rows at the top are 32 steps: lit for those with a trig (blue on audio tracks, purple on MIDI ones, pink on telefemme), yellow for those that only have p-locks, dark for the empty ones, and green for the one playing. Pressing one turns it on or off. The bottom row is the blocks of 32 steps: bright white for the one on view, pulsing for the one playing; pressing one (or the ↑ ↓ arrows of **BANK SELECT**) goes to it and stops following what is playing (`f` follows it again). **DEVICE ← →** change track. In the PATTERNS view (**SESSION**), and from the main screen, the pads are the patterns.
 - **CLIP STOP 1-8**: trigger slices 1-8 of the chosen track's sample (with no slices, 1 plays the whole sample). Lit where there is a slice; the one that is sounding blinks. The ← → arrows of BANK SELECT move on to slices 9-16 and to those that follow (the same arrows scroll the patterns of the grid). **STOP ALL CLIPS** stops whatever is sounding on that track.
 - **The knobs** (with no channel chosen with TRACK SELECTION): the eight DEVICE CONTROL knobs and the eight at the top move the eight knobs of the thumbnail (both rows do the same thing); the ring shows the value, and stays unlit on those that have nothing assigned.
 - **The A-B slider**: the crossfader.
+
+With a telefemme, the pads and the knobs do the same with its patterns and the page on view in its thumbnail; **CLIP STOP 1-8** play the notes of the scale from the chosen octave, and in its detail the BANK SELECT ← → arrows change it. **STOP ALL CLIPS** silences everything.
 
 The colour of a pattern is chosen on its card (PATTERNS view, COLOR row; with several chosen it goes to all of them). It is saved with the project.

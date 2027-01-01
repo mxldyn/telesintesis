@@ -4,6 +4,7 @@ pub mod bpm;
 pub mod fxdraw;
 pub mod i18n;
 pub mod typed;
+pub mod steps;
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
@@ -212,6 +213,16 @@ pub trait MachineUi {
     fn surface_pad(&mut self, _col: usize, _row: usize, _cols: usize, _rows: usize) {}
     /// Las flechas de la superficie: corren lo que muestra la grilla.
     fn surface_scroll(&mut self, _dx: i32, _dy: i32, _cols: usize, _rows: usize) {}
+    /// Con el detalle de la máquina abierto, la grilla es la secuencia de la
+    /// pista elegida (ver [`steps`]). Vacío = no tiene: sigue mostrando
+    /// [`surface_pads`](Self::surface_pads).
+    fn surface_steps(&self, _cols: usize, _rows: usize) -> Vec<SurfacePad> {
+        Vec::new()
+    }
+    /// Apretaron un pad con la secuencia en la grilla.
+    fn surface_steps_pad(&mut self, _col: usize, _row: usize, _cols: usize, _rows: usize) {}
+    /// Las flechas, con la secuencia en la grilla.
+    fn surface_steps_scroll(&mut self, _dx: i32, _dy: i32, _cols: usize, _rows: usize) {}
     /// El botón de la superficie que lleva a la vista de conjunto de la
     /// máquina (teletrack: PATTERNS), o vuelve de ella. `false` = no tiene.
     fn surface_overview(&mut self) -> bool {

@@ -7,6 +7,7 @@ license = "GPL-3.0-or-later"
 [dependencies]
 tele-core = { path = "../../crates/tele-core" }
 tele-dsp = { path = "../../crates/tele-dsp" }
+tele-seq = { path = "../../crates/tele-seq" }
 tele-ui = { path = "../../crates/tele-ui" }
 tele-gfx = { path = "../../crates/tele-gfx" }
 ratatui = "0.30.2"

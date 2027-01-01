@@ -17,7 +17,7 @@ Las grooveboxes de hardware tienen algo que el software suele perder: son un ins
 
 telesintesis quiere quedarse con lo mejor de los dos mundos:
 
-- **La forma de trabajar del hardware.** Dieciséis teclas de trig, p-locks, scenes y un crossfader, patterns y bancos. Las inspiraciones están a la vista: el Octatrack para teletrack, y máquinas como el Digitone II y el Minitaur para las que vienen.
+- **La forma de trabajar del hardware.** Dieciséis teclas de trig, p-locks, scenes y un crossfader, patterns y bancos. Las inspiraciones están a la vista: el Octatrack para teletrack, el Digitone II para telefemme, y máquinas como el Minitaur para las que vienen.
 - **Lo que una computadora hace bien.** Una pantalla grande donde se ve todo, deshacer para cada cosa, proyectos que son archivos de texto, tus plugins y tu interfaz de audio entera.
 - **Un estudio, no un programa por máquina.** Todas las máquinas corren juntas, con el mismo reloj, y se conectan como se conectan los aparatos: con cables, en una patchera.
 
@@ -43,7 +43,7 @@ telesintesis quiere quedarse con lo mejor de los dos mundos:
 | **teletrack** | sampler y secuenciador de 8 pistas de audio y 8 MIDI | disponible |
 | **máquina VST** | cualquier instrumento VST, como una máquina más | disponible |
 | **teledrumz** | caja de ritmos sintetizada | en camino |
-| **telefemme** | sintetizador FM de cuatro operadores | en camino |
+| **telefemme** | sintetizador FM de cuatro operadores con 16 pistas | disponible |
 | **teletaur** | sintetizador monofónico de bajos | en camino |
 
 ## Estado

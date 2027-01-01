@@ -16,7 +16,7 @@ pub(crate) const KINDS: [&str; 5] = ["teletrack", "vst", "teledrumz", "telefemme
 
 /// Las que todavía no se pueden agregar: en el menú van apagadas, con
 /// «(soon)». Las de un proyecto que ya las tiene se siguen abriendo.
-pub(crate) const SOON: [&str; 3] = ["teledrumz", "telefemme", "teletaur"];
+pub(crate) const SOON: [&str; 2] = ["teledrumz", "teletaur"];
 
 /// Cómo se llaman los lugares vacíos en las listas de nodos: no se ofrecen en
 /// ningún menú.

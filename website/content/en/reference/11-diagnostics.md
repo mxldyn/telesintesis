@@ -12,7 +12,7 @@ cargo run --release -p telecomposer --example blocks -- project.teleproj 30 128 
 cargo run --release -p telecomposer --example blocks -- project.teleproj 80 128 9 6   # same, changing pattern every 9 s among the first 6
 cargo run --release -p teledrumz --example bench           # teledrumz CPU, worst case (0.7%)
 cargo run --release -p tele-engine --example bench          # mixer CPU, 16 channels with effects (0.8%)
-cargo run --release -p telefemme --example bench           # telefemme CPU, 16 voices (4.1%)
+cargo run --release -p telefemme --example bench           # telefemme CPU, 16 voices (1.6%; with everything on, 4.1%)
 cargo run --release -p teletaur --example bench            # teletaur CPU (0.12%)
 ```
 

@@ -1,561 +1,856 @@
-use crate::file::{self, TelefemmeFile};
+//! Mitad de UI: dueña de los patterns. Cada cambio hace una copia de lo que
+//! toca y se la manda entera al hilo de audio; lo demás se comparte, así la
+//! foto para deshacer son sólo punteros.
+
+use crate::gui::Gui;
 use crate::model::*;
-use crate::synth::{algo_diagram, cutoff_hz, env_secs, lfo_hz};
-use crate::{Cmd, Shared};
+use crate::presets::{self, Preset};
+use crate::{Back, Cmd, Shared, file, old};
 use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
-use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style, Stylize};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Paragraph};
-use rtrb::Producer;
-use std::path::Path;
+use ratatui::crossterm::event::{KeyEvent, KeyEventKind};
+use ratatui::layout::Rect as Area;
+use ratatui::widgets::Paragraph;
+use rtrb::{Consumer, Producer};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use tele_ui::{HostView, MachineUi};
+use tele_ui::i18n::t;
+use tele_ui::{HostView, MachineUi, PadLight, SurfacePad, TileIo};
 
-const STEP_KEYS: [char; STEPS] = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k'];
-/// CC de los parámetros de la página actual (como en las otras máquinas).
+/// CC que mueven las ocho perillas de la página elegida.
 pub const CC_PARAMS: [u8; 8] = [70, 71, 72, 73, 74, 75, 76, 77];
-/// Ancho de la columna de nombre de la grilla.
-const NAME_W: usize = 18;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Prefix {
-    Pattern,
-    Length,
+/// Lo copiado, para pegar.
+#[derive(Clone)]
+pub(crate) enum Clip {
+    Pattern(Arc<Pattern>),
+    Trig(Box<Trig>),
+    /// Notas del roll: cuánto después de la primera, y la nota.
+    Notes(Vec<(i32, NoteEv)>),
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Target {
-    Patch,
-    Step(usize),
+/// Lo que se deshace.
+struct UndoSnap {
+    patterns: Vec<Arc<Pattern>>,
+    mutes: [bool; TRACKS],
 }
 
 pub struct TelefemmeUi {
     tx: Producer<Cmd>,
-    shared: Arc<Shared>,
-    bank: Bank,
-    mutes: [bool; TRACKS],
-    track: usize,
-    page: usize,
-    param: usize,
-    target: Target,
-    prefix: Option<Prefix>,
-    clipboard: Option<Pattern>,
-    message: String,
+    back: Consumer<Back>,
+    pub(crate) shared: Arc<Shared>,
+    pub(crate) patterns: Vec<Arc<Pattern>>,
+    pub(crate) mutes: [bool; TRACKS],
+    pub(crate) track: usize,
+    /// El pattern a la vista: el que suena.
+    pattern: usize,
+    /// El último que publicó el hilo de audio.
+    seen: i32,
+    /// El paso con el cursor, y si las perillas lo editan a él (p-locks).
+    pub(crate) step: usize,
+    pub(crate) hold: bool,
+    pub(crate) run: bool,
+    pub(crate) rec: bool,
+    pub(crate) fill: bool,
+    /// Lo grabado cae justo en el paso.
+    pub(crate) quantize: bool,
+    /// Tónica (0 = sin escala) y escala del teclado y del roll.
+    pub(crate) key: u8,
+    pub(crate) scale: u8,
+    /// Octava del teclado.
+    pub(crate) octave: u8,
+    pub(crate) own: Vec<Preset>,
+    pub(crate) factory: Vec<Preset>,
+    preset_path: Option<PathBuf>,
+    pub(crate) clip: Option<Clip>,
+    pub(crate) message: String,
+    /// Las notas sostenidas: quién la toca, pista y nota.
+    pub(crate) held: Vec<(Holder, usize, u8)>,
+    pub(crate) gui: Gui,
+}
+
+/// Quién sostiene una nota.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Holder {
+    Key(char),
+    Mouse,
+    Pad(usize),
 }
 
 impl TelefemmeUi {
-    pub(crate) fn new(tx: Producer<Cmd>, shared: Arc<Shared>) -> Self {
+    pub(crate) fn new(tx: Producer<Cmd>, back: Consumer<Back>, shared: Arc<Shared>) -> Self {
         Self {
             tx,
+            back,
             shared,
-            bank: Bank::default(),
+            patterns: presets::blank_patterns(),
             mutes: [false; TRACKS],
             track: 0,
-            page: 0,
-            param: 0,
-            target: Target::Patch,
-            prefix: None,
-            clipboard: None,
+            pattern: 0,
+            seen: 0,
+            step: 0,
+            hold: false,
+            run: true,
+            rec: false,
+            fill: false,
+            quantize: true,
+            key: 0,
+            scale: 0,
+            octave: 4,
+            own: Vec::new(),
+            factory: presets::factory(),
+            preset_path: presets::user_file(),
+            clip: None,
             message: String::new(),
+            held: Vec::new(),
+            gui: Gui::default(),
         }
     }
 
-    fn send(&mut self, cmd: Cmd) {
+    pub(crate) fn patterns(&self) -> Vec<Arc<Pattern>> {
+        self.patterns.clone()
+    }
+
+    pub(crate) fn send(&mut self, cmd: Cmd) {
+        self.poll();
         if self.tx.push(cmd).is_err() {
-            self.message = "cola de comandos llena".into();
+            self.message = t("tf.busy").into();
         }
     }
 
-    fn pattern_index(&self) -> usize {
-        self.shared.pattern.load(Ordering::Relaxed).clamp(0, PATTERNS as i32 - 1) as usize
-    }
-
-    fn current_param(&self) -> Param {
-        let params = PAGES[self.page].1;
-        params[self.param.min(params.len() - 1)]
-    }
-
-    fn send_trig(&mut self, pattern: usize, track: usize, step: usize) {
-        let trig = self.bank.patterns[pattern].trigs[track][step];
-        self.send(Cmd::Trig { pattern, track, step, trig });
-    }
-
-    fn send_patch(&mut self, track: usize) {
-        let values = self.bank.patches[track];
-        self.send(Cmd::Patch { track, values });
-    }
-
-    fn select_track(&mut self, track: usize) {
-        self.track = track;
-        self.send(Cmd::Focus(track));
-    }
-
-    pub fn set_trig(&mut self, track: usize, step: usize, on: bool) {
-        let pattern = self.pattern_index();
-        let trig = &mut self.bank.patterns[pattern].trigs[track][step];
-        *trig = Trig { on, ..Trig::default() };
-        self.send_trig(pattern, track, step);
-    }
-
-    /// Prende el paso con una nota (p-lock de NOTE) y opcionalmente otro lock.
-    pub fn set_note(&mut self, track: usize, step: usize, note: u8) {
-        let pattern = self.pattern_index();
-        let trig = &mut self.bank.patterns[pattern].trigs[track][step];
-        trig.on = true;
-        trig.locks[Param::Note as usize] = note;
-        self.send_trig(pattern, track, step);
-    }
-
-    pub fn set_lock(&mut self, track: usize, step: usize, p: Param, value: u8) {
-        let pattern = self.pattern_index();
-        let trig = &mut self.bank.patterns[pattern].trigs[track][step];
-        trig.on = true;
-        trig.locks[p as usize] = p.clamp(value as i32);
-        self.send_trig(pattern, track, step);
-    }
-
-    pub fn set_param(&mut self, track: usize, p: Param, value: u8) {
-        self.bank.patches[track][p as usize] = p.clamp(value as i32);
-        self.send_patch(track);
-    }
-
-    /// Bajo y piano eléctrico que acompañan a los demos de las otras máquinas.
-    pub fn demo(&mut self) {
-        // Bajo (pista 1): C2 con octavas y una quinta.
-        for (step, note) in [(0, 36), (3, 36), (6, 48), (8, 36), (10, 43), (11, 46), (14, 48)] {
-            self.set_note(0, step, note);
-        }
-        // Piano eléctrico (pista 2): acordes partidos en las pistas 2 y 3... con
-        // una sola nota por trig, cada voz del acorde es un trig en su pista.
-        for (step, note) in [(2, 63), (7, 67), (10, 63), (15, 70)] {
-            self.set_note(1, step, note);
-        }
-        // Campana (pista 3) cada dos vueltas.
-        self.set_note(2, 12, 79);
-        self.set_lock(2, 12, Param::Cond, 6); // 1:2
-    }
-
-    fn edit(&mut self, p: Param, delta: i32) {
-        let (pattern, track) = (self.pattern_index(), self.track);
-        let i = p as usize;
-        let base = self.bank.patches[track][i];
-        match self.target {
-            Target::Patch => {
-                self.bank.patches[track][i] = p.clamp(base as i32 + delta);
-                self.send_patch(track);
-            }
-            Target::Step(step) => {
-                let lock = &mut self.bank.patterns[pattern].trigs[track][step].locks[i];
-                let cur = if *lock == NO_LOCK { base } else { *lock };
-                *lock = p.clamp(cur as i32 + delta);
-                self.send_trig(pattern, track, step);
-            }
-        }
-    }
-
-    fn target_value(&self, p: Param) -> u8 {
-        let patch = &self.bank.patches[self.track];
-        match self.target {
-            Target::Patch => patch[p as usize],
-            Target::Step(step) => resolve(patch, &self.bank.patterns[self.pattern_index()].trigs[self.track][step].locks, p),
-        }
-    }
-
-    fn is_locked(&self, p: Param) -> bool {
-        match self.target {
-            Target::Step(step) => {
-                self.bank.patterns[self.pattern_index()].trigs[self.track][step].locks[p as usize] != NO_LOCK
-            }
-            Target::Patch => false,
-        }
-    }
-
-    fn clear_lock(&mut self, all: bool) {
-        let Target::Step(step) = self.target else { return };
-        let (pattern, track) = (self.pattern_index(), self.track);
-        let p = self.current_param();
-        let locks = &mut self.bank.patterns[pattern].trigs[track][step].locks;
-        if all {
-            *locks = EMPTY_LOCKS;
-        } else {
-            locks[p as usize] = NO_LOCK;
-        }
-        self.send_trig(pattern, track, step);
-    }
-
-    fn complete_prefix(&mut self, prefix: Prefix, key: &KeyEvent) {
-        let KeyCode::Char(c) = key.code else { return };
-        let Some(step) = STEP_KEYS.iter().position(|&k| k == c) else {
-            self.message = "prefijo cancelado".into();
-            return;
-        };
-        let pattern = self.pattern_index();
-        match prefix {
-            Prefix::Pattern => {
-                self.send(Cmd::SelectPattern(step));
-                self.target = Target::Patch;
-            }
-            Prefix::Length => {
-                self.bank.patterns[pattern].length = step as u8 + 1;
-                self.send(Cmd::Length { pattern, length: step as u8 + 1 });
-            }
-        }
-    }
-
-    fn sync_all(&mut self) {
-        for track in 0..TRACKS {
-            self.send_patch(track);
-            let on = self.mutes[track];
-            self.send(Cmd::Mute { track, on });
-        }
-        for pattern in 0..PATTERNS {
-            let length = self.bank.patterns[pattern].length;
-            self.send(Cmd::Length { pattern, length });
-            for track in 0..TRACKS {
-                for step in 0..STEPS {
-                    self.send_trig(pattern, track, step);
+    /// Lee lo que mandó el hilo de audio: libera memoria, escribe lo grabado
+    /// y sigue al pattern que suena.
+    pub(crate) fn poll(&mut self) {
+        while let Ok(b) = self.back.pop() {
+            match b {
+                Back::Pattern(_) | Back::Locks(_) => {}
+                Back::On { pattern, track, step, micro, note, vel } => {
+                    let micro = if self.quantize { 0 } else { micro };
+                    self.gui.takes.retain(|t| (t.0, t.1) != (track, note));
+                    self.gui.takes.push((track, note, pattern, step));
+                    self.edit_track_of(pattern, track, |t| {
+                        t.trigs[step].add(NoteEv { note, vel, len: 8, micro });
+                    });
+                }
+                Back::Off { track, note, steps } => {
+                    let Some(i) = self.gui.takes.iter().position(|t| (t.0, t.1) == (track, note)) else { continue };
+                    let (_, _, pattern, step) = self.gui.takes.remove(i);
+                    let steps = if self.quantize { steps.round().max(0.5) } else { steps };
+                    self.edit_track_of(pattern, track, |t| {
+                        let n = t.trigs[step].count as usize;
+                        if let Some(ev) = t.trigs[step].notes[..n].iter_mut().find(|e| e.note == note) {
+                            ev.len = len_from_steps(steps);
+                        }
+                    });
                 }
             }
+        }
+        let now = self.shared.pattern.load(Ordering::Relaxed);
+        if now != self.seen {
+            self.seen = now;
+            self.pattern = (now.max(0) as usize).min(PATTERNS - 1);
+        }
+    }
+
+    // ---------- lo que se ve ----------
+
+    pub(crate) fn pattern_index(&self) -> usize {
+        self.pattern
+    }
+
+    pub(crate) fn pat(&self) -> &Pattern {
+        &self.patterns[self.pattern]
+    }
+
+    pub(crate) fn tr(&self) -> &Track {
+        &self.pat().tracks[self.track]
+    }
+
+    pub(crate) fn trig(&self, track: usize, step: usize) -> &Trig {
+        &self.pat().tracks[track].trigs[step]
+    }
+
+    pub(crate) fn queued(&self) -> Option<usize> {
+        usize::try_from(self.shared.queued.load(Ordering::Relaxed)).ok()
+    }
+
+    /// Por dónde va una pista, en pasos con su fracción.
+    pub(crate) fn pos(&self, track: usize) -> Option<f32> {
+        Some(f32::from_bits(self.shared.pos[track].load(Ordering::Relaxed))).filter(|p| *p >= 0.0)
+    }
+
+    /// Lo que muestra (y edita) una perilla: con un paso tomado, su lock.
+    pub fn value(&self, p: Param) -> u8 {
+        let locks = if self.hold && p.lockable() { &self.trig(self.track, self.step).locks } else { &EMPTY_LOCKS };
+        crate::synth::resolve(&self.tr().values, locks, p)
+    }
+
+    pub(crate) fn locked(&self, p: Param) -> bool {
+        self.hold && self.trig(self.track, self.step).locks[p as usize] != NO_LOCK
+    }
+
+    // ---------- cambios ----------
+
+    pub(crate) fn edit_pattern_of(&mut self, id: usize, f: impl FnOnce(&mut Pattern)) {
+        let mut p = (*self.patterns[id]).clone();
+        f(&mut p);
+        if p != *self.patterns[id] {
+            self.put_pattern(id, Arc::new(p));
+        }
+    }
+
+    pub(crate) fn put_pattern(&mut self, id: usize, p: Arc<Pattern>) {
+        self.patterns[id] = Arc::clone(&p);
+        self.send(Cmd::Pattern(id, p));
+    }
+
+    pub(crate) fn edit_pattern(&mut self, f: impl FnOnce(&mut Pattern)) {
+        self.edit_pattern_of(self.pattern, f);
+    }
+
+    fn edit_track_of(&mut self, id: usize, track: usize, f: impl FnOnce(&mut Track)) {
+        let mut tr = (*self.patterns[id].tracks[track]).clone();
+        f(&mut tr);
+        if tr != *self.patterns[id].tracks[track] {
+            let mut p = (*self.patterns[id]).clone();
+            p.tracks[track] = Arc::new(tr);
+            self.put_pattern(id, Arc::new(p));
+        }
+    }
+
+    pub(crate) fn edit_track(&mut self, track: usize, f: impl FnOnce(&mut Track)) {
+        self.edit_track_of(self.pattern, track, f);
+    }
+
+    pub(crate) fn edit_trig(&mut self, track: usize, step: usize, f: impl FnOnce(&mut Trig)) {
+        self.edit_track(track, |t| f(&mut t.trigs[step]));
+    }
+
+    /// Cambia el sonido de la pista, sin mirar el paso tomado.
+    pub fn set_param(&mut self, track: usize, p: Param, v: u8) {
+        self.edit_track(track, |t| t.values[p as usize] = p.clamp(v as i32));
+    }
+
+    /// Mueve una perilla: en el paso tomado si hay uno, o en la pista.
+    pub(crate) fn set_value(&mut self, p: Param, v: i32) {
+        let v = p.clamp(v);
+        if self.hold && p.lockable() {
+            self.set_lock(self.track, self.step, p, v);
+        } else {
+            self.set_param(self.track, p, v);
+        }
+    }
+
+    pub(crate) fn nudge(&mut self, p: Param, by: i32) {
+        // Un destino de LFO va por su lista, no por el número.
+        if let Some(n) = (0..LFOS).find(|&n| p as usize == lfo(n, LFO_DEST)) {
+            let list: Vec<u8> = lfo_dests(n).collect();
+            let at = list.iter().position(|&v| v == self.value(p)).unwrap_or(0) as i32;
+            return self.set_value(p, list[(at + by).clamp(0, list.len() as i32 - 1) as usize] as i32);
+        }
+        self.set_value(p, self.value(p) as i32 + by);
+    }
+
+    /// Doble clic: saca el lock del paso, o vuelve al valor de fábrica.
+    pub(crate) fn reset_value(&mut self, p: Param) {
+        if self.hold && p.lockable() {
+            self.clear_lock(p);
+        } else {
+            self.set_param(self.track, p, p.default_value());
+        }
+    }
+
+    /// Fija un valor en un paso. Uno vacío pasa a ser un trig de lock.
+    pub fn set_lock(&mut self, track: usize, step: usize, p: Param, v: u8) {
+        if !p.lockable() {
+            return;
+        }
+        self.edit_trig(track, step, |t| {
+            if t.kind == TrigKind::Off {
+                t.kind = TrigKind::Lock;
+            }
+            t.locks[p as usize] = p.clamp(v as i32);
+        });
+    }
+
+    pub(crate) fn clear_lock(&mut self, p: Param) {
+        self.edit_trig(self.track, self.step, |t| t.locks[p as usize] = NO_LOCK);
+    }
+
+    pub(crate) fn set_send(&mut self, s: Send, v: i32) {
+        self.edit_pattern(|p| p.sends[s as usize] = v.clamp(0, 127) as u8);
+    }
+
+    pub(crate) fn set_level(&mut self, track: usize, v: i32) {
+        self.edit_track(track, |t| t.level = v.clamp(0, 127) as u8);
+    }
+
+    pub fn set_mute(&mut self, track: usize, on: bool) {
+        self.mutes[track] = on;
+        self.send(Cmd::Mute { track, on });
+    }
+
+    /// Pone una sola nota en un paso.
+    pub fn set_note(&mut self, track: usize, step: usize, note: u8) {
+        self.edit_trig(track, step, |t| {
+            let locks = t.locks;
+            *t = Trig { locks, ..Trig::note(NoteEv::new(note)) };
+        });
+    }
+
+    /// Un clic en un paso: pone una nota que sigue a la pista, o lo vacía.
+    pub(crate) fn set_trig(&mut self, track: usize, step: usize, on: bool) {
+        self.edit_trig(track, step, |t| {
+            if on && t.kind != TrigKind::Note {
+                let locks = t.locks;
+                *t = Trig { locks, ..Trig::note(NoteEv::FOLLOW) };
+            } else if !on {
+                *t = Trig::default();
+            }
+        });
+    }
+
+    /// El primer paso de los que entran en los pads de una superficie: el
+    /// tramo de la página a la vista o, siguiéndolo, el que suena.
+    fn step_pads_from(&self, cols: usize, rows: usize) -> usize {
+        let per = tele_ui::steps::block_len(cols, rows);
+        let head = self.pos(self.track).filter(|_| self.gui.follow && self.gui.playing);
+        head.map_or(self.gui.page * PAGE, |p| p as usize).min(self.length(self.track) - 1) / per * per
+    }
+
+    pub(crate) fn toggle_lock_trig(&mut self, track: usize, step: usize) {
+        self.edit_trig(track, step, |t| {
+            *t = if t.kind == TrigKind::Lock { Trig::default() } else { Trig { kind: TrigKind::Lock, locks: t.locks, ..Trig::default() } };
+        });
+    }
+
+    // ---------- largo y velocidad ----------
+
+    /// Largo de la pista elegida (o del pattern, si van juntas).
+    pub(crate) fn length(&self, track: usize) -> usize {
+        self.pat().track_clock(track).0
+    }
+
+    pub(crate) fn set_length(&mut self, track: usize, len: i32) {
+        let len = len.clamp(1, STEPS as i32) as u8;
+        if self.pat().per_track {
+            self.edit_track(track, |t| t.length = len);
+        } else {
+            self.edit_pattern(|p| p.length = len);
+        }
+    }
+
+    pub(crate) fn nudge_speed(&mut self, track: usize, by: i32) {
+        let speed = (self.pat().track_clock(track).1 as i32 + by).clamp(0, SPEEDS.len() as i32 - 1) as u8;
+        if self.pat().per_track {
+            self.edit_track(track, |t| t.speed = speed);
+        } else {
+            self.edit_pattern(|p| p.speed = speed);
+        }
+    }
+
+    /// Al pasar a largo por pista, cada una arranca con el que tenía.
+    pub(crate) fn toggle_per_track(&mut self) {
+        self.edit_pattern(|p| {
+            let (len, speed) = (p.length.max(1), p.speed);
+            if p.per_track {
+                p.length = len;
+            } else {
+                for t in &mut p.tracks {
+                    if (t.length, t.speed) != (len, speed) {
+                        let t = Arc::make_mut(t);
+                        (t.length, t.speed) = (len, speed);
+                    }
+                }
+                p.length = 0;
+            }
+            p.per_track = !p.per_track;
+        });
+    }
+
+    /// Repite la pista a continuación, con el doble de largo.
+    pub(crate) fn double(&mut self, track: usize) {
+        let len = self.length(track);
+        if len * 2 > STEPS {
+            self.message = t("tf.full").into();
+            return;
+        }
+        if self.pat().per_track {
+            self.edit_track(track, |t| {
+                t.trigs.copy_within(0..len, len);
+                t.length = (len * 2) as u8;
+            });
+        } else {
+            self.edit_pattern(|p| {
+                for t in &mut p.tracks {
+                    if !t.is_silent() {
+                        Arc::make_mut(t).trigs.copy_within(0..len, len);
+                    }
+                }
+                p.length = (len * 2) as u8;
+            });
+        }
+    }
+
+    pub(crate) fn rotate(&mut self, track: usize, right: bool) {
+        let len = self.length(track);
+        self.edit_track(track, |t| if right { t.trigs[..len].rotate_right(1) } else { t.trigs[..len].rotate_left(1) });
+    }
+
+    pub(crate) fn clear_track(&mut self, track: usize) {
+        self.edit_track(track, |t| t.trigs = [Trig::default(); STEPS]);
+    }
+
+    // ---------- elegir ----------
+
+    pub(crate) fn select_track(&mut self, track: usize) {
+        if track != self.track {
+            self.track = track.min(TRACKS - 1);
+            self.hold = false;
+            self.gui.chosen.clear();
+            self.show_notes();
+            self.send(Cmd::Focus(self.track));
+        }
+    }
+
+    pub fn select_pattern(&mut self, id: usize) {
+        if id >= PATTERNS {
+            return;
+        }
+        self.send(Cmd::SelectPattern(id));
+        // Parada no hay nada que esperar: se ve ya.
+        if !self.gui.playing {
+            self.pattern = id;
+        }
+    }
+
+    pub(crate) fn step_pattern(&mut self, by: i32) {
+        let from = self.queued().unwrap_or(self.pattern) as i32;
+        self.select_pattern((from + by).clamp(0, PATTERNS as i32 - 1) as usize);
+    }
+
+    pub(crate) fn set_run(&mut self, on: bool) {
+        self.run = on;
+        self.send(Cmd::Run(on));
+    }
+
+    pub(crate) fn set_rec(&mut self, on: bool) {
+        self.rec = on;
+        self.send(Cmd::Record(on));
+    }
+
+    pub(crate) fn set_fill(&mut self, on: bool) {
+        self.fill = on;
+        self.send(Cmd::Fill(on));
+    }
+
+    pub(crate) fn restart(&mut self) {
+        self.send(Cmd::Restart);
+    }
+
+    // ---------- tocar ----------
+
+    /// Una nota a mano. Con un paso tomado, además queda en el paso.
+    pub(crate) fn press(&mut self, who: Holder, note: u8) {
+        if self.held.iter().any(|h| h.0 == who) {
+            return;
         }
         let track = self.track;
-        self.send(Cmd::Focus(track));
-    }
-
-    // ---------- dibujo ----------
-
-    fn fmt_value(&self, p: Param, v: u8) -> String {
-        let secs = |max: f32| {
-            let s = env_secs(v, max);
-            if s >= 1.0 { format!("{s:.1}s") } else { format!("{:.0}ms", s * 1000.0) }
-        };
-        let bip = |v: u8| format!("{:+}", v as i32 - 64);
-        match p {
-            Param::Algo => format!("{} {}", v + 1, algo_diagram(v)),
-            Param::Rat1 | Param::Rat2 | Param::Rat3 | Param::Rat4 => {
-                let r = RATIOS[v as usize % RATIOS.len()];
-                if r.fract() == 0.0 { format!("{r:.0}") } else { format!("{r}") }
-            }
-            Param::Matk | Param::Fatk | Param::Atk => secs(4.0),
-            Param::Mdec | Param::Fdec | Param::Dec | Param::Rel => secs(8.0),
-            Param::Ftyp => FILTER_TYPES[v as usize % FILTER_TYPES.len()].into(),
-            Param::Freq => {
-                let hz = cutoff_hz(v);
-                if hz >= 1000.0 { format!("{:.1}k", hz / 1000.0) } else { format!("{hz:.0}") }
-            }
-            Param::Fenv => bip(v),
-            Param::Pan => match v as i32 - 64 {
-                0 => "C".into(),
-                d if d < 0 => format!("L{}", -d),
-                d => format!("R{d}"),
-            },
-            Param::L1sp | Param::L2sp => format!("{:.2}Hz", lfo_hz(v)),
-            Param::L1ds | Param::L2ds => LFO_DESTS[v as usize % LFO_DESTS.len()].into(),
-            Param::L1wv | Param::L2wv => LFO_WAVES[v as usize % LFO_WAVES.len()].into(),
-            Param::Note => note_name(v),
-            Param::Len => format!("{:.2}", v as f32 / 8.0),
-            Param::Cond => CONDITIONS[v as usize % CONDITIONS.len()].into(),
-            _ => v.to_string(),
-        }
-    }
-
-    fn status_line(&self) -> Line<'static> {
-        let pattern = self.pattern_index();
-        let queued = self.shared.queued.load(Ordering::Relaxed);
-        let voices = self.shared.voices.load(Ordering::Relaxed);
-        let mut spans = vec![
-            Span::styled(format!(" PTN {:02} ", pattern + 1), Style::new().black().on_cyan()),
-            Span::raw(if queued >= 0 { format!(" → {:02}", queued + 1) } else { String::new() }),
-            Span::raw(format!("  LEN {}   VOCES {voices:>2}/{VOICES}", self.bank.patterns[pattern].length)),
-        ];
-        let mode = match (self.prefix, self.target) {
-            (Some(p), _) => format!("  ⟨{p:?}: elegí paso⟩"),
-            (None, Target::Step(s)) => format!("  ⟨p-lock paso {}⟩", s + 1),
-            _ => String::new(),
-        };
-        spans.push(Span::styled(mode, Style::new().fg(Color::Yellow).bold()));
-        if !self.message.is_empty() {
-            spans.push(Span::raw(format!("  {}", self.message)).dark_gray());
-        }
-        Line::from(spans)
-    }
-
-    fn params_line(&self) -> Line<'static> {
-        let mut spans = vec![Span::styled(format!(" T{} ", self.track + 1), Style::new().black().on_yellow())];
-        for (i, (name, _)) in PAGES.iter().enumerate() {
-            let style = if i == self.page { Style::new().bold().underlined() } else { Style::new().dark_gray() };
-            spans.push(Span::raw(" "));
-            spans.push(Span::styled(*name, style));
-        }
-        spans.push(Span::raw("  │"));
-        for (i, &p) in PAGES[self.page].1.iter().enumerate() {
-            let mut style = if self.is_locked(p) { Style::new().fg(Color::Magenta).bold() } else { Style::new() };
-            if i == self.param {
-                style = style.add_modifier(Modifier::REVERSED);
-            }
-            spans.push(Span::raw(" "));
-            spans.push(Span::styled(format!("{} {}", p.label(), self.fmt_value(p, self.target_value(p))), style));
-        }
-        Line::from(spans)
-    }
-
-    fn grid_line(&self, track: usize, playhead: i32) -> Line<'static> {
-        let pattern = &self.bank.patterns[self.pattern_index()];
-        let selected = track == self.track;
-        let mut name_style = Style::new();
-        if selected {
-            name_style = name_style.fg(Color::Yellow).add_modifier(Modifier::BOLD);
-        }
-        if self.mutes[track] {
-            name_style = name_style.add_modifier(Modifier::DIM | Modifier::CROSSED_OUT);
-        }
-        let patch = &self.bank.patches[track];
-        let name = format!(
-            "{} T{:<3}{} {}",
-            if selected { '▸' } else { ' ' },
-            track + 1,
-            algo_diagram(patch[Param::Algo as usize]),
-            note_name(patch[Param::Note as usize])
-        );
-        let mut spans = vec![Span::styled(format!("{name:<NAME_W$.NAME_W$}"), name_style)];
-        for step in 0..STEPS {
-            if step % 4 == 0 {
-                spans.push(Span::raw("  "));
-            }
-            let trig = pattern.trigs[track][step];
-            let cond = trig.locks[Param::Cond as usize];
-            let (glyph, mut style) = match (trig.on, trig.has_locks()) {
-                (true, _) if cond != NO_LOCK && cond != 0 => (" ◇", Style::new().fg(Color::LightBlue)),
-                (true, true) => (" ◆", Style::new().fg(Color::LightMagenta)),
-                (true, false) => (" ■", Style::new().fg(Color::LightGreen)),
-                _ => (" ·", Style::new().dark_gray()),
-            };
-            if step >= pattern.length as usize || self.mutes[track] {
-                style = style.add_modifier(Modifier::DIM);
-            }
-            if step as i32 == playhead {
-                style = style.add_modifier(Modifier::REVERSED);
-            }
-            if selected && self.target == Target::Step(step) {
-                style = style.bg(Color::Yellow).fg(Color::Black);
-            }
-            spans.push(Span::styled(glyph, style));
-        }
-        Line::from(spans)
-    }
-
-    fn patterns_line(&self) -> Line<'static> {
-        let current = self.pattern_index() as i32;
-        let queued = self.shared.queued.load(Ordering::Relaxed);
-        let mut spans = vec![Span::raw(format!("{:NAME_W$}", "  patterns")).dark_gray()];
-        for (i, p) in self.bank.patterns.iter().enumerate() {
-            if i % 4 == 0 {
-                spans.push(Span::raw("  "));
-            }
-            let mut style = if p.is_empty() { Style::new().dark_gray() } else { Style::new().fg(Color::Cyan) };
-            if i as i32 == queued {
-                style = style.add_modifier(Modifier::SLOW_BLINK | Modifier::UNDERLINED);
-            }
-            if i as i32 == current {
-                style = style.add_modifier(Modifier::REVERSED);
-            }
-            spans.push(Span::styled(if p.is_empty() { " ○" } else { " ●" }, style));
-        }
-        Line::from(spans)
-    }
-
-    fn key_char(&mut self, c: char) -> bool {
-        if let Some(d) = c.to_digit(10).filter(|d| (1..=8).contains(d)) {
-            // 1-8 eligen dentro del grupo actual (1-8 o 9-16).
-            let group = self.track / 8 * 8;
-            self.select_track(group + d as usize - 1);
-            return true;
-        }
-        if let Some(step) = STEP_KEYS.iter().position(|&k| k == c) {
-            let on = !self.bank.patterns[self.pattern_index()].trigs[self.track][step].on;
-            self.set_trig(self.track, step, on);
-            return true;
-        }
-        if let Some(step) = STEP_KEYS.iter().position(|&k| k.to_ascii_uppercase() == c) {
-            if self.target == Target::Step(step) {
-                self.target = Target::Patch;
-            } else {
-                if !self.bank.patterns[self.pattern_index()].trigs[self.track][step].on {
-                    self.set_trig(self.track, step, true);
+        let locks = if self.hold { self.trig(track, self.step).locks } else { EMPTY_LOCKS };
+        if self.hold {
+            let (step, first) = (self.step, self.held.is_empty());
+            self.edit_trig(track, step, |t| {
+                // La primera cambia lo que había; las demás, sostenida esa, arman el acorde.
+                if first {
+                    let locks = t.locks;
+                    *t = Trig { locks, ..Trig::default() };
                 }
-                self.target = Target::Step(step);
-            }
-            return true;
+                t.add(NoteEv::new(note));
+            });
         }
-        match c {
-            'n' => {
-                self.select_track((self.track + 8) % TRACKS);
-                self.target = Target::Patch;
-            }
-            'm' => {
-                let track = self.track;
-                self.mutes[track] = !self.mutes[track];
-                let on = self.mutes[track];
-                self.send(Cmd::Mute { track, on });
-            }
-            'b' => {
-                let track = self.track;
-                self.send(Cmd::Preview(track));
-            }
-            'p' => self.prefix = Some(Prefix::Pattern),
-            'l' => self.prefix = Some(Prefix::Length),
-            'c' => {
-                self.clipboard = Some(self.bank.patterns[self.pattern_index()]);
-                self.message = "pattern copiado".into();
-            }
-            'v' => {
-                if let Some(p) = self.clipboard {
-                    let pattern = self.pattern_index();
-                    self.bank.patterns[pattern] = p;
-                    self.send(Cmd::Length { pattern, length: p.length });
-                    for track in 0..TRACKS {
-                        for step in 0..STEPS {
-                            self.send_trig(pattern, track, step);
-                        }
-                    }
-                    self.message = "pattern pegado".into();
-                }
-            }
-            _ => return false,
+        self.held.push((who, track, note));
+        let vel = self.tr().values[Param::Vel as usize].max(1);
+        self.send(Cmd::Note { track, note, vel, locks: Box::new(locks) });
+    }
+
+    pub(crate) fn lift(&mut self, who: Holder) -> bool {
+        let Some(i) = self.held.iter().position(|h| h.0 == who) else { return false };
+        let (_, track, note) = self.held.remove(i);
+        if !self.held.iter().any(|h| (h.1, h.2) == (track, note)) {
+            self.send(Cmd::NoteOff { track, note });
         }
         true
     }
 
-    pub fn patch(&self, track: usize) -> &Values {
-        &self.bank.patches[track]
+    pub(crate) fn lift_all(&mut self) {
+        while let Some(&(who, ..)) = self.held.first() {
+            self.lift(who);
+        }
+    }
+
+    /// Hace sonar un paso como está.
+    pub(crate) fn audition(&mut self, track: usize, step: usize) {
+        let tr = Arc::clone(&self.pat().tracks[track]);
+        let trig = tr.trigs[step];
+        for (i, ev) in trig.notes().iter().enumerate() {
+            let pick = |v: u8, p: Param| if v == NO_LOCK { tr.values[p as usize] } else { v };
+            let (note, vel) = (pick(ev.note, Param::Note), pick(ev.vel, Param::Vel).max(1));
+            self.held.push((Holder::Pad(100 + i), track, note));
+            self.send(Cmd::Note { track, note, vel, locks: Box::new(trig.locks) });
+        }
+    }
+
+    // ---------- presets ----------
+
+    pub(crate) fn preset_names(&self) -> Vec<(bool, String)> {
+        self.factory.iter().map(|p| (false, p.name.clone())).chain(self.own.iter().map(|p| (true, p.name.clone()))).collect()
+    }
+
+    pub(crate) fn preset(&self, i: usize) -> Option<&Preset> {
+        self.factory.get(i).or_else(|| self.own.get(i - self.factory.len().min(i)))
+    }
+
+    /// Pone un preset en la pista. La voz y el sonido son del preset.
+    pub(crate) fn load_preset(&mut self, track: usize, i: usize) {
+        let Some(p) = self.preset(i).cloned() else { return };
+        self.edit_track(track, |t| (t.name, t.values) = (Name::new(&p.name), p.values));
+        self.message = format!("t{} · {}", track + 1, p.name);
+    }
+
+    /// Si el sonido de la pista ya no es el del preset que dice su nombre.
+    pub(crate) fn preset_touched(&self, track: usize) -> bool {
+        let tr = &self.pat().tracks[track];
+        self.factory.iter().chain(&self.own).filter(|p| p.name == tr.name.as_str()).all(|p| p.values != tr.values)
+    }
+
+    pub(crate) fn read_own(&mut self) {
+        if let Some(path) = &self.preset_path {
+            match presets::read(path) {
+                Ok(own) => self.own = own,
+                Err(e) => self.message = e,
+            }
+        }
+    }
+
+    /// Guarda el sonido de la pista con ese nombre; uno propio con el mismo
+    /// nombre se reemplaza.
+    pub(crate) fn save_preset(&mut self, name: &str) -> Result<(), String> {
+        let name = Name::new(name.trim()).as_str().to_string();
+        if name.is_empty() {
+            return Err(t("tf.preset_name").into());
+        }
+        let Some(path) = self.preset_path.clone() else { return Err(t("tf.preset_nowhere").into()) };
+        // Se lee de nuevo: otra telefemme puede haber guardado los suyos. Un
+        // archivo que no se entiende no se pisa.
+        let mut own = presets::read(&path)?;
+        let new = Preset { name: name.clone(), values: self.tr().values };
+        match own.iter_mut().find(|p| p.name == name) {
+            Some(p) => *p = new,
+            None => own.push(new),
+        }
+        presets::write(&path, &own)?;
+        self.own = own;
+        self.edit_track(self.track, |t| t.name = Name::new(&name));
+        self.message = format!("{} «{name}»", t("tf.preset_saved"));
+        Ok(())
+    }
+
+    pub(crate) fn delete_preset(&mut self, name: &str) -> Result<(), String> {
+        let Some(path) = self.preset_path.clone() else { return Ok(()) };
+        let mut own = presets::read(&path)?;
+        own.retain(|p| p.name != name);
+        presets::write(&path, &own)?;
+        self.own = own;
+        Ok(())
+    }
+
+    /// Un sonido en blanco: un seno.
+    pub(crate) fn init_sound(&mut self) {
+        self.edit_track(self.track, |t| (t.name, t.values) = (Name::new("init"), default_patch()));
+    }
+
+    /// Una secuencia de muestra, para probar y para las capturas.
+    pub fn demo(&mut self) {
+        let put = |t: &mut Track, notes: &[(usize, &[u8], f32)]| {
+            for &(step, chord, len) in notes {
+                for &n in chord {
+                    t.trigs[step].add(NoteEv { len: len_from_steps(len), ..NoteEv::new(n) });
+                }
+            }
+        };
+        self.edit_pattern(|p| {
+            p.length = 32;
+            put(Arc::make_mut(&mut p.tracks[0]), &[(0, &[36], 1.0), (3, &[39], 1.0), (6, &[43], 0.5), (10, &[34], 1.0), (12, &[36], 0.5), (16, &[36], 1.0), (19, &[39], 1.0), (22, &[43], 0.5), (26, &[46], 1.0), (28, &[34], 1.0)]);
+            put(Arc::make_mut(&mut p.tracks[1]), &[(0, &[48, 55, 58, 63], 3.5), (8, &[51, 58, 62, 67], 3.5), (16, &[56, 60, 63, 68], 3.5), (24, &[55, 58, 62, 65], 6.0)]);
+            for s in (0..32).step_by(4) {
+                put(Arc::make_mut(&mut p.tracks[6]), &[(s, &[31], 2.0)]);
+                put(Arc::make_mut(&mut p.tracks[8]), &[(s + 2, &[84], 1.0)]);
+            }
+            put(Arc::make_mut(&mut p.tracks[7]), &[(4, &[54], 2.0), (12, &[54], 2.0), (20, &[54], 2.0), (28, &[54], 2.0)]);
+            let bass = Arc::make_mut(&mut p.tracks[0]);
+            bass.trigs[3].locks[Param::LevA as usize] = 110;
+            bass.trigs[3].locks[Param::Freq as usize] = 96;
+            bass.trigs[10].locks[Param::Cond as usize] = cond_of_ratio(1, 2).unwrap_or(0);
+            bass.trigs[15] = Trig { kind: TrigKind::Lock, ..Trig::default() };
+            bass.trigs[15].locks[Param::Freq as usize] = 60;
+        });
+    }
+
+    #[cfg(test)]
+    pub(crate) fn presets_at(&mut self, path: PathBuf) {
+        self.preset_path = Some(path);
+        self.read_own();
     }
 }
 
 impl MachineUi for TelefemmeUi {
-    fn undo_snapshot(&self) -> Option<Box<dyn std::any::Any>> {
-        Some(Box::new((self.bank.clone(), self.mutes)))
-    }
-
-    fn undo_changed(&self, snapshot: &dyn std::any::Any) -> bool {
-        snapshot.downcast_ref::<(Bank, [bool; TRACKS])>().is_some_and(|snap| self.bank != snap.0 || self.mutes != snap.1)
-    }
-
-    fn undo_cost(&self, _snapshot: &dyn std::any::Any) -> usize {
-        // Cada foto lleva su copia entera del banco.
-        std::mem::size_of::<Bank>() + 256
-    }
-
-    fn undo_restore(&mut self, snapshot: Box<dyn std::any::Any>) {
-        let Ok(snap) = snapshot.downcast::<(Bank, [bool; TRACKS])>() else { return };
-        let (bank, mutes) = *snap;
-        self.bank = bank;
-        self.mutes = mutes;
-        self.target = Target::Patch;
-        self.sync_all();
-    }
-
     fn name(&self) -> &str {
         "telefemme"
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _host: &HostView) {
-        let block = Block::bordered().title(" telefemme ");
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
-        let [status, params, _, grid, _, patterns] = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(TRACKS as u16 + 1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-        ])
-        .areas(inner);
-        frame.render_widget(Paragraph::new(self.status_line()), status);
-        frame.render_widget(Paragraph::new(self.params_line()), params);
-        let playhead = self.shared.step.load(Ordering::Relaxed);
-        let mut header = " ".repeat(NAME_W);
-        for (step, k) in STEP_KEYS.iter().enumerate() {
-            if step % 4 == 0 {
-                header.push_str("  ");
-            }
-            header.push(' ');
-            header.push(*k);
-        }
-        let mut lines = vec![Line::from(Span::raw(header).dark_gray())];
-        lines.extend((0..TRACKS).map(|t| self.grid_line(t, playhead)));
-        frame.render_widget(Paragraph::new(lines), grid);
-        frame.render_widget(Paragraph::new(self.patterns_line()), patterns);
+    fn render(&mut self, frame: &mut Frame, area: Area, _host: &HostView) {
+        // Se dibuja en la ventana; en la terminal sólo se dice qué suena.
+        self.poll();
+        let text = format!("telefemme · {} · t{} {}", pattern_name(self.pattern), self.track + 1, self.tr().name.as_str());
+        frame.render_widget(Paragraph::new(text), area);
     }
 
-    fn key(&mut self, key: KeyEvent) -> bool {
-        if let Some(prefix) = self.prefix.take() {
-            self.complete_prefix(prefix, &key);
-            return true;
-        }
-        self.message.clear();
-        let p = self.current_param();
-        match key.code {
-            KeyCode::Tab => {
-                self.page = (self.page + 1) % PAGES.len();
-                self.param = self.param.min(PAGES[self.page].1.len() - 1);
-            }
-            KeyCode::BackTab => {
-                self.page = (self.page + PAGES.len() - 1) % PAGES.len();
-                self.param = self.param.min(PAGES[self.page].1.len() - 1);
-            }
-            KeyCode::Left => self.param = self.param.saturating_sub(1),
-            KeyCode::Right => self.param = (self.param + 1).min(PAGES[self.page].1.len() - 1),
-            KeyCode::Up => self.edit(p, 1),
-            KeyCode::Down => self.edit(p, -1),
-            KeyCode::PageUp => self.edit(p, if p == Param::Note { 12 } else { 8 }),
-            KeyCode::PageDown => self.edit(p, if p == Param::Note { -12 } else { -8 }),
-            KeyCode::Backspace => self.clear_lock(false),
-            KeyCode::Delete => self.clear_lock(true),
-            KeyCode::Esc => {
-                if self.target == Target::Patch {
-                    return false;
-                }
-                self.target = Target::Patch;
-            }
-            KeyCode::Char(c) => return self.key_char(c),
-            _ => return false,
-        }
+    fn draw(&mut self, canvas: &mut tele_gfx::Canvas, top: i32, host: &HostView) -> bool {
+        self.draw_window(canvas, top, host);
         true
     }
 
+    fn mouse(&mut self, event: tele_gfx::MouseEvent) {
+        self.gui_mouse(event);
+    }
+
+    fn scroll(&mut self, x: i32, y: i32, px: f32) -> bool {
+        self.gui_scroll(x, y, px)
+    }
+
+    fn midi_chip(&self) -> Option<tele_gfx::widgets::Rect> {
+        Some(self.gui.midi_chip).filter(|r| r.w > 0)
+    }
+
+    fn draw_tile(&mut self, canvas: &mut tele_gfx::Canvas, body: tele_gfx::widgets::Rect, host: &HostView, _io: &TileIo) -> bool {
+        self.draw_tile_body(canvas, body, host);
+        true
+    }
+
+    fn tile_mouse(&mut self, body: tele_gfx::widgets::Rect, event: tele_gfx::MouseEvent) -> bool {
+        self.gui_tile_mouse(body, event)
+    }
+
+    fn tile_scroll(&mut self, body: tele_gfx::widgets::Rect, x: i32, y: i32, px: f32) -> bool {
+        self.gui_tile_scroll(body, x, y, px)
+    }
+
+    fn tile_opens(&self, body: tele_gfx::widgets::Rect, x: i32, y: i32) -> bool {
+        self.gui_tile_opens(body, x, y)
+    }
+
+    fn tile_key(&mut self, key: KeyEvent) -> bool {
+        self.gui_tile_key(key)
+    }
+
+    fn captures_keys(&self) -> bool {
+        self.gui.captures_keys()
+    }
+
+    fn key(&mut self, key: KeyEvent) -> bool {
+        if key.kind == KeyEventKind::Release {
+            return self.gui_key_release(key);
+        }
+        self.message.clear();
+        self.gui_key(key)
+    }
+
     fn help(&self) -> Vec<String> {
-        vec![
-            "1-8 pista · n pistas 9-16 · q..k paso · Q..K p-lock (nota, condición…) · tab página · ←→ param · ↑↓ PgUp/PgDn valor · ⌫ borrar lock".into(),
-            "b escuchar · m mute · p+paso pattern · l+paso largo · c/v copiar/pegar · MIDI canal 11 toca la pista elegida".into(),
-        ]
+        vec![t("tf.hint.step").into()]
+    }
+
+    // Una superficie de control: los patterns en la grilla, un banco por fila.
+    fn surface_pads(&self, cols: usize, rows: usize) -> Vec<SurfacePad> {
+        let (bank0, col0) = self.surface_window(cols, rows);
+        let mut pads = vec![SurfacePad::default(); cols * rows];
+        for (row, bank) in (bank0..PATTERNS / BANK).take(rows).enumerate() {
+            for (col, n) in (col0..BANK).take(cols).enumerate() {
+                let id = bank * BANK + n;
+                let light = if id == self.pattern {
+                    if self.gui.playing && self.run { PadLight::Playing } else { PadLight::On }
+                } else if self.queued() == Some(id) {
+                    PadLight::Queued
+                } else if !self.patterns[id].is_empty() {
+                    PadLight::Dim
+                } else {
+                    PadLight::Off
+                };
+                pads[row * cols + col] = SurfacePad { color: 0, light };
+            }
+        }
+        pads
+    }
+
+    fn surface_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
+        let (bank0, col0) = self.surface_window(cols, rows);
+        if col0 + col < BANK {
+            self.select_pattern((bank0 + row) * BANK + col0 + col);
+        }
+    }
+
+    fn surface_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
+        let (bank, col) = self.surface_window(cols, rows);
+        let step = |at: usize, by: i32, max: usize| (at as i32 + by).clamp(0, max as i32) as usize;
+        self.gui.surface_at = (step(bank, dy, (PATTERNS / BANK).saturating_sub(rows)), step(col, dx * cols as i32, BANK.saturating_sub(cols)));
+    }
+
+    fn surface_steps(&self, cols: usize, rows: usize) -> Vec<SurfacePad> {
+        use tele_ui::steps::{StepPad, step_pads};
+        /// El rosa de la máquina.
+        const PINK: u8 = 10;
+        let head = self.pos(self.track).filter(|_| self.gui.playing).map(|p| p as usize);
+        step_pads(cols, rows, self.step_pads_from(cols, rows), self.length(self.track), PINK, head, |s| match self.trig(self.track, s).kind {
+            TrigKind::Note => StepPad::Trig,
+            TrigKind::Lock => StepPad::Locks,
+            TrigKind::Off => StepPad::Empty,
+        })
+    }
+
+    fn surface_steps_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
+        use tele_ui::steps::{StepHit, step_hit};
+        match step_hit(col, row, cols, rows, self.step_pads_from(cols, rows), self.length(self.track)) {
+            Some(StepHit::Step(step)) => {
+                let on = self.trig(self.track, step).kind != TrigKind::Note;
+                self.set_trig(self.track, step, on);
+                self.step = step;
+                if !self.gui.follow {
+                    self.gui.page = step / PAGE;
+                }
+            }
+            Some(StepHit::Block(from)) => (self.gui.page, self.gui.follow) = (from / PAGE, false),
+            None => {}
+        }
+    }
+
+    fn surface_steps_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
+        // De costado, la octava de los botones de disparo; arriba y abajo, la secuencia.
+        self.shift_octave(dx);
+        let to = self.step_pads_from(cols, rows) as i32 + dy * tele_ui::steps::block_len(cols, rows) as i32;
+        if dy != 0 && (0..self.length(self.track) as i32).contains(&to) {
+            (self.gui.page, self.gui.follow) = (to as usize / PAGE, false);
+        }
+    }
+
+    fn surface_overview(&mut self) -> bool {
+        self.toggle_patterns();
+        true
+    }
+
+    fn surface_overview_on(&self) -> bool {
+        self.patterns_open()
+    }
+
+    fn surface_step(&mut self, by: i32) -> bool {
+        self.select_track((self.track as i32 + by).rem_euclid(TRACKS as i32) as usize);
+        true
+    }
+
+    /// Los botones de disparo tocan las notas de la escala, desde la octava elegida.
+    fn surface_triggers(&self, n: usize) -> Vec<PadLight> {
+        (0..n).map(|i| if self.held.iter().any(|h| h.0 == Holder::Pad(i)) { PadLight::Playing } else { PadLight::Dim }).collect()
+    }
+
+    fn surface_trigger(&mut self, i: usize, _n: usize) {
+        // La superficie no avisa al soltar: la nota anterior se corta con la nueva.
+        for p in 0..self.held.len() {
+            if let Some(&(who @ Holder::Pad(_), ..)) = self.held.get(p) {
+                self.lift(who);
+                break;
+            }
+        }
+        if let Some(note) = self.scale_note(i) {
+            self.press(Holder::Pad(i), note);
+        }
+    }
+
+    fn surface_stop(&mut self) {
+        self.held.clear();
+        self.send(Cmd::Panic);
+    }
+
+    fn surface_knob(&self, k: usize) -> Option<u8> {
+        let p = self.tile_params().get(k).copied().flatten()?;
+        Some((self.value(p) as u32 * 127 / p.max().max(1) as u32) as u8)
+    }
+
+    fn set_surface_knob(&mut self, k: usize, position: u8) {
+        if let Some(p) = self.tile_params().get(k).copied().flatten() {
+            self.set_value(p, (position as i32 * p.max() as i32 + 63) / 127);
+        }
     }
 
     fn midi_cc(&mut self, _channel: u8, cc: u8, value: u8) {
-        if let Some(i) = CC_PARAMS.iter().position(|&c| c == cc)
-            && let Some(&p) = PAGES[self.page].1.get(i)
-        {
-            let v = (value as u32 * (p.max() as u32 + 1) / 128) as i32;
-            let current = self.target_value(p) as i32;
-            self.edit(p, p.clamp(v) as i32 - current);
+        if let Some(k) = CC_PARAMS.iter().position(|&c| c == cc) {
+            self.set_surface_knob(k, value);
+        }
+    }
+
+    fn undo_snapshot(&self) -> Option<Box<dyn std::any::Any>> {
+        Some(Box::new(UndoSnap { patterns: self.patterns.clone(), mutes: self.mutes }))
+    }
+
+    fn undo_changed(&self, snapshot: &dyn std::any::Any) -> bool {
+        let Some(s) = snapshot.downcast_ref::<UndoSnap>() else { return false };
+        self.mutes != s.mutes || self.patterns.iter().zip(&s.patterns).any(|(a, b)| !Arc::ptr_eq(a, b))
+    }
+
+    fn undo_cost(&self, snapshot: &dyn std::any::Any) -> usize {
+        let Some(s) = snapshot.downcast_ref::<UndoSnap>() else { return 0 };
+        // Las pistas que sólo la foto tiene.
+        let tracks = s.patterns.iter().filter(|p| Arc::strong_count(p) == 1).flat_map(|p| &p.tracks).filter(|t| Arc::strong_count(t) == 1).count();
+        tracks * std::mem::size_of::<Track>() + 4096
+    }
+
+    fn undo_restore(&mut self, snapshot: Box<dyn std::any::Any>) {
+        let Ok(s) = snapshot.downcast::<UndoSnap>() else { return };
+        for (id, p) in s.patterns.into_iter().enumerate() {
+            if !Arc::ptr_eq(&p, &self.patterns[id]) {
+                self.put_pattern(id, p);
+            }
+        }
+        for t in 0..TRACKS {
+            if self.mutes[t] != s.mutes[t] {
+                self.set_mute(t, s.mutes[t]);
+            }
         }
     }
 
     fn save(&self, _base_dir: &Path) -> toml::Table {
-        toml::Table::try_from(file::to_file(&self.bank, &self.mutes)).unwrap_or_default()
+        toml::Table::try_from(file::to_file(&self.patterns, self.pattern, &self.mutes)).unwrap_or_default()
     }
 
     fn load(&mut self, table: &toml::Table, _base_dir: &Path) -> Result<(), String> {
-        let f: TelefemmeFile = table.clone().try_into().map_err(|e| format!("telefemme: {e}"))?;
-        let (bank, mutes, warnings) = file::from_file(&f)?;
-        self.bank = bank;
-        self.mutes = mutes;
-        self.target = Target::Patch;
-        self.sync_all();
-        if !warnings.is_empty() {
-            self.message = warnings.join(" · ");
+        self.read_own();
+        if table.is_empty() {
+            return Ok(());
+        }
+        let (loaded, current) = if old::is_old(table) {
+            (old::load(table)?, 0)
+        } else {
+            let f: file::TelefemmeFile = table.clone().try_into().map_err(|e: toml::de::Error| e.to_string())?;
+            (file::from_file(&f)?, (f.current as usize).saturating_sub(1))
+        };
+        for (id, p) in loaded.patterns.into_iter().enumerate() {
+            if *p != *self.patterns[id] {
+                self.put_pattern(id, p);
+            }
+        }
+        for (t, on) in loaded.mutes.into_iter().enumerate() {
+            self.set_mute(t, on);
+        }
+        self.select_pattern(current.min(PATTERNS - 1));
+        if !loaded.warnings.is_empty() {
+            self.message = loaded.warnings.join(" · ");
         }
         Ok(())
     }

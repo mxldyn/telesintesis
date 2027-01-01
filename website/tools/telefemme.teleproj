@@ -1,0 +1,508 @@
+[composer]
+machines = ["telefemme"]
+tempo = 120.0
+
+[telefemme]
+format = 2
+
+[[telefemme.patterns]]
+length = 32
+pattern = 1
+
+[[telefemme.patterns.tracks]]
+name = "bass"
+track = 1
+
+[telefemme.patterns.tracks.params]
+dec = 66
+deca = 48
+enda = 20
+fdbk = 34
+fdec = 46
+fenv = 84
+freq = 84
+leva = 74
+note = 36
+rel = 24
+reso = 20
+sus = 70
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[36, -1, 8, 0]]
+step = 1
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[39, -1, 8, 0]]
+step = 4
+
+[telefemme.patterns.tracks.trigs.locks]
+freq = 96
+leva = 110
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[43, -1, 4, 0]]
+step = 7
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[34, -1, 8, 0]]
+step = 11
+
+[telefemme.patterns.tracks.trigs.locks]
+cond = 30
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[36, -1, 4, 0]]
+step = 13
+
+[[telefemme.patterns.tracks.trigs]]
+step = 16
+
+[telefemme.patterns.tracks.trigs.locks]
+freq = 60
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[36, -1, 8, 0]]
+step = 17
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[39, -1, 8, 0]]
+step = 20
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[43, -1, 4, 0]]
+step = 23
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[46, -1, 8, 0]]
+step = 27
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[34, -1, 8, 0]]
+step = 29
+
+[[telefemme.patterns.tracks]]
+name = "keys"
+track = 2
+
+[telefemme.patterns.tracks.params]
+algo = 1
+dec = 88
+deca = 62
+decb = 44
+enda = 26
+endb = 10
+leva = 44
+levb = 60
+mix = 46
+ratb2 = 16
+rel = 52
+sndc = 40
+sus = 30
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[48, -1, 22, 0], [55, -1, 22, 0], [58, -1, 22, 0], [63, -1, 22, 0]]
+step = 1
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[51, -1, 22, 0], [58, -1, 22, 0], [62, -1, 22, 0], [67, -1, 22, 0]]
+step = 9
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[56, -1, 22, 0], [60, -1, 22, 0], [63, -1, 22, 0], [68, -1, 22, 0]]
+step = 17
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[55, -1, 32, 0], [58, -1, 32, 0], [62, -1, 32, 0], [65, -1, 32, 0]]
+step = 25
+
+[[telefemme.patterns.tracks]]
+name = "bell"
+track = 3
+
+[telefemme.patterns.tracks.params]
+dec = 104
+deca = 92
+enda = 0
+leva = 78
+note = 72
+rata = 13
+rel = 96
+sndr = 60
+sus = 0
+
+[[telefemme.patterns.tracks]]
+name = "pad"
+track = 4
+
+[telefemme.patterns.tracks.params]
+algo = 1
+atk = 84
+atka = 86
+atkb = 92
+dtun = 62
+enda = 90
+endb = 90
+freq = 92
+len = 32
+leva = 36
+levb = 30
+mix = 64
+rel = 88
+sndc = 60
+sndr = 60
+sus = 110
+trga = 0
+
+[[telefemme.patterns.tracks]]
+name = "pluck"
+track = 5
+
+[telefemme.patterns.tracks.params]
+dec = 62
+deca = 36
+enda = 0
+fdec = 40
+fenv = 90
+freq = 88
+harm = 52
+leva = 66
+rata = 11
+rel = 50
+sndd = 44
+sus = 0
+
+[[telefemme.patterns.tracks]]
+name = "lead"
+track = 6
+
+[telefemme.patterns.tracks.params]
+dep1 = 70
+dst1 = 10
+enda = 90
+fad1 = 40
+fdbk = 50
+fenv = 80
+filt = 1
+freq = 88
+harm = 34
+leva = 52
+mod1 = 1
+mul1 = 5
+play = 2
+port = 1
+ptim = 46
+rel = 40
+reso = 50
+sndd = 40
+spd1 = 98
+sus = 110
+wav1 = 1
+
+[[telefemme.patterns.tracks]]
+name = "kick"
+track = 7
+
+[telefemme.patterns.tracks.params]
+dec = 58
+deca = 20
+dep1 = 120
+dst1 = 10
+enda = 0
+len = 16
+leva = 50
+mod1 = 3
+mul1 = 17
+note = 31
+over = 50
+rel = 50
+spd1 = 110
+sus = 0
+vol = 120
+wav1 = 4
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[31, -1, 16, 0]]
+step = 1
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[31, -1, 16, 0]]
+step = 5
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[31, -1, 16, 0]]
+step = 9
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[31, -1, 16, 0]]
+step = 13
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[31, -1, 16, 0]]
+step = 17
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[31, -1, 16, 0]]
+step = 21
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[31, -1, 16, 0]]
+step = 25
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[31, -1, 16, 0]]
+step = 29
+
+[[telefemme.patterns.tracks]]
+name = "snare"
+track = 8
+
+[telefemme.patterns.tracks.params]
+algo = 7
+base = 30
+dec = 56
+deca = 24
+decb = 58
+dep1 = 104
+dst1 = 10
+enda = 0
+endb = 0
+fdbk = 127
+len = 16
+leva = 60
+levb = 43
+mix = 76
+mod1 = 3
+mul1 = 17
+note = 54
+over = 70
+rata = 5
+ratb1 = 14
+rel = 50
+sndr = 30
+spd1 = 118
+sus = 0
+vol = 120
+wav1 = 4
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[54, -1, 16, 0]]
+step = 5
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[54, -1, 16, 0]]
+step = 13
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[54, -1, 16, 0]]
+step = 21
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[54, -1, 16, 0]]
+step = 29
+
+[[telefemme.patterns.tracks]]
+name = "hat"
+track = 9
+
+[telefemme.patterns.tracks.params]
+dec = 38
+enda = 127
+fdbk = 127
+freq = 112
+len = 16
+leva = 118
+note = 84
+ofsa = 93
+rata = 31
+ratc = 13
+rel = 32
+sus = 0
+type = 127
+vol = 127
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[84, -1, 8, 0]]
+step = 3
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[84, -1, 8, 0]]
+step = 7
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[84, -1, 8, 0]]
+step = 11
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[84, -1, 8, 0]]
+step = 15
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[84, -1, 8, 0]]
+step = 19
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[84, -1, 8, 0]]
+step = 23
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[84, -1, 8, 0]]
+step = 27
+
+[[telefemme.patterns.tracks.trigs]]
+notes = [[84, -1, 8, 0]]
+step = 31
+
+[[telefemme.patterns.tracks]]
+name = "perc"
+track = 10
+
+[telefemme.patterns.tracks.params]
+dec = 44
+deca = 30
+enda = 0
+len = 16
+leva = 74
+note = 67
+ofsa = 78
+rata = 9
+rel = 40
+sndd = 30
+sus = 0
+
+[[telefemme.patterns.tracks]]
+name = "tom"
+track = 11
+
+[telefemme.patterns.tracks.params]
+dec = 66
+deca = 30
+dep1 = 100
+dst1 = 10
+enda = 0
+len = 16
+leva = 34
+mod1 = 3
+mul1 = 16
+note = 45
+rel = 60
+spd1 = 110
+sus = 0
+wav1 = 4
+
+[[telefemme.patterns.tracks]]
+name = "stab"
+track = 12
+
+[telefemme.patterns.tracks.params]
+algo = 2
+dec = 54
+deca = 40
+enda = 10
+fdec = 44
+fenv = 96
+filt = 1
+freq = 76
+harm = 40
+leva = 62
+mix = 50
+note = 57
+ratb1 = 4
+ratb2 = 5
+rel = 46
+reso = 30
+sndd = 50
+sndr = 40
+sus = 0
+
+[[telefemme.patterns.tracks]]
+name = "drone"
+track = 13
+
+[telefemme.patterns.tracks.params]
+algo = 3
+atk = 96
+dep1 = 74
+dep2 = 76
+dst1 = 14
+dst2 = 38
+dtun = 50
+enda = 127
+endb = 127
+freq = 80
+len = 88
+leva = 54
+levb = 56
+mul1 = 0
+mul2 = 1
+note = 36
+ofsb2 = 70
+ratb1 = 5
+rel = 100
+sndr = 80
+spd2 = 90
+sus = 120
+
+[[telefemme.patterns.tracks]]
+name = "organ"
+track = 14
+
+[telefemme.patterns.tracks.params]
+algo = 7
+atk = 8
+endb = 127
+levb = 78
+mix = 56
+ratb1 = 4
+ratb2 = 5
+rel = 20
+sndc = 70
+sus = 127
+
+[[telefemme.patterns.tracks]]
+name = "strings"
+track = 15
+
+[telefemme.patterns.tracks.params]
+atk = 78
+dep1 = 69
+dst1 = 10
+enda = 127
+fad1 = 30
+freq = 86
+harm = 48
+len = 32
+leva = 24
+mod1 = 1
+mul1 = 5
+rel = 80
+sndc = 50
+sndr = 50
+spd1 = 94
+sprd = 70
+sus = 120
+uni = 2
+wav1 = 1
+
+[[telefemme.patterns.tracks]]
+name = "noise"
+track = 16
+
+[telefemme.patterns.tracks.params]
+atk = 60
+dep1 = 84
+dst1 = 38
+enda = 127
+fdbk = 127
+freq = 88
+len = 56
+leva = 127
+mul1 = 1
+note = 72
+rata = 31
+rel = 80
+reso = 60
+sndd = 50
+sus = 110
+type = 50
+vol = 120
+
