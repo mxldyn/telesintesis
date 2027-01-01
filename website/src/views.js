@@ -26,6 +26,8 @@ const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').r
 
 /** El repositorio público. */
 const REPO = 'https://github.com/mxldyn/telesintesis'
+/** La última versión publicada, en GitHub. */
+export const RELEASES = `${REPO}/releases/latest`
 
 const TEXT = {
   es: {
@@ -414,10 +416,10 @@ const DOWNLOAD = {
   <p class="lead">Una imagen de disco con la aplicación. Por ahora sólo para macOS en Apple Silicon (M1 en adelante).</p>
   ${
     file
-      ? `<p class="actions"><a class="cta big" href="/files/${esc(file.name)}">Descargar ${esc(file.name)}</a></p>
+      ? `<p class="actions"><a class="cta big" href="${esc(file.url)}">Descargar ${esc(file.name)}</a></p>
   <p class="fine">Versión ${esc(file.version)} · ${esc(file.size)} · ${esc(file.date)}</p>
   <p class="fine sum">SHA-256 <code>${esc(file.sha256)}</code></p>`
-      : `<blockquote class="callout warn"><p><strong>Todavía no hay una imagen publicada.</strong> Se genera con <code>npm run dmg</code> en la carpeta <code>website/</code> del repositorio.</p></blockquote>`
+      : `<p class="actions"><a class="cta big" href="${RELEASES}">Descargar desde GitHub</a></p>`
   }
   <h2 id="instalar">Instalar</h2>
   <ol>
@@ -448,10 +450,10 @@ const DOWNLOAD = {
   <p class="lead">A disk image with the application. For now, only for macOS on Apple Silicon (M1 and later).</p>
   ${
     file
-      ? `<p class="actions"><a class="cta big" href="/files/${esc(file.name)}">Download ${esc(file.name)}</a></p>
+      ? `<p class="actions"><a class="cta big" href="${esc(file.url)}">Download ${esc(file.name)}</a></p>
   <p class="fine">Version ${esc(file.version)} · ${esc(file.size)} · ${esc(file.date)}</p>
   <p class="fine sum">SHA-256 <code>${esc(file.sha256)}</code></p>`
-      : `<blockquote class="callout warn"><p><strong>No image has been published yet.</strong> It is built with <code>npm run dmg</code> in the <code>website/</code> folder of the repository.</p></blockquote>`
+      : `<p class="actions"><a class="cta big" href="${RELEASES}">Download from GitHub</a></p>`
   }
   <h2 id="install">Install</h2>
   <ol>

@@ -1,0 +1,33 @@
+# Saca una versión: al empujar una etiqueta `v0.2.0` arma la imagen de disco de
+# macOS, la sube como release de GitHub (que cuenta las descargas) y vuelve a
+# publicar el sitio para que la ofrezca.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  dmg:
+    name: imagen de disco (macOS arm64)
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: dmg-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: sh website/tools/package-macos.sh
+      # El archivo lleva la versión de Cargo.toml: tiene que ser la de la etiqueta.
+      - run: test -f "website/downloads/telesintesis-${GITHUB_REF_NAME#v}-macos-arm64.dmg"
+      - run: gh release create "$GITHUB_REF_NAME" website/downloads/*.dmg --verify-tag --title "telesintesis ${GITHUB_REF_NAME#v}" --generate-notes
+      - run: gh workflow run website.yml --ref main

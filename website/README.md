@@ -26,7 +26,7 @@ Fuera de producción el contenido se relee en cada pedido: se edita un Markdown 
 | `content/tutoriales/` | los tutoriales, igual |
 | `content/paginas/` | páginas sueltas (`01-acerca.md` → `/es/acerca`) |
 | `content/en/` | todo lo anterior en inglés |
-| `downloads/` | la imagen de disco que se ofrece (no va al repositorio) |
+| `downloads/` | la imagen de disco que se arma acá para probarla (no va al repositorio) |
 | `tools/` | las capturas y el empaquetado |
 
 La **referencia completa** (`/referencia`) no se escribe acá: es `docs/MANUAL.md`, partido por sus
@@ -106,5 +106,21 @@ Los guiones están en `films/`, uno por video: las leyendas van en los dos idiom
 ```sh
 npm run dmg     # compila, arma telesintesis.app y deja downloads/telesintesis-<versión>-macos-arm64.dmg
 ```
+
+La que se ofrece en el sitio es la del último [release](https://github.com/mxldyn/telesintesis/releases) de GitHub. Para
+sacar una versión, se sube el número en `apps/telecomposer/Cargo.toml`, se hace commit y se empuja su etiqueta:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+`release.yml` arma la imagen, crea el release y vuelve a publicar el sitio, que toma de ahí la versión, el tamaño y el
+enlace (`release.json`, que escribe el despliegue). GitHub cuenta las descargas de cada archivo:
+
+```sh
+gh api repos/mxldyn/telesintesis/releases -q '.[] | .tag_name as $v | .assets[] | "\($v) \(.name): \(.download_count)"'
+```
+
+No hay que reemplazar el archivo de un release ya publicado: su cuenta vuelve a cero.
 
 La aplicación no está firmada ni notarizada: la página de descarga explica cómo abrirla la primera vez.

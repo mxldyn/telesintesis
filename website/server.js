@@ -6,8 +6,7 @@
 
 import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { load, SITES } from './src/content.js'
@@ -16,36 +15,39 @@ import * as views from './src/views.js'
 const root = dirname(fileURLToPath(import.meta.url))
 const production = process.env.NODE_ENV === 'production'
 
-/** La imagen de disco publicada (la más nueva de `downloads/`), si hay. */
-function latestDownload() {
-  const dir = join(root, 'downloads')
-  if (!existsSync(dir)) return null
-  const files = readdirSync(dir)
-    .filter((f) => f.endsWith('.dmg'))
-    .map((name) => ({ name, stat: statSync(join(dir, name)) }))
-    .sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
-  if (!files.length) return null
-  const { name, stat } = files[0]
-  const version = /(\d+\.\d+\.\d+)/.exec(name)?.[1] ?? '—'
-  const sha256 = createHash('sha256').update(readFileSync(join(dir, name))).digest('hex')
-  return { name, version, sha256, size: `${(stat.size / 1048576).toFixed(1)} MB`, date: stat.mtime.toISOString().slice(0, 10) }
+/** La versión publicada en GitHub Releases, que es quien cuenta las
+ * descargas. `release.json` lo escribe el despliegue (`gh release view`);
+ * sin él, la página de descarga manda a la de GitHub. */
+function latestRelease() {
+  const file = join(root, 'release.json')
+  if (!existsSync(file)) return null
+  const { tagName, publishedAt, assets } = JSON.parse(readFileSync(file, 'utf8'))
+  const dmg = assets.find((a) => a.name.endsWith('.dmg'))
+  if (!dmg) return null
+  return {
+    name: dmg.name,
+    url: dmg.url,
+    version: tagName.replace(/^v/, ''),
+    sha256: dmg.digest.replace(/^sha256:/, ''),
+    size: `${(dmg.size / 1048576).toFixed(1)} MB`,
+    date: publishedAt.slice(0, 10),
+  }
 }
 
 export function build() {
   const app = Fastify({ logger: production })
   let sites = { es: load('es'), en: load('en') }
-  let file = latestDownload()
+  let file = latestRelease()
   // Mientras se escribe, cada pedido relee el contenido.
   const fresh = (lang) => {
     if (!production) {
       sites = { es: load('es'), en: load('en') }
-      file = latestDownload()
+      file = latestRelease()
     }
     return sites[lang]
   }
 
   app.register(fastifyStatic, { root: join(root, 'public'), prefix: '/', maxAge: production ? '1h' : 0 })
-  app.register(fastifyStatic, { root: join(root, 'downloads'), prefix: '/files/', decorateReply: false, maxAge: production ? '1h' : 0 })
 
   const html = (reply, body, status = 200) => reply.code(status).type('text/html; charset=utf-8').send(body)
   const around = (list, i) => ({ prev: list[i - 1], next: list[i + 1] })
@@ -131,6 +133,9 @@ export function build() {
   }
 
   app.get('/salud', () => ({ ok: true }))
+
+  // La imagen de disco estuvo en `/files/`: esos enlaces van a la versión de ahora.
+  app.get('/files/*', (req, reply) => reply.redirect(file?.url ?? views.RELEASES, 302))
 
   // El inglés vivió un rato en `/en`: esas direcciones siguen andando.
   app.get('/en', (req, reply) => reply.redirect('/', 301))

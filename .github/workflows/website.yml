@@ -1,5 +1,5 @@
-# Publica el sitio en Fly.io: arma la imagen de disco de macOS con el
-# programa tal como está en `main` y despliega el sitio con ella adentro.
+# Publica el sitio en Fly.io. La descarga que ofrece es la del último release
+# de GitHub (ver `release.yml`).
 #
 # Necesita el secreto FLY_API_TOKEN (`fly tokens create deploy -a <app>`).
 name: website
@@ -18,35 +18,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  dmg:
-    name: imagen de disco (macOS arm64)
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: dmg-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-      - run: sh website/tools/package-macos.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dmg
-          path: website/downloads/*.dmg
-          if-no-files-found: error
-
   deploy:
     name: desplegar
-    needs: dmg
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: dmg
-          path: website/downloads
+      - run: gh release view --json tagName,publishedAt,assets > website/release.json
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - run: flyctl deploy . --config website/fly.toml --dockerfile website/Dockerfile --remote-only --ha=false
         env:

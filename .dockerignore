@@ -5,4 +5,4 @@
 !website
 website/node_modules
 website/.demo
-website/downloads/*.app
+website/downloads
