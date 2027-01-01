@@ -190,13 +190,13 @@ pub(super) fn is_silent(g: Gen, d: &[u8]) -> bool {
 }
 
 /// Los envíos y el nivel de cada pista.
-fn sends(g: Gen, kit: &[u8]) -> Option<[u8; SENDS]> {
+pub(super) fn sends(g: Gen, kit: &[u8]) -> Option<[u8; SENDS]> {
     // El primer Digitone guarda lo mismo, más junto.
     let at = |two: usize| match g {
         Gen::Two => kit.get(two).copied(),
         Gen::One => {
             let one = match two {
-                5810 | 5812 => two - 5810 + 0x06,
+                5810..=5814 => two - 5810 + 0x06,
                 5816..=5822 => two - 5816 + 0x0C,
                 5824..=5838 => two - 5824 + 0x16,
                 _ => two - 5842 + 0x26,
@@ -208,16 +208,20 @@ fn sends(g: Gen, kit: &[u8]) -> Option<[u8; SENDS]> {
     let list = [
         (Send::ChoDepth, 5810),
         (Send::ChoSpd, 5812),
+        (Send::ChoHp, 5814),
         (Send::ChoWidth, 5816),
         (Send::ChoDel, 5818),
         (Send::ChoRev, 5820),
         (Send::ChoVol, 5822),
+        (Send::DelWidth, 5828),
         (Send::DelFdbk, 5830),
         (Send::DelHp, 5832),
         (Send::DelLp, 5834),
         (Send::DelRev, 5836),
         (Send::DelVol, 5838),
+        (Send::RevPre, 5842),
         (Send::RevDec, 5844),
+        (Send::RevFreq, 5846),
         (Send::RevHp, 5850),
         (Send::RevLp, 5852),
         (Send::RevVol, 5854),

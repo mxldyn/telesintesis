@@ -585,18 +585,22 @@ macro_rules! sends {
 sends! {
     DelTime = "d_time", "time", 100;
     DelPing = "d_ping", "ping", 0;
+    DelWidth = "d_wdth", "wdth", 64;
     DelFdbk = "d_fdbk", "fdbk", 50;
     DelHp = "d_hp", "hpf", 20;
     DelLp = "d_lp", "lpf", 100;
     DelRev = "d_rev", "rev", 0;
     DelVol = "d_vol", "vol", 100;
+    RevPre = "r_pre", "pre", 16;
     RevDec = "r_dec", "dec", 70;
+    RevFreq = "r_freq", "freq", 64;
     RevDamp = "r_damp", "damp", 40;
     RevHp = "r_hp", "hpf", 20;
     RevLp = "r_lp", "lpf", 110;
     RevVol = "r_vol", "vol", 100;
     ChoDepth = "c_dpth", "dpth", 60;
     ChoSpd = "c_spd", "spd", 50;
+    ChoHp = "c_hp", "hpf", 0;
     ChoWidth = "c_wdth", "wdth", 127;
     ChoDel = "c_del", "del", 0;
     ChoRev = "c_rev", "rev", 0;
@@ -669,8 +673,17 @@ pub fn default_patch() -> Values {
     ALL_PARAMS.map(Param::default_value)
 }
 
-/// Canal MIDI (desde 0) que toca la pista elegida: el 11.
-pub const MIDI_CHANNEL: u8 = 10;
+/// Canal MIDI que toca cada pista, de 1 a 16; 0 = ninguno. De fábrica, el de
+/// su número.
+pub type Channels = [u8; TRACKS];
+pub const CHANNELS: u8 = 16;
+
+pub fn default_channels() -> Channels {
+    std::array::from_fn(|t| t as u8 + 1)
+}
+
+/// Canal MIDI (desde 0) por el que un cambio de programa elige el pattern: el 11.
+pub const PROGRAM_CHANNEL: u8 = 10;
 
 #[cfg(test)]
 mod tests {

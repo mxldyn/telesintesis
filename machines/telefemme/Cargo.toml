@@ -14,5 +14,4 @@ tele-gfx = { path = "../../crates/tele-gfx" }
 tele-seq = { path = "../../crates/tele-seq" }
 tele-ui = { version = "0.1.0", path = "../../crates/tele-ui" }
 teleplug = { path = "../../crates/teleplug" }
-tele-fx = { path = "../../plugins/tele-fx" }
 toml = "1.2.3"

@@ -367,6 +367,10 @@ impl TelefemmeUi {
             c.rect(x - 9, a.y + 7, 3, 3, tok::alert());
         }
         self.chip(c, x, a.y + 4, t("tf.quantize"), self.quantize, Hit::Quantize);
+        // El canal que toca esta pista desde afuera.
+        let label = format!("midi {} ▾", crate::gui::channel_label(self.channels[self.track]));
+        let at = Rect { x: a.x + a.w - 18 - text_w(&label), y: a.y + 4, w: text_w(&label) + 10, h: 18 };
+        self.chip(c, at.x, at.y, &label, false, Hit::Open(MenuKind::Channel, at));
 
         // Las teclas: tres octavas desde la elegida.
         let keys = Rect { x: a.x + 8, y: a.y + 28, w: a.w - 16, h: (a.h - 28 - 84).max(34) };

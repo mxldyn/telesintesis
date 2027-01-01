@@ -361,3 +361,67 @@ fn levels(sounds: &[Preset]) {
         println!("    pico: medio {:.2}, mayor {top:?}; casi mudos: {:?}", peaks[peaks.len() / 2].0, peaks.iter().filter(|p| p.0 < 0.02).collect::<Vec<_>>());
     }
 }
+
+/// TOCAR: lo que suena una pista importada con una lista de notas, para medir
+/// contra el aparato. `PROJ`, `PAT`, `TRK` (desde 0), `EV` («ms b0 b1 b2» por
+/// renglón), `SECS`, `OUT` (crudo, estéreo) y `SET` («clave=valor,…»).
+#[test]
+#[ignore = "para medir contra un Digitone"]
+fn render_a_track_of_a_project() {
+    use tele_core::{MidiBuffer, MidiEvent, MidiMsg, ProcessContext, Transport};
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let (pat, trk): (usize, usize) = (env("PAT").parse().unwrap(), env("TRK").parse().unwrap());
+    let import = read(&std::fs::read(env("PROJ")).unwrap()).unwrap();
+    let p = import.patterns.iter().find(|p| p.0 == pat).unwrap().1.clone();
+    for job in env("JOBS").split(';').filter(|j| !j.is_empty()) {
+        // «salida:eventos:clave=valor,…»
+        let mut f = job.split(':');
+        let (out, ev, set) = (f.next().unwrap(), f.next().unwrap(), f.next().unwrap_or(""));
+        let (mut rt, mut ui) = crate::new();
+        rt.prepare(48_000.0, 512);
+        ui.put_pattern(0, p.clone());
+        ui.select_track(trk);
+        for kv in set.split(',').filter(|s| !s.is_empty()) {
+            let (k, v) = kv.split_once('=').unwrap();
+            if let Some(s) = ALL_SENDS.into_iter().find(|s| s.key() == k) {
+                ui.set_send(s, v.parse().unwrap());
+                continue;
+            }
+            if k == "fx" {
+                // El bloque de efectos de un kit, en hexadecimal.
+                let mut kit = vec![0; 0x4D4];
+                kit.extend((0..v.len() / 2).map(|i| u8::from_str_radix(&v[2 * i..2 * i + 2], 16).unwrap()));
+                let all = super::pattern::sends(Gen::One, &kit).unwrap();
+                println!("VALORES fx {}", ALL_SENDS.iter().map(|s| format!("{}={}", s.key(), all[*s as usize])).collect::<Vec<_>>().join(" "));
+                ALL_SENDS.iter().for_each(|&s| ui.set_send(s, all[s as usize] as i32));
+                continue;
+            }
+            let p = *ALL_PARAMS.iter().find(|p| p.key() == k).unwrap_or_else(|| panic!("{k}"));
+            ui.set_param(trk, p, v.parse().unwrap());
+        }
+        if set.is_empty() {
+            let v = p.tracks[trk].values;
+            println!("VALORES {}", ALL_PARAMS.iter().map(|p| format!("{}={}", p.key(), p.show(v[*p as usize]))).collect::<Vec<_>>().join(" "));
+        }
+        let events: Vec<(usize, MidiMsg)> = std::fs::read_to_string(ev)
+            .unwrap()
+            .lines()
+            .map(|l| {
+                let w: Vec<&str> = l.split_whitespace().collect();
+                let b = |i: usize| u8::from_str_radix(w[i], 16).unwrap();
+                ((w[0].parse::<f64>().unwrap() * 48.0) as usize, MidiMsg::new(&[b(1), b(2), b(3)]).unwrap())
+            })
+            .collect();
+        let total = (env("SECS").parse::<f64>().unwrap() * 48_000.0) as usize;
+        let (mut raw, mut at) = (Vec::new(), 0);
+        while at < total {
+            let (mut l, mut r) = ([0.0; 512], [0.0; 512]);
+            let midi: Vec<MidiEvent> = events.iter().filter(|e| (at..at + 512).contains(&e.0)).map(|e| MidiEvent { frame: (e.0 - at) as u32, msg: e.1 }).collect();
+            let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: false, beat: 0.0, beats_per_frame: 0.0 };
+            rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn::NONE, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &midi, midi_out: &mut MidiBuffer::default() });
+            raw.extend(l.iter().zip(&r).flat_map(|(a, b)| [*a, *b]).flat_map(f32::to_le_bytes));
+            at += 512;
+        }
+        std::fs::write(out, raw).unwrap();
+    }
+}

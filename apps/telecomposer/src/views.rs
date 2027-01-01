@@ -170,7 +170,7 @@ impl App {
         }
         lines.push(Line::from(""));
         lines.push(
-            Line::from("  teletrack: notas en canales 1-8 disparan las pistas 1-8; m1-m8 mandan por su chan · teledrumz: canal 10 (gm) · telefemme: canal 11 = pista elegida · teletaur: canal 12.")
+            Line::from("  teletrack: notas en canales 1-8 disparan las pistas 1-8; m1-m8 mandan por su chan · teledrumz: canal 10 (gm) · telefemme: canales 1-16 = pistas 1-16 · teletaur: canal 12.")
                 .fg(rgb(tok::label_dim())),
         );
         frame.render_widget(Paragraph::new(lines), inner);

@@ -78,9 +78,7 @@ fn unzip(d: &[u8]) -> Vec<Vec<u8>> {
 fn container(d: &[u8]) -> Option<Vec<u8>> {
     let end = d.len().checked_sub(TRAILER).filter(|&e| e >= HEADER)?;
     let body = &d[HEADER..end];
-    let mut crc = flate2::Crc::new();
-    crc.update(body);
-    if crc.sum() as usize != be32(d, end)? {
+    if checksum(body) as usize != be32(d, end)? {
         return None;
     }
     let size = be32(d, 0x19)?;
@@ -102,6 +100,26 @@ fn container(d: &[u8]) -> Option<Vec<u8>> {
         at += n;
     }
     (out.len() == size).then_some(out)
+}
+
+/// El CRC-32 de siempre, salvo que empieza en cero y no en todos unos: por
+/// eso no sirve el de flate2.
+fn checksum(d: &[u8]) -> u32 {
+    const TABLE: [u32; 256] = {
+        let mut t = [0; 256];
+        let mut i = 0;
+        while i < 256 {
+            let (mut c, mut k) = (i as u32, 0);
+            while k < 8 {
+                c = (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg());
+                k += 1;
+            }
+            t[i] = c;
+            i += 1;
+        }
+        t
+    };
+    !d.iter().fold(0, |c, &b| (c >> 8) ^ TABLE[(c as u8 ^ b) as usize])
 }
 
 /// Un bloque LZ4, a continuación de lo que ya hay en `out`.
@@ -184,9 +202,8 @@ pub(crate) mod build {
         } else {
             d.extend(body);
         }
-        let mut crc = flate2::Crc::new();
-        crc.update(&d[super::HEADER..]);
-        d.extend(crc.sum().to_be_bytes());
+        let sum = super::checksum(&d[super::HEADER..]);
+        d.extend(sum.to_be_bytes());
         d.extend([0, 0, 0, 0, 0xAA, 0xA1, 0xDA, 0xAA]);
         d
     }
@@ -276,6 +293,12 @@ pub(crate) mod build {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_checksum_starts_at_zero_like_the_one_of_the_device() {
+        // Comparada con la de proyectos guardados por un Digitone con OS 1.42.
+        assert_eq!(checksum(b"123456789"), 0xD202_D277);
+    }
 
     fn file(d: &[u8]) -> Vec<u8> {
         match open(d).0.pop() {

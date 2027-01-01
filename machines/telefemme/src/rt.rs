@@ -95,7 +95,7 @@ pub(crate) struct TelefemmeRt {
     events: Vec<Event>,
     takes: [Option<Take>; TAKES],
     mutes: [bool; TRACKS],
-    focus: usize,
+    channels: Channels,
     pattern: usize,
     queued: Option<usize>,
     /// Anda con el transporte del host.
@@ -207,7 +207,7 @@ impl TelefemmeRt {
             events: Vec::with_capacity(EVENTS),
             takes: [None; TAKES],
             mutes: [false; TRACKS],
-            focus: 0,
+            channels: default_channels(),
             pattern: 0,
             queued: None,
             run: true,
@@ -261,7 +261,13 @@ impl TelefemmeRt {
                     (self.pattern, self.queued) = (p, None);
                 }
             }
-            Cmd::Focus(track) => self.focus = track,
+            Cmd::Channel { track, channel } => {
+                // El note off va a llegar por el canal de antes: se suelta acá.
+                if self.channels[track] != channel {
+                    self.release(track, |s| s.live);
+                }
+                self.channels[track] = channel;
+            }
             Cmd::Run(on) => {
                 self.run = on;
                 if !on {
@@ -432,20 +438,23 @@ impl TelefemmeRt {
     }
 
     fn midi_in(&mut self, msg: MidiMsg, ahead: f64) {
-        if msg.channel() != Some(MIDI_CHANNEL) {
-            return;
-        }
+        let Some(channel) = msg.channel() else { return };
         let [_, note, vel] = msg.data;
         match msg.kind() {
-            0x90 if vel > 0 => self.live_on(self.focus, note, vel, &EMPTY_LOCKS, ahead),
-            0x80 | 0x90 => {
+            kind @ (0x80 | 0x90) => {
+                // Dos pistas con el mismo canal suenan juntas.
                 for t in 0..TRACKS {
-                    if self.slots.iter().any(|s| s.live && s.voice.active && s.voice.track == t && s.voice.note == note) || t == self.focus {
+                    if self.channels[t] != channel + 1 {
+                        continue;
+                    }
+                    if kind == 0x90 && vel > 0 {
+                        self.live_on(t, note, vel, &EMPTY_LOCKS, ahead);
+                    } else {
                         self.live_off(t, note, ahead);
                     }
                 }
             }
-            0xC0 if (note as usize) < PATTERNS => self.apply(Cmd::SelectPattern(note as usize), true),
+            0xC0 if channel == PROGRAM_CHANNEL && (note as usize) < PATTERNS => self.apply(Cmd::SelectPattern(note as usize), true),
             _ => {}
         }
     }

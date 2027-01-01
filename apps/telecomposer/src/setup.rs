@@ -454,8 +454,10 @@ pub const CLOCK: &str = "clock";
 
 impl Setup {
     /// Setup sin proyecto: una externa por puerto MIDI del sistema; cada
-    /// máquina manda a todas y escucha a todas. No chocan porque cada una
-    /// escucha sus canales (teletrack 1-8, teledrumz 10, telefemme 11, teletaur 12).
+    /// máquina manda a todas y escucha a todas, cada una por sus canales
+    /// (teletrack 1-8, teledrumz 10, telefemme 1-16, teletaur 12). Los que
+    /// telefemme comparte con otra suenan en las dos, hasta que se saque el
+    /// cable o se cambie el canal de la pista.
     pub fn default_for(machines: &[&str], inputs: &[String], outputs: &[String]) -> Self {
         // El puerto de la red local no entra solo: lo agrega quien lo quiera usar.
         let mut names: Vec<&String> = inputs.iter().chain(outputs).filter(|n| *n != tele_engine::net::PORT).collect();

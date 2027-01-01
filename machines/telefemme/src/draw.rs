@@ -112,7 +112,11 @@ pub(crate) fn algo_diagram(c: &mut Canvas, x: i32, y: i32, a: usize, side: i32, 
                 for yy in (r.y + side..bottom + 4).filter(|yy| solid || yy % 4 < 2) {
                     c.rect(cx - 1, yy, 2, 1, tok::label());
                 }
-                small_c(c, cx, bottom + 4, name, tok::ink());
+                // Con las dos salidas en la misma columna, una al lado de la otra.
+                let other = if name == "x" { algo.y } else { algo.x };
+                let shared = (0..4).any(|o| o != op && other >> o & 1 != 0 && boxes[o].x == r.x);
+                let dx = if !shared { 0 } else if name == "x" { -5 } else { 5 };
+                small_c(c, cx + dx, bottom + 4, name, tok::ink());
             }
         }
     }
@@ -160,6 +164,13 @@ impl TelefemmeUi {
     /// paso tomado, el valor va sobre rosa.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn knob(&mut self, c: &mut Canvas, p: Param, cx: i32, cy: i32, r: i32, label: &str, color: u32) {
+        let value = p.show(self.value(p));
+        self.knob_with(c, p, cx, cy, r, label, color, &value);
+    }
+
+    /// La misma, con el valor escrito de otra manera.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn knob_with(&mut self, c: &mut Canvas, p: Param, cx: i32, cy: i32, r: i32, label: &str, color: u32, value: &str) {
         let v = self.value(p);
         let chosen = self.gui.param == Some(p);
         let steps = p.max() as usize + 1;
@@ -169,7 +180,7 @@ impl TelefemmeUi {
             skin::knob(c, cx, cy, r, v as f32 / p.max() as f32, color, tok::ink());
         }
         small_c(c, cx, cy - r - 14, label, if chosen { tok::lit() } else { tok::label_dim() });
-        self.figure(c, p, cx, cy + r + 2, &p.show(v));
+        self.figure(c, p, cx, cy + r + 2, value);
         self.zone(Rect { x: cx - r - 6, y: cy - r - 14, w: 2 * r + 12, h: 2 * r + 30 }, Hit::Param(p));
     }
 
@@ -343,6 +354,7 @@ impl TelefemmeUi {
                 let at = Rect { x, y, w: text_w(&label) + 10, h: 18 };
                 x = self.chip(c, x, y, &label, false, Hit::Open(MenuKind::Presets, at));
                 x = self.chip(c, x, y, t("tf.save"), false, Hit::Save);
+                x = self.chip(c, x, y, t("tf.dn.import"), false, Hit::Import);
             }
         }
         // A la derecha, la fase y la otra página.
@@ -596,10 +608,9 @@ impl TelefemmeUi {
         let gain = |x: f32| {
             let hz = synth::cutoff_hz(x * 127.0);
             let mut g = synth::filter_gain(four, kind, freq, reso, hz);
-            let flat = std::f32::consts::SQRT_2;
             let side = |cut: f32, up: bool| {
-                let w2 = (hz / synth::cutoff_hz(cut)).powi(2);
-                (if up { w2 } else { 1.0 }) / ((1.0 - w2).powi(2) + flat * flat * w2).sqrt()
+                let w = hz / synth::edge_hz(cut);
+                (if up { w } else { 1.0 }) / (1.0 + w * w).sqrt()
             };
             if base > 0.0 {
                 g *= side(base, true);
@@ -727,9 +738,9 @@ impl TelefemmeUi {
     /// Los efectos de envío: del pattern, para todas las pistas.
     fn draw_sends(&mut self, c: &mut Canvas, w: i32, h: i32) {
         const GROUPS: [(&str, &[Send]); 3] = [
-            ("delay", &[Send::DelTime, Send::DelFdbk, Send::DelHp, Send::DelLp, Send::DelRev, Send::DelVol]),
-            ("reverb", &[Send::RevDec, Send::RevDamp, Send::RevHp, Send::RevLp, Send::RevVol]),
-            ("chorus", &[Send::ChoDepth, Send::ChoSpd, Send::ChoWidth, Send::ChoDel, Send::ChoRev, Send::ChoVol]),
+            ("delay", &[Send::DelTime, Send::DelWidth, Send::DelFdbk, Send::DelHp, Send::DelLp, Send::DelRev, Send::DelVol]),
+            ("reverb", &[Send::RevPre, Send::RevDec, Send::RevFreq, Send::RevDamp, Send::RevHp, Send::RevLp, Send::RevVol]),
+            ("chorus", &[Send::ChoDepth, Send::ChoSpd, Send::ChoHp, Send::ChoWidth, Send::ChoDel, Send::ChoRev, Send::ChoVol]),
         ];
         let r = Rect { x: w / 2 - 300, y: (h / 2 - 190).max(40), w: 600, h: 352 };
         skin::sheet(c, r);
@@ -748,7 +759,7 @@ impl TelefemmeUi {
                 self.chip(c, p.x + 8, p.y + 30, "ping", on, Hit::SendFlip(Send::DelPing));
             }
             for (k, &s) in list.iter().enumerate() {
-                self.send_knob(c, s, p.x + 100 + k as i32 * 66, p.y + 50, hue::aqua());
+                self.send_knob(c, s, p.x + 100 + k as i32 * 58, p.y + 50, hue::aqua());
             }
         }
     }

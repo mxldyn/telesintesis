@@ -64,6 +64,8 @@ fn patch(set: Set) -> Values {
     for &(p, x) in set {
         v[p as usize] = p.clamp(x as i32);
     }
+    // La lista está escrita con los tiempos del formato 2.
+    crate::old::retime(&mut v, &mut []);
     v
 }
 
@@ -98,13 +100,20 @@ pub(crate) fn read(path: &Path) -> Result<Vec<Preset>, String> {
         Err(e) => return Err(format!("{}: {e}", path.display())),
     };
     let file: PresetFile = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(file.preset.into_iter().map(|p| Preset { name: p.name, values: read_params(&p.params, &mut Vec::new()) }).collect())
+    let values = |params| {
+        let mut v = read_params(params, &mut Vec::new());
+        if file.format < 3 {
+            crate::old::retime(&mut v, &mut []);
+        }
+        v
+    };
+    Ok(file.preset.iter().map(|p| Preset { name: p.name.clone(), values: values(&p.params) }).collect())
 }
 
 /// Escribe todos los propios: primero al lado y después en su lugar, para no
 /// dejar nunca el archivo por la mitad.
 pub(crate) fn write(path: &Path, presets: &[Preset]) -> Result<(), String> {
-    let file = PresetFile { preset: presets.iter().map(|p| crate::file::PresetEntry { name: p.name.clone(), params: params_of(&p.values) }).collect() };
+    let file = PresetFile { format: crate::file::FORMAT, preset: presets.iter().map(|p| crate::file::PresetEntry { name: p.name.clone(), params: params_of(&p.values) }).collect() };
     let text = toml::to_string(&file).map_err(|e| e.to_string())?;
     let run = || {
         if let Some(dir) = path.parent() {

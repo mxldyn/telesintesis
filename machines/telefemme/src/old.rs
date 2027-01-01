@@ -1,10 +1,15 @@
 //! Los proyectos del telefemme anterior: cuatro operadores en fila con sus
 //! propios algoritmos, dieciséis pasos y un solo juego de sonidos para todos
 //! los patterns. Las notas y los pasos pasan tal cual; el sonido, a lo que
-//! más se le parece de este motor.
+//! más se le parece de este motor. También, los valores del formato 2, que
+//! tenía escalas propias: las de ahora son las de un Digitone.
 
 use crate::file::{Loaded, index};
 use crate::model::*;
+use crate::sends::{chorus_hz, feedback, reverb_hp, reverb_lp, reverb_secs};
+use crate::synth::{
+    AMP_ATTACK, AMP_DECAY, FILTER_ATTACK, FILTER_DECAY, OP_ATTACK, OP_DECAY, cutoff_hz, damping, delay_secs, detune, edge_hz, env_secs, fade_secs, hold_secs, level_b, modulation, time_of,
+};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -81,7 +86,160 @@ const ALGOS: [(u8, [usize; 3], u8); 8] = [
 const CONDITIONS: [(u8, u32, u32); 15] =
     [(100, 0, 0), (12, 0, 0), (25, 0, 0), (50, 0, 0), (75, 0, 0), (88, 0, 0), (100, 1, 2), (100, 2, 2), (100, 1, 3), (100, 2, 3), (100, 3, 3), (100, 1, 4), (100, 2, 4), (100, 3, 4), (100, 4, 4)];
 
-/// El valor de un tiempo de ahora que dura `secs`.
+/// Las envolventes hasta el formato 2: lo más largo de cada perilla.
+const ATTACK_MAX: f32 = 8.0;
+const DECAY_MAX: f32 = 20.0;
+
+/// El valor cuyo tiempo, en la lista `to`, se parece más a `secs`.
+fn closest(secs: f32, to: crate::synth::Times) -> u8 {
+    let far = |v: u8| (time_of(to, v as f32) / secs).ln().abs();
+    (0..127).min_by(|&a, &b| far(a).total_cmp(&far(b))).unwrap_or(0)
+}
+
+/// El valor que deja `of` más cerca de `want`.
+fn least(want: f32, of: impl Fn(f32) -> f32) -> u8 {
+    let far = |v: u8| (of(v as f32) - want).abs();
+    (0..=127).min_by(|&a, &b| far(a).total_cmp(&far(b))).unwrap_or(0)
+}
+
+/// El corte que tenía el valor `v` en el formato 2.
+fn hz_before(v: f32) -> f32 {
+    20.0 * 1000f32.powf(v / 127.0)
+}
+
+/// Cómo repartía LEV de B entre B1 y B2.
+fn level_b_before(v: f32) -> (f32, f32) {
+    let b1 = if v <= 43.0 {
+        v / 43.0
+    } else if v <= 85.0 {
+        1.0 - (v - 43.0) / 42.0 * 0.85
+    } else {
+        0.15 + (v - 85.0) / 42.0 * 0.85
+    };
+    (b1, ((v - 43.0) / 42.0).clamp(0.0, 1.0))
+}
+
+/// Cuánto modulaba un nivel de 0 a 1, y en qué lugar de ahora está eso.
+fn place(level: f32) -> f32 {
+    let cycles = 1.4 * level * level;
+    (0..=512).map(|i| i as f32 / 4.0).min_by(|a, b| (modulation(*a) - cycles).abs().total_cmp(&(modulation(*b) - cycles).abs())).unwrap_or(0.0)
+}
+
+/// El valor de LEV de B que reparte como `want`, en lugares.
+fn closest_b(want: (f32, f32)) -> u8 {
+    let miss = |v: u8| {
+        let (x, y) = level_b(v as f32);
+        (x - want.0).powi(2) + (y - want.1).powi(2)
+    };
+    (0..=127).min_by(|&a, &b| miss(a).total_cmp(&miss(b))).unwrap_or(0)
+}
+
+/// Un valor del formato 2 en las escalas de ahora. `all` son los del sonido
+/// entero, todavía en las de antes.
+fn retimed(p: Param, v: u8, all: &Values) -> u8 {
+    use Param::*;
+    let x = v as f32;
+    let of = |p: Param| all[p as usize] as f32;
+    let secs = |max: f32| env_secs(x, max);
+    // Antes se medía hasta -40 dB; ahora, hasta -60.
+    let fall = 1.5 * secs(DECAY_MAX);
+    // A y B se oyen, no sólo modulan.
+    let heard = match p {
+        DecA | EndA => all[Algo as usize] == 6,
+        _ => all[Algo as usize] >= 6,
+    };
+    let end = |level: f32| {
+        let top = place(level);
+        if top > 0.0 { round(place(level * x / 127.0) / top * 127.0) } else { v }
+    };
+    match p {
+        Atk => closest(secs(ATTACK_MAX), AMP_ATTACK),
+        Fatk => closest(secs(ATTACK_MAX), FILTER_ATTACK),
+        AtkA | AtkB => closest(secs(ATTACK_MAX), OP_ATTACK),
+        Dec | Rel => closest(fall, AMP_DECAY),
+        Fdec | Frel => closest(fall, FILTER_DECAY),
+        // La envolvente ahora baja el nivel antes de la curva y no después.
+        DecA | DecB => closest(if heard { fall } else { fall * 1.07 }, OP_DECAY),
+        EndA if !heard => end(of(LevA) / 127.0),
+        EndB if !heard => {
+            let (a, b) = level_b_before(of(LevB));
+            end(a.max(b))
+        }
+        LevA => round(place(x / 127.0)),
+        LevB => {
+            let (a, b) = level_b_before(x);
+            closest_b((place(a), place(b)))
+        }
+        Fdbk => round(119.7 * (x / 127.0).powi(2)),
+        Dtun => {
+            let (low, high) = ((x / 64.0).min(1.0), ((x - 64.0) / 63.0).max(0.0));
+            least(low * low * 0.006 + high * high * 0.08, |v| detune(v).0)
+        }
+        Freq => least(hz_before(x).ln(), |v| cutoff_hz(v).ln()),
+        Fenv => round(64.0 + (x - 64.0) * 0.828),
+        Reso => least((2.0 - 1.95 * x / 127.0).ln(), |v| damping(v).ln()),
+        Base if v > 0 => least(hz_before(x).ln(), |v| edge_hz(v).ln()),
+        Wdth if v < 127 => {
+            let (base, top) = (of(Base), of(Base) + x);
+            let low = if base > 0.0 { least(hz_before(base).ln(), |v| edge_hz(v).ln()) } else { 0 };
+            if top >= 127.0 { 127 } else { least(hz_before(top).ln(), |v| edge_hz(v).ln()).saturating_sub(low) }
+        }
+        // Lo que empuja una señal chica.
+        Over if v > 0 => least(1.0 + 24.0 * (x / 127.0).powi(2), |v| 1.2 + 4.4 * (v / 127.0).powf(1.6)).max(1),
+        // Iba en segundos: el tempo de entonces no se sabe.
+        DelA | DelB | Fdel => round(hold_secs(x) / delay_secs(1.0, 120.0)),
+        _ => v,
+    }
+}
+
+/// Los efectos de un pattern del formato 2, en las escalas de ahora.
+pub(crate) fn resend(sends: &mut [u8; SENDS]) {
+    let old = *sends;
+    let x = |s: Send| old[s as usize] as f32 / 127.0;
+    let range = |s: Send, lo: f32, hi: f32| lo * (hi / lo).powf(x(s));
+    let whole = |f: fn(u8) -> f32| move |v: f32| f(v as u8).ln();
+    let mut set = |s: Send, v: u8| sends[s as usize] = v;
+    set(Send::RevDec, least((range(Send::RevDec, 0.2, 10.0) * (1.0 - 0.5 * x(Send::RevDamp))).ln(), whole(reverb_secs)));
+    set(Send::RevHp, least(range(Send::RevHp, 20.0, 4_000.0).ln(), whole(reverb_hp)));
+    set(Send::RevLp, least(range(Send::RevLp, 500.0, 20_000.0).ln(), whole(reverb_lp)));
+    set(Send::DelFdbk, least(x(Send::DelFdbk).min(0.98), |v| feedback(v as u8)));
+    set(Send::DelHp, least(range(Send::DelHp, 20.0, 4_000.0).ln(), |v| edge_hz(v).ln()));
+    set(Send::DelLp, least(range(Send::DelLp, 500.0, 20_000.0).ln(), |v| edge_hz(v).ln()));
+    set(Send::ChoSpd, least(range(Send::ChoSpd, 0.02, 10.0).ln(), whole(chorus_hz)));
+    // El ping iba siempre de lado a lado.
+    if old[Send::DelPing as usize] >= 64 {
+        set(Send::DelWidth, 127);
+    }
+}
+
+/// Los valores de un sonido del formato 2, en los de ahora; y `locks`, lo que
+/// un paso fija sobre él.
+pub(crate) fn retime(values: &mut Values, locks: &mut [&mut Values]) {
+    let all = *values;
+    for p in ALL_PARAMS {
+        for v in std::iter::once(&mut *values).chain(locks.iter_mut().map(|l| &mut **l)) {
+            let x = &mut v[p as usize];
+            if *x != NO_LOCK {
+                *x = retimed(p, *x, &all);
+            }
+        }
+    }
+    for k in 0..LFOS {
+        // FADE: la misma entrada o salida, en la escala nueva.
+        let p = lfo(k, LFO_FADE);
+        for v in std::iter::once(&mut *values).chain(locks.iter_mut().map(|l| &mut **l)) {
+            let x = v[p] as f32 - 64.0;
+            if v[p] != NO_LOCK && x != 0.0 {
+                let secs = env_secs(x.abs() * 2.0, 16.0);
+                let far = |n: &i32| (fade_secs(*n as f32) / secs).ln().abs();
+                let n = (1..=63).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(1);
+                v[p] = (64 + n * x.signum() as i32) as u8;
+            }
+        }
+    }
+}
+
+/// El valor de un tiempo del formato 2 que dura `secs`.
 fn time(secs: f32, max: f32) -> u8 {
     ((secs * 1000.0).max(1.0).ln() / (max * 1000.0).ln() * 127.0).round().clamp(0.0, 127.0) as u8
 }
@@ -117,14 +275,14 @@ fn convert(old: &Map) -> Values {
     set(Param::LevA, round(level(ops[0])));
     let (b1, b2) = (level(ops[1]) / 127.0, level(ops[2]) / 127.0);
     let miss = |v: &u8| {
-        let (x, y) = crate::synth::level_b(*v as f32);
+        let (x, y) = level_b_before(*v as f32);
         (x - b1).powi(2) + (y - b2).powi(2)
     };
     set(Param::LevB, (0..=127).min_by(|a, b| miss(a).total_cmp(&miss(b))).unwrap_or(0));
-    // El nivel de un modulador ahora va al cuadrado con su envolvente.
+    // En el formato 2 el nivel de un modulador iba al cuadrado con su envolvente.
     for (atk, dec, end) in [(Param::AtkA, Param::DecA, Param::EndA), (Param::AtkB, Param::DecB, Param::EndB)] {
-        set(atk, time(secs("matk", 4.0), crate::synth::ATTACK_MAX));
-        set(dec, time(secs("mdec", 8.0) * 2.0, crate::synth::DECAY_MAX));
+        set(atk, time(secs("matk", 4.0), ATTACK_MAX));
+        set(dec, time(secs("mdec", 8.0) * 2.0, DECAY_MAX));
         set(end, round(n("mend").sqrt() * 127.0));
     }
 
@@ -134,12 +292,12 @@ fn convert(old: &Map) -> Values {
     // ±6 octavas de antes, en las diez que recorre FREQ.
     let octaves = |x: f32| x / 1000f32.log2();
     set(Param::Fenv, round(64.0 + octaves((raw("fenv") as f32 - 64.0) / 63.0 * 6.0) * 64.0));
-    set(Param::Fatk, time(secs("fatk", 4.0), crate::synth::ATTACK_MAX));
-    set(Param::Fdec, time(secs("fdec", 8.0), crate::synth::DECAY_MAX));
-    set(Param::Frel, time(secs("fdec", 8.0), crate::synth::DECAY_MAX));
-    set(Param::Atk, time(secs("atk", 4.0), crate::synth::ATTACK_MAX));
-    set(Param::Dec, time(secs("dec", 8.0), crate::synth::DECAY_MAX));
-    set(Param::Rel, time(secs("rel", 8.0), crate::synth::DECAY_MAX));
+    set(Param::Fatk, time(secs("fatk", 4.0), ATTACK_MAX));
+    set(Param::Fdec, time(secs("fdec", 8.0), DECAY_MAX));
+    set(Param::Frel, time(secs("fdec", 8.0), DECAY_MAX));
+    set(Param::Atk, time(secs("atk", 4.0), ATTACK_MAX));
+    set(Param::Dec, time(secs("dec", 8.0), DECAY_MAX));
+    set(Param::Rel, time(secs("rel", 8.0), DECAY_MAX));
     set(Param::Sus, raw("sus"));
     set(Param::Vol, raw("vol"));
     set(Param::Pan, raw("pan"));
@@ -176,6 +334,7 @@ fn convert(old: &Map) -> Values {
     let (prob, a, b) = CONDITIONS[raw("cond") as usize % CONDITIONS.len()];
     v[Param::Prob as usize] = prob;
     v[Param::Cond as usize] = cond_of_ratio(a, b).unwrap_or(0);
+    retime(&mut v, &mut []);
     v
 }
 
@@ -226,7 +385,7 @@ pub(crate) fn load(table: &toml::Table) -> Result<Loaded, String> {
     }
     let blank = Arc::new(crate::presets::default_pattern());
     patterns.resize(PATTERNS, blank);
-    Ok(Loaded { patterns, mutes, warnings: Vec::new() })
+    Ok(Loaded { patterns, mutes, channels: default_channels(), warnings: Vec::new() })
 }
 
 #[cfg(test)]
@@ -259,11 +418,11 @@ locks = { note = 62, len = 16, cond = 8, freq = 90 }
         let p = &l.patterns[1];
         assert_eq!(p.length, 12);
         let t = &p.tracks[4];
-        assert_eq!((t.values[Param::Algo as usize], t.values[Param::Freq as usize], t.values[Param::Note as usize]), (2, 40, 50));
+        assert_eq!((t.values[Param::Algo as usize], t.values[Param::Freq as usize], t.values[Param::Note as usize]), (2, 54, 50));
         assert_eq!(t.trigs[0], Trig::note(NoteEv::FOLLOW));
         let s = &t.trigs[6];
         assert_eq!((s.notes()[0].note, len_steps(s.notes()[0].len)), (62, Some(2.0)));
-        assert_eq!(s.locks[Param::Freq as usize], 90);
+        assert_eq!(s.locks[Param::Freq as usize], 96);
         assert_eq!(s.locks[Param::Cond as usize], cond_of_ratio(1, 3).unwrap());
         assert_eq!(s.locks.iter().filter(|&&l| l != NO_LOCK).count(), 2, "sólo lo que el paso fijaba");
         // El bajo que traía la pista 1 sigue ahí, también en los patterns vacíos.
@@ -276,5 +435,47 @@ locks = { note = 62, len = 16, cond = 8, freq = 90 }
         for bad in ["patterns = [{pattern = 99, length = 16}]", "patches = [{track = 0, params = {}}]", "mutes = [40]"] {
             assert!(load(&bad.parse().unwrap()).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_sound_of_format_two_keeps_how_long_it_lasts() {
+        let mut v = default_patch();
+        (v[Param::Dec as usize], v[Param::DecA as usize], v[Param::Algo as usize]) = (96, 80, 0);
+        let mut step = EMPTY_LOCKS;
+        step[Param::Dec as usize] = 80;
+        retime(&mut v, &mut [&mut step]);
+        let secs = |list, v: u8| time_of(list, v as f32);
+        // 1,78 s hasta -40 dB son 2,67 hasta -60.
+        assert!((secs(AMP_DECAY, v[Param::Dec as usize]) / 2.67).ln().abs() < 0.05);
+        assert!((secs(AMP_DECAY, step[Param::Dec as usize]) / 0.768).ln().abs() < 0.05);
+        // La modulación iba con el cuadrado de su envolvente: 0,51 s hasta -40.
+        assert!((secs(OP_DECAY, v[Param::DecA as usize]) / 0.822).ln().abs() < 0.05);
+        assert_eq!(step[Param::Freq as usize], NO_LOCK);
+        // Un archivo de ahora no se vuelve a convertir.
+        let load = |n: u8| crate::file::from_file(&toml::from_str(&format!("format = {n}\npatterns = [{{pattern = 1, tracks = [{{track = 1, params = {{dec = 96}}}}]}}]")).unwrap()).unwrap();
+        assert_eq!(load(3).patterns[0].tracks[0].values[Param::Dec as usize], 96);
+        assert_eq!(load(2).patterns[0].tracks[0].values[Param::Dec as usize], v[Param::Dec as usize]);
+    }
+
+    #[test]
+    fn a_sound_of_format_two_keeps_how_bright_it_is() {
+        let mut v = default_patch();
+        let set = [(Param::LevA, 90), (Param::EndA, 64), (Param::Freq, 70), (Param::Reso, 80), (Param::Base, 30), (Param::Wdth, 60), (Param::Algo, 0)];
+        set.iter().for_each(|&(p, x)| v[p as usize] = x);
+        retime(&mut v, &mut []);
+        let at = |p: Param| v[p as usize] as f32;
+        let near = |a: f32, b: f32| (a / b).ln().abs() < 0.06;
+        // A: 1,4 vueltas por el cuadrado del nivel, y al final por el de END.
+        assert!(near(modulation(at(Param::LevA)), 1.4 * (90f32 / 127.0).powi(2)));
+        assert!(near(modulation(at(Param::LevA) * at(Param::EndA) / 127.0), 1.4 * (90.0 * 64.0 / 127f32.powi(2)).powi(2)));
+        assert!(near(cutoff_hz(at(Param::Freq)), 20.0 * 1000f32.powf(70.0 / 127.0)));
+        assert!(near(damping(at(Param::Reso)), 2.0 - 1.95 * 80.0 / 127.0));
+        assert!(near(edge_hz(at(Param::Base)), hz_before(30.0)) && near(edge_hz(at(Param::Base) + at(Param::Wdth)), hz_before(90.0)));
+        // Los efectos: la reverb dura lo mismo, también la que estaba de fábrica.
+        let load = |n: u8| crate::file::from_file(&toml::from_str(&format!("format = {n}\npatterns = [{{pattern = 1, sends = {{d_ping = 127}}}}]")).unwrap()).unwrap().patterns[0].sends;
+        let (before, now) = (load(2), load(3));
+        let secs = 0.2 * 50f32.powf(now[Send::RevDec as usize] as f32 / 127.0) * (1.0 - 0.5 * now[Send::RevDamp as usize] as f32 / 127.0);
+        assert!(near(reverb_secs(before[Send::RevDec as usize]), secs));
+        assert_eq!((before[Send::DelWidth as usize], now[Send::DelWidth as usize]), (127, 64));
     }
 }

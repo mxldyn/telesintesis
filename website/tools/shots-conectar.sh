@@ -13,7 +13,7 @@ s vst-composer vst.teleproj
 s vst-lado-a vst.teleproj --mouse "down:1033,243 up:1033,243"
 
 # MIDI
-s midi-menu --machine 1 --mouse "down:1235,40 up:1235,40"
+s midi-menu vst.teleproj --machine 1 --mouse "down:1235,40 up:1235,40"
 s midi-reloj --machine 1 --mouse "down:1235,40 up:1235,40 down:903,208 up:903,208"
 s midi-cables vst.teleproj --keys "S-tab" --mouse "down:642,93 move:1000,200 move:1317,93 up:1317,93"
 

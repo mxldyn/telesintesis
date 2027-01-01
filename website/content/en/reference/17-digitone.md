@@ -2,10 +2,10 @@
 title: "Digitone: import projects and sounds (telefemme)"
 ---
 
-In PATTERNS, `i` (or the `i import digitone` button) opens a list of folders and files. Files from the Digitone, the Digitone Keys
+In the detail view or in PATTERNS, `i` (or the `i import digitone` button, next to the preset) opens a list of folders and files. Files from the Digitone, the Digitone Keys
 and the Digitone II are read: the projects (`.dnprj`, `.dn2prj`) and the sounds that Elektron Transfer saves to the computer, and the
 SysEx dumps (`.syx`) of patterns, sounds or the whole project. `↑` `↓` move, `→` or `Enter` opens, `←` goes up a
-folder and `Esc` closes. A file dropped on telefemme's detail view opens directly.
+folder and `Esc` closes. With `⇪` on, `i` plays a note: use the button. A file dropped on telefemme's detail view opens directly.
 
 Opening a file changes nothing: the box on the right says what is in it, and each thing has its own button.
 
@@ -26,8 +26,13 @@ their steps but not their sound; the arpeggiator, the filters telefemme does not
 stay out. The box counts what was left out and where (pattern, track, step); songs are not counted. Retrigs, swing and whether a track is
 mono are not read either, and are not counted: tracks arrive as poly.
 
-The sound gets close but is not identical: it is another engine, and the reach of some controls, such as an LFO on the
-pitch, is an approximation.
+The engine follows the laws of a Digitone, measured knob by knob on a first generation one: how much each level modulates and how its
+envelope lowers it, HARM, FDBK, DTUN, the filter and its resonance, BASE and WDTH, the overdrive, the times, the pan, the delay, the
+chorus and the reverb (the amp times and the LFO fade come from the measurements published by ChoralRoot FM-1). The reverb is the
+one that strays the most: it lasts and darkens the same, but it is not the same room. LEV of B above 96 and how far an LFO moves each
+destination are not measured either. An LFO in `free` does not start with the note: each note falls on a different point of its cycle, on the device too.
+
+What was imported with version 0.1.1 or earlier used other scales and sounds different: import it again.
 
 Elektron does not publish these formats. What is known about them comes from the work of [DNX](https://github.com/NoiseAndMatter/DNX),
 [SYXGRID](https://github.com/xrcstrecords/syxgrid-digitone-ii), [libdigitone](https://github.com/d-huck/libdigitone),

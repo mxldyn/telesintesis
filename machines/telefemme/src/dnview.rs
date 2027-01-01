@@ -45,6 +45,8 @@ pub(crate) struct DnView {
     /// Primer renglón de sonidos a la vista.
     sounds_at: usize,
     report: Vec<String>,
+    /// La vista desde la que se entró, a la que se vuelve.
+    back: View,
 }
 
 fn is_ours(path: &Path) -> bool {
@@ -92,6 +94,9 @@ fn cut(s: &str, max: usize) -> String {
 impl TelefemmeUi {
     pub(crate) fn open_import(&mut self) {
         let dir = Some(self.gui.dn.dir.clone()).filter(|d| d.is_dir()).or_else(|| std::env::var_os("HOME").map(PathBuf::from)).unwrap_or_else(|| "/".into());
+        if self.gui.view != View::Import {
+            self.gui.dn.back = self.gui.view;
+        }
         self.gui.view = View::Import;
         self.dn_browse(dir);
     }
@@ -245,7 +250,7 @@ impl TelefemmeUi {
     pub(crate) fn dn_key(&mut self, key: KeyEvent) -> bool {
         let page = self.gui.dn.rows.max(2) as i32 - 1;
         match key.code {
-            KeyCode::Esc | KeyCode::Tab => self.gui.view = View::Patterns,
+            KeyCode::Esc | KeyCode::Tab => self.gui.view = self.gui.dn.back,
             KeyCode::Up => self.dn_move(-1),
             KeyCode::Down => self.dn_move(1),
             KeyCode::PageUp => self.dn_move(-page),
@@ -447,7 +452,16 @@ mod tests {
         assert!(ui.gui.dn.open.is_none() && !ui.message.is_empty());
         key(&mut ui, KeyCode::Char('p'));
         key(&mut ui, KeyCode::Esc);
-        assert!(ui.gui.view == View::Patterns && ui.gui.ask.is_none());
+        assert!(ui.gui.view == View::Main && ui.gui.ask.is_none());
+
+        // `i` la abre desde las dos vistas, y se vuelve a la misma.
+        for back in [View::Main, View::Patterns] {
+            ui.gui.view = back;
+            key(&mut ui, KeyCode::Char('i'));
+            assert!(ui.gui.view == View::Import && ui.gui.dn.dir == dir);
+            key(&mut ui, KeyCode::Esc);
+            assert_eq!(ui.gui.view, back);
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

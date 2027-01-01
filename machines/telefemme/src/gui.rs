@@ -36,6 +36,11 @@ pub(crate) enum Tab {
     All,
 }
 
+/// Un canal MIDI en la lista y en su botón.
+pub(crate) fn channel_label(channel: u8) -> String {
+    if channel == 0 { "off".into() } else { channel.to_string() }
+}
+
 /// Una lista abierta.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum MenuKind {
@@ -45,6 +50,8 @@ pub(crate) enum MenuKind {
     Scale,
     /// Condición A:B del paso.
     Ratio,
+    /// El canal MIDI de la pista.
+    Channel,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -324,6 +331,7 @@ impl TelefemmeUi {
                 .chain((0..12).flat_map(|k| tele_seq::SCALES.iter().map(move |s| format!("{} {}", tele_seq::KEY_NAMES[k], s.0).to_lowercase())))
                 .collect(),
             MenuKind::Ratio => tele_seq::cond_ratios().map(|(_, a, b)| format!("{a}:{b}")).collect(),
+            MenuKind::Channel => (0..=CHANNELS).map(channel_label).collect(),
         }
     }
 
@@ -335,6 +343,7 @@ impl TelefemmeUi {
             MenuKind::Scale if self.key == 0 => 0,
             MenuKind::Scale => 1 + (self.key as usize - 1) * tele_seq::SCALES.len() + self.scale as usize,
             MenuKind::Ratio => tele_seq::cond_ratios().position(|r| r.0 == self.step_value(Param::Cond)).unwrap_or(0),
+            MenuKind::Channel => self.channels[self.track] as usize,
         }
     }
 
@@ -359,6 +368,7 @@ impl TelefemmeUi {
                     self.set_lock(self.track, self.step, Param::Cond, code);
                 }
             }
+            MenuKind::Channel => self.set_channel(self.track, i as i32),
         }
     }
 
@@ -732,6 +742,7 @@ impl TelefemmeUi {
             Some(Hit::Tile(crate::tile::TileHit::RatioB)) => self.nudge(if e.shift { Param::RatB2 } else { Param::RatB1 }, d),
             Some(Hit::Open(MenuKind::Dest(n), _)) => self.nudge(ALL_PARAMS[lfo(n, LFO_DEST)], d),
             Some(Hit::Level(t, _) | Hit::Track(t)) => self.set_level(t, self.pat().tracks[t].level as i32 + d * if e.command { 1 } else { 3 }),
+            Some(Hit::Open(MenuKind::Channel, _)) => self.set_channel(self.track, self.channels[self.track] as i32 + d),
             Some(Hit::Length) => self.set_length(self.track, self.length(self.track) as i32 + d),
             Some(Hit::Speed) => self.nudge_speed(self.track, d),
             // 0 = las pistas nunca vuelven juntas.
@@ -1018,6 +1029,7 @@ impl TelefemmeUi {
                 self.open_menu(MenuKind::Presets, at);
             }
             KeyCode::Char('f') => self.gui.follow = !self.gui.follow,
+            KeyCode::Char('i') => self.open_import(),
             KeyCode::Char('e') => self.set_fill(!self.fill),
             KeyCode::Char('g') => self.set_rec(!self.rec),
             KeyCode::Char(',') => self.shift_octave(-1),

@@ -276,17 +276,47 @@ fn polyphony_is_capped_and_stealing_stays_clean() {
 }
 
 #[test]
-fn midi_channel_11_plays_the_selected_track_until_note_off() {
+fn each_track_plays_from_its_midi_channel_until_note_off() {
+    // De fábrica, el de su número, sin importar qué pista está elegida.
+    for (track, channel) in [(0, 1), (4, 5), (15, 16)] {
+        let (mut rt, mut ui) = setup();
+        for t in 0..TRACKS {
+            short(&mut ui, t);
+            ui.set_mute(t, t != track);
+        }
+        let other = channel % 16;
+        let input = [
+            (1000, MidiMsg::note_on(other, 60, 100)),
+            (2000, MidiMsg::note_on(channel - 1, 60, 100)),
+            (2000 + 24_000, MidiMsg::note_off(channel - 1, 60)),
+        ];
+        let out = run(&mut *rt, false, 512, 48_000, &input);
+        assert_eq!(first_sound(&out, 0), Some(2000), "pista {track}");
+        assert!(rms(&out[26_000 + 1000..30_000]) < 1e-4, "no soltó con note off");
+    }
+}
+
+#[test]
+fn a_track_can_listen_to_another_channel_or_to_none() {
+    let heard = |channels: &[(usize, i32)], channel: u8| {
+        let (mut rt, mut ui) = setup();
+        (0..TRACKS).for_each(|t| short(&mut ui, t));
+        channels.iter().for_each(|&(t, c)| ui.set_channel(t, c));
+        rms(&run(&mut *rt, false, 512, 12_000, &[(0, MidiMsg::note_on(channel - 1, 60, 100))]))
+    };
+    let one = heard(&[], 3);
+    assert!(one > 0.01 && heard(&[(2, 0)], 3) == 0.0, "apagada no suena");
+    assert!(heard(&[(2, 11), (10, 0)], 11) > 0.01 && heard(&[(2, 11)], 3) == 0.0, "se mudó");
+    assert!(heard(&[(5, 3)], 3) > 1.5 * one, "dos pistas en un canal suenan juntas");
+}
+
+#[test]
+fn changing_the_channel_releases_what_it_was_holding() {
     let (mut rt, mut ui) = setup();
     short(&mut ui, 0);
-    let input = [
-        (1000, MidiMsg::note_on(0, 60, 100)), // canal 1: no
-        (2000, MidiMsg::note_on(10, 60, 100)),
-        (2000 + 24_000, MidiMsg::note_off(10, 60)),
-    ];
-    let out = run(&mut *rt, false, 512, 48_000, &input);
-    assert_eq!(first_sound(&out, 0), Some(2000));
-    assert!(rms(&out[26_000 + 1000..30_000]) < 1e-4, "no soltó con note off");
+    assert!(rms(&run(&mut *rt, false, 512, 12_000, &[(0, MidiMsg::note_on(0, 60, 100))])) > 0.01);
+    ui.set_channel(0, 9);
+    assert!(rms(&run(&mut *rt, false, 512, 12_000, &[])[2_000..]) < 1e-4);
 }
 
 #[test]

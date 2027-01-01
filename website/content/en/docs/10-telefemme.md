@@ -77,16 +77,16 @@ With **per track**, each track has its own length and speed.
 If you have a Digitone or a Digitone II, you can bring in its projects and sounds:
 
 1. Save them to the computer with Elektron Transfer, or as a SysEx dump.
-2. In the patterns, press `i`, or drop the file on telefemme's detail view.
+2. Press `i` (or the **import digitone** button, next to the preset), or drop the file on telefemme's detail view.
 3. On the right you see what's in it. `p` brings in the patterns; `s` keeps the sounds among your presets; and a click on a sound puts it on the selected track.
 
 Opening the file changes nothing, and if the patterns would replace yours, it asks first.
 
-Below you see what doesn't come across, such as the arpeggiator or the MIDI tracks. The sound gets close but isn't identical: it's another engine. The details are in the [reference](/reference/digitone).
+Below you see what doesn't come across, such as the arpeggiator or the MIDI tracks. The engine was measured knob by knob against a real Digitone; the reverb is what strays the most. The details are in the [reference](/reference/digitone).
 
 ## With MIDI and the APC40
 
-- A keyboard on channel 11 plays the selected track. See [MIDI](/docs/midi).
+- Each track plays from outside on its own MIDI channel: track 1 on 1, track 2 on 2… Change it in **midi**, above the keyboard. See [MIDI](/docs/midi).
 - On an [APC40 mkII](/docs/apc40), with the detail view open, the pads are the track's steps.
 
 All the keys are in the [reference](/reference/keys).

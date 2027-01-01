@@ -3562,7 +3562,6 @@ dependencies = [
  "rtrb",
  "serde",
  "tele-core",
- "tele-fx",
  "tele-gfx",
  "tele-seq",
  "tele-ui",

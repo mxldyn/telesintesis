@@ -22,36 +22,15 @@ const TABLE_SIZE: usize = 1 << TABLE_BITS;
 /// Posiciones de HARM para un lado (0 = seno).
 const HARMS: usize = 65;
 /// Armónicos de cada juego de tablas: el agudo usa el que no se pliega.
-const PARTIALS: [usize; 4] = [24, 12, 6, 3];
+const PARTIALS: [usize; 4] = [11, 8, 5, 3];
 
-/// Las amplitudes de los armónicos en la posición `h` (0..26) de HARM: seno,
-/// sierra, sierra con pocos, impares y pares, cuadrada, cuadrada con pocos y
-/// campana.
-fn spectrum(h: f32, n: usize) -> f32 {
-    let inv = 1.0 / n as f32;
-    let odd = n % 2 == 1;
-    let only = |on: bool, a: f32| if on { a } else { 0.0 };
-    let frame = |k: usize| match k {
-        0 => only(n == 1, 1.0),
-        1 => inv,
-        2 => only(n <= 4, inv),
-        3 => inv * if odd { 1.0 } else { 0.4 },
-        4 => only(odd, inv),
-        5 => only(odd && n <= 5, inv),
-        _ => match n {
-            1 => 1.0,
-            4 => 0.6,
-            7 => 0.4,
-            11 => 0.3,
-            16 => 0.2,
-            _ => 0.0,
-        },
-    };
-    const AT: [f32; 7] = [0.0, 5.0, 10.0, 14.0, 18.0, 22.0, 26.0];
-    let k = (1..6).find(|&k| h < AT[k]).unwrap_or(6);
-    let f = ((h - AT[k - 1]) / (AT[k] - AT[k - 1])).clamp(0.0, 1.0);
-    frame(k - 1) * (1.0 - f) + frame(k) * f
-}
+/// Los armónicos de cada posición entera de HARM en un Digitone, medidos: el
+/// `n` va siempre a 1/n. De la sierra a la cuadrada y de ahí a la campana.
+const HARMONICS: [&[usize]; 27] = [
+    &[1], &[1, 2], &[1, 2, 3], &[1, 2, 3, 4], &[1, 2, 3, 4, 5], &[1, 2, 3, 4, 5, 6], &[1, 2, 3, 4, 5, 6, 7], &[1, 2, 3, 4, 5, 6, 7, 8], &[1, 3, 4, 5, 6, 7, 8],
+    &[1, 4, 5, 6, 7, 8], &[1, 5, 6, 7, 8], &[1, 6, 7, 8], &[1, 7, 8], &[1, 8], &[1, 3, 8], &[1, 3], &[1, 3, 5], &[1, 3, 5, 7], &[1, 3, 5, 7, 9],
+    &[1, 3, 5, 7, 9, 11], &[1, 5, 7, 9, 11], &[1, 5], &[1, 5, 9], &[1, 5, 9, 11], &[1, 4], &[1, 4, 7], &[1, 4, 7, 10],
+];
 
 type Wave = [f32; TABLE_SIZE + 1];
 
@@ -62,21 +41,25 @@ fn waves() -> &'static [Wave] {
         let sine: Vec<f32> = (0..TABLE_SIZE).map(|i| (i as f32 / TABLE_SIZE as f32 * 2.0 * PI).sin()).collect();
         let mut all = Vec::with_capacity(PARTIALS.len() * HARMS);
         for partials in PARTIALS {
-            for k in 0..HARMS {
-                let h = k as f32 * 26.0 / (HARMS - 1) as f32;
-                let mut w = [0.0; TABLE_SIZE + 1];
-                for n in 1..=partials {
-                    let a = spectrum(h, n);
-                    if a > 0.0 {
-                        for (i, x) in w[..TABLE_SIZE].iter_mut().enumerate() {
-                            *x += a * sine[i * n % TABLE_SIZE];
+            let pure: Vec<Wave> = HARMONICS
+                .iter()
+                .map(|list| {
+                    let mut w = [0.0; TABLE_SIZE + 1];
+                    for &n in list.iter().filter(|&&n| n <= partials) {
+                        for (i, x) in w.iter_mut().enumerate() {
+                            *x += sine[i * n % TABLE_SIZE] / n as f32;
                         }
                     }
-                }
-                w[TABLE_SIZE] = w[0];
-                let peak = w.iter().fold(0.0f32, |a, x| a.max(x.abs()));
-                w.iter_mut().for_each(|x| *x /= peak);
-                all.push(w);
+                    let peak = w.iter().fold(0.0f32, |a, x| a.max(x.abs()));
+                    w.map(|x| x / peak)
+                })
+                .collect();
+            for k in 0..HARMS {
+                // Entre dos posiciones se funden las ondas, ya emparejadas.
+                let h = k as f32 * 26.0 / (HARMS - 1) as f32;
+                let i = (h as usize).min(25);
+                let f = h - i as f32;
+                all.push(std::array::from_fn(|x| pure[i][x] * (1.0 - f) + pure[i + 1][x] * f));
             }
         }
         all
@@ -86,6 +69,7 @@ fn waves() -> &'static [Wave] {
 /// Prepara las tablas: se llama antes de que suene nada, fuera del hilo de audio.
 pub fn warm_up() {
     waves();
+    bends();
 }
 
 #[inline]
@@ -143,48 +127,130 @@ pub const ALGOS: [Algorithm; ALGORITHMS as usize] = [
 
 // ---------- curvas ----------
 
-/// Segundos de un tiempo de envolvente: 1 ms a `max`, exponencial.
+/// Segundos de una perilla de tiempo: 1 ms a `max`, exponencial.
 pub fn env_secs(v: f32, max: f32) -> f32 {
     0.001 * (max * 1000.0).powf(v / 127.0)
 }
 
-pub const ATTACK_MAX: f32 = 8.0;
-pub const DECAY_MAX: f32 = 20.0;
+/// Los tiempos de un Digitone: (valor, segundos). Elektron no los publica: los
+/// del volumen son las mediciones que trae ChoralRoot FM-1 (GPL-3,
+/// `tools/digitone`); los del filtro y los operadores, nuestras, grabando un
+/// aparato con una nota por valor.
+pub(crate) type Times = &'static [(f32, f32)];
 
-/// Una espera: 0 es nada.
-pub fn delay_secs(v: f32) -> f32 {
+/// Lo que tarda en subir entero.
+pub const AMP_ATTACK: Times = &[
+    (0.0, 0.0027), (8.0, 0.0032), (16.0, 0.0093), (24.0, 0.0239), (32.0, 0.0476), (48.0, 0.1282), (64.0, 0.2605), (80.0, 0.4513), (96.0, 0.7083),
+    (108.0, 0.9481), (112.0, 1.488), (114.0, 1.985), (116.0, 2.977), (118.0, 4.962), (120.0, 8.930), (122.0, 14.88), (124.0, 20.84), (127.0, 29.77),
+];
+/// Las caídas, hasta -60 dB.
+pub const AMP_DECAY: Times = &[
+    (0.0, 0.0046), (4.0, 0.0093), (8.0, 0.0392), (16.0, 0.1929), (24.0, 0.5058), (32.0, 1.013), (48.0, 2.720), (64.0, 5.513), (80.0, 9.562), (96.0, 15.0),
+    (112.0, 21.97), (126.0, 29.47), (127.0, 30.0),
+];
+pub const FILTER_ATTACK: Times = &[(0.0, 0.001), (3.0, 0.01), (16.0, 0.26), (32.0, 1.52), (48.0, 4.3), (56.0, 6.5), (64.0, 9.0), (80.0, 15.0), (96.0, 23.0), (112.0, 40.0), (127.0, 80.0)];
+pub const FILTER_DECAY: Times = &[(0.0, 0.03), (8.0, 0.06), (16.0, 0.105), (29.0, 0.33), (48.0, 0.82), (72.0, 2.6), (96.0, 7.5), (112.0, 15.0), (120.0, 22.0), (126.0, 30.0), (127.0, 31.0)];
+pub const OP_ATTACK: Times = &[(0.0, 0.001), (8.0, 0.011), (16.0, 0.114), (24.0, 0.218), (32.0, 0.487), (40.0, 0.84), (48.0, 1.387), (64.0, 3.03), (80.0, 5.74), (96.0, 9.01), (112.0, 12.5), (127.0, 16.5)];
+pub const OP_DECAY: Times = &[(0.0, 0.006), (8.0, 0.052), (16.0, 0.257), (24.0, 0.69), (32.0, 1.33), (44.0, 2.88), (56.0, 5.35), (72.0, 11.4), (96.0, 24.8), (112.0, 40.0), (127.0, 58.0)];
+
+/// Entre dos medidas, una recta con los dos ejes en logaritmo: son potencias.
+pub fn time_of(list: Times, v: f32) -> f32 {
+    let i = list.iter().position(|p| p.0 >= v).unwrap_or(list.len() - 1).max(1);
+    let (a, b) = (list[i - 1], list[i]);
+    let x = ((v + 1.0) / (a.0 + 1.0)).ln() / ((b.0 + 1.0) / (a.0 + 1.0)).ln();
+    a.1 * (b.1 / a.1).powf(x.clamp(0.0, 1.0))
+}
+
+/// Una caída que en 127 no cae: se queda.
+fn decay_of(list: Times, v: f32) -> f32 {
+    if v >= 127.0 { f32::INFINITY } else { time_of(list, v) }
+}
+
+/// DEL, la espera de una envolvente, va al tempo: 32 son una negra.
+pub fn delay_secs(v: f32, tempo: f32) -> f32 {
+    v / 32.0 * 60.0 / tempo.max(1.0)
+}
+
+/// HOLD: 0 es nada.
+pub fn hold_secs(v: f32) -> f32 {
     if v <= 0.0 { 0.0 } else { env_secs(v, 4.0) }
 }
 
+/// FADE, `x` lejos del medio: se duplica cada cuatro.
+pub fn fade_secs(x: f32) -> f32 {
+    0.7776 * 2f32.powf((x.abs() - 32.0) / 4.0).max(0.049)
+}
+
+/// El corte de FREQ.
 pub fn cutoff_hz(v: f32) -> f32 {
-    20.0 * 1000f32.powf(v / 127.0)
+    331.0 * ((v - 64.0) * 0.06574).exp()
+}
+
+/// El de BASE y el de WDTH, que son de un polo y van por otra curva.
+pub fn edge_hz(v: f32) -> f32 {
+    4.95 * (v * 0.0709).exp()
+}
+
+/// Lo que frena el filtro de dos polos según RESO: 2 no resuena nada.
+pub fn damping(reso: f32) -> f32 {
+    2.0 * (-0.0295 * reso).exp()
+}
+
+/// El de cuatro polos es una escalera realimentada: sus polos se corren `a`.
+/// Da las dos secciones de dos polos en las que se parte: (corte, freno).
+pub fn ladder(reso: f32) -> [(f32, f32); 2] {
+    const SHIFT: [f32; 9] = [0.0, 0.38, 0.5, 0.593, 0.684, 0.764, 0.838, 0.905, 0.963];
+    let x = reso.clamp(0.0, 127.0) / 16.0;
+    let i = (x as usize).min(7);
+    let a = SHIFT[i] + (SHIFT[i + 1] - SHIFT[i]) * (x - i as f32);
+    [1.0 - a, 1.0 + a].map(|b| {
+        let w = (b * b + a * a).sqrt();
+        (w, 2.0 * b / w)
+    })
+}
+
+/// Cuántos ciclos mueve un modulador la fase, según dónde está su nivel (de 0
+/// a 128). Medido: la envolvente corre el nivel, y la curva va después.
+pub fn modulation(at: f32) -> f32 {
+    const RADIANS: [f32; 17] = [0.0, 0.062, 0.126, 0.202, 0.296, 0.428, 0.618, 0.888, 1.27, 1.794, 2.502, 3.438, 4.65, 6.188, 8.108, 10.474, 13.346];
+    let x = at.clamp(0.0, 128.0) / 8.0;
+    let i = (x as usize).min(15);
+    let (a, b, f) = (RADIANS[i], RADIANS[i + 1], x - i as f32);
+    // Abajo es una recta; de ahí en más crece en proporción.
+    let radians = if i < 2 { a + (b - a) * f } else { a * (b / a).powf(f) };
+    radians / (2.0 * PI)
 }
 
 pub fn note_hz(note: f32) -> f32 {
     440.0 * 2f32.powf((note - 69.0) / 12.0)
 }
 
-/// Cuánto separa DTUN a A y a B2: sutil hasta la mitad, fuerte después.
-pub fn detune(v: f32) -> f32 {
-    let low = (v / 64.0).min(1.0);
-    let high = ((v - 64.0) / 63.0).max(0.0);
-    low * low * 0.006 + high * high * 0.08
+/// Cuánto sube DTUN la relación de A y la de B2: casi nada hasta la mitad.
+pub fn detune(v: f32) -> (f32, f32) {
+    const AT: [(f32, f32, f32); 8] = [
+        (0.0, 0.0, 0.0), (8.0, 0.00022, 0.00022), (24.0, 0.00048, 0.00048), (40.0, 0.00104, 0.00103), (64.0, 0.00341, 0.0045), (80.0, 0.00745, 0.0128),
+        (96.0, 0.0163, 0.029), (127.0, 0.062, 0.11),
+    ];
+    let i = AT.iter().position(|p| p.0 >= v).unwrap_or(7).max(1);
+    let (a, b) = (AT[i - 1], AT[i]);
+    let f = (v - a.0) / (b.0 - a.0);
+    let between = |a: f32, b: f32| if a > 0.0 { a * (b / a).powf(f) } else { b * f };
+    (between(a.1, b.1), between(a.2, b.2))
 }
 
-/// LEV de B mueve a B1 y a B2 con dos curvas: primero sube B1, después entra
-/// B2 mientras B1 baja, y al final están los dos.
+/// LEV de B mueve a B1 y a B2: primero sube B1, después entra B2 mientras B1
+/// baja, y al final vuelve B1. Dónde queda el nivel de cada uno (0 a 128).
 pub fn level_b(v: f32) -> (f32, f32) {
-    let b1 = if v <= 43.0 {
-        v / 43.0
-    } else if v <= 85.0 {
-        1.0 - (v - 43.0) / 42.0 * 0.85
+    let b1 = if v <= 48.0 {
+        v * 8.0 / 3.0
+    } else if v <= 96.0 {
+        128.0 - (v - 48.0) * 7.0 / 3.0
     } else {
-        0.15 + (v - 85.0) / 42.0 * 0.85
+        16.0 + (v - 96.0) * 3.5
     };
-    (b1, ((v - 43.0) / 42.0).clamp(0.0, 1.0))
+    (b1, ((v - 48.0) * 8.0 / 3.0).clamp(0.0, 128.0))
 }
 
-/// Vueltas por segundo de un LFO.
 pub fn lfo_hz(speed: f32, mult: f32, tempo: f64) -> f32 {
     let m = (mult.round() as u8).min(LFO_MULTS - 1);
     let bpm = if m < 12 { tempo as f32 } else { 120.0 };
@@ -197,11 +263,31 @@ fn lfo_reach(p: Param, depth: f32) -> f32 {
     if p == Param::Tune { depth * depth.abs() * TUNE_MAX as f32 } else { depth * p.max() as f32 }
 }
 
-/// Una saturación suave y barata, que nunca pasa de 1.
-#[inline]
-fn soft(x: f32) -> f32 {
-    let x = x.clamp(-3.0, 3.0);
-    x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+/// Puntos de cada curva de OVER, de 0 a 1.
+const BEND: usize = 128;
+
+/// Las curvas de OVER, una por valor. Medidas: con poco doblan de a poco
+/// desde el principio y con mucho son casi una tangente hiperbólica. La mezcla
+/// de los operadores, que es lo que les entra, no pasa de 1.
+fn bends() -> &'static [[f32; BEND + 1]; 128] {
+    static BENDS: OnceLock<Box<[[f32; BEND + 1]; 128]>> = OnceLock::new();
+    BENDS.get_or_init(|| {
+        // Cada 16: cuánto empuja, cuán en seco dobla y con qué nivel sale.
+        const AT: [[f32; 3]; 9] = [
+            [0.80, 1.195, 1.505], [0.896, 1.213, 1.474], [1.163, 1.273, 1.392], [1.629, 1.38, 1.287], [2.288, 1.552, 1.186],
+            [3.085, 1.806, 1.109], [3.928, 2.156, 1.059], [4.761, 2.592, 1.032], [5.61, 3.06, 1.02],
+        ];
+        let mut all = Box::new([[0.0; BEND + 1]; 128]);
+        for (d, curve) in all.iter_mut().enumerate() {
+            let f = (d % 16) as f32 / 16.0;
+            let [push, knee, out]: [f32; 3] = std::array::from_fn(|k| AT[d / 16][k] * (1.0 - f) + AT[d / 16 + 1][k] * f);
+            for (i, y) in curve.iter_mut().enumerate() {
+                let x = push * i as f32 / BEND as f32;
+                *y = out * x / (1.0 + x.powf(knee)).powf(1.0 / knee);
+            }
+        }
+        all
+    })
 }
 
 // ---------- LFO ----------
@@ -278,7 +364,7 @@ impl Lfo {
         if x.abs() < 0.5 {
             return 1.0;
         }
-        let done = (self.secs / env_secs(x.abs() * 2.0, 16.0)).min(1.0);
+        let done = (self.secs / fade_secs(x)).min(1.0);
         if x < 0.0 { done } else { 1.0 - done }
     }
 }
@@ -338,7 +424,7 @@ impl Env {
         if self.stage == Stage::Delay && self.secs > s.delay {
             (self.stage, self.secs) = (Stage::Attack, secs);
         }
-        let fall = |level: f32, end: f32, time: f32| end + (level - end) * (-4.6 * secs / time).exp();
+        let fall = |level: f32, end: f32, time: f32| end + (level - end) * (-6.908 * secs / time).exp();
         match self.stage {
             Stage::Delay => {}
             Stage::Attack => {
@@ -465,6 +551,7 @@ pub struct Voice {
     /// Los valores que el paso fijó: lo demás sigue a la pista.
     pub locks: Values,
     sr: f32,
+    tempo: f32,
     held: bool,
     /// Los valores de la perilla, y con los LFO sumados.
     base: [f32; PARAMS],
@@ -485,8 +572,10 @@ pub struct Voice {
     fb: [f32; 2],
     ratio: [f32; 4],
     wave: [usize; 2],
-    index: [f32; 4],
-    /// Nivel de cada operador al final del bloque anterior.
+    /// Dónde está el nivel de cada operador, y cuánto le saca KEY.
+    place: [f32; 4],
+    key: [f32; 4],
+    /// Cuánto modula cada operador al final del bloque anterior.
     depth: [f32; 4],
     /// Lo mismo, sólo con la envolvente: lo que se oye de él.
     heard: [f32; 4],
@@ -498,7 +587,7 @@ pub struct Voice {
     shape_f: Shape,
     env_f: Env,
     svf: [Svf; 2],
-    bw: [Svf; 2],
+    bw: [f32; 2],
     // Amplitud.
     shape_amp: Shape,
     env_amp: Env,
@@ -522,6 +611,7 @@ impl Default for Voice {
             gate: 0,
             locks: EMPTY_LOCKS,
             sr: 48_000.0,
+            tempo: 120.0,
             held: false,
             base: [0.0; PARAMS],
             now: [0.0; PARAMS],
@@ -538,7 +628,8 @@ impl Default for Voice {
             fb: [0.0; 2],
             ratio: [1.0; 4],
             wave: [0; 2],
-            index: [0.0; 4],
+            place: [0.0; 4],
+            key: [1.0; 4],
             depth: [0.0; 4],
             heard: [0.0; 4],
             shape_a: Shape::default(),
@@ -548,7 +639,7 @@ impl Default for Voice {
             shape_f: Shape::default(),
             env_f: Env::IDLE,
             svf: [Svf::default(); 2],
-            bw: [Svf::default(); 2],
+            bw: [0.0; 2],
             shape_amp: Shape::default(),
             env_amp: Env::IDLE,
             gain: [0.0; 2],
@@ -632,7 +723,7 @@ impl Voice {
         }
         self.env_amp.start(self.on(Param::Arst));
         if self.on(Param::Arst) {
-            (self.svf, self.bw, self.gain) = ([Svf::default(); 2], [Svf::default(); 2], [0.0; 2]);
+            (self.svf, self.bw, self.gain) = ([Svf::default(); 2], [0.0; 2], [0.0; 2]);
             (self.srr_phase, self.srr_hold) = (1.0, 0.0);
         }
         self.pitch = self.target;
@@ -697,12 +788,12 @@ impl Voice {
         if only.is_none_or(|g| g == Group::Syn) {
             let pick = |list: &[f32], p: Param| list[(v(p).round() as usize).min(list.len() - 1)];
             let offset = |p: Param| (v(p) - 64.0) / 64.0;
-            let d = detune(v(Param::Dtun));
+            let (up_a, up_b) = detune(v(Param::Dtun));
             self.ratio = [
                 pick(&RATIO_C, Param::RatC) + offset(Param::OfsC),
-                (pick(&RATIO_A, Param::RatA) + offset(Param::OfsA)) * (1.0 + d),
+                pick(&RATIO_A, Param::RatA) + offset(Param::OfsA) + up_a,
                 pick(&RATIO_B, Param::RatB1) + offset(Param::OfsB1),
-                (pick(&RATIO_B, Param::RatB2) + offset(Param::OfsB2)) * (1.0 - d),
+                pick(&RATIO_B, Param::RatB2) + offset(Param::OfsB2) + up_b,
             ]
             .map(|r| r.max(0.0));
             let h = v(Param::Harm) - 64.0;
@@ -711,12 +802,13 @@ impl Voice {
             let (b1, b2) = level_b(v(Param::LevB));
             // Más agudo, menos modulación: hasta 6 dB por octava.
             let key = |p: Param| 2f32.powf(-v(p) / 127.0 * (self.target - 60.0) / 12.0).min(2.0);
-            self.index = [1.0, v(Param::LevA) / 127.0 * key(Param::KeyA), b1 * key(Param::KeyB1), b2 * key(Param::KeyB2)];
+            self.place = [0.0, v(Param::LevA), b1, b2];
+            self.key = [1.0, key(Param::KeyA), key(Param::KeyB1), key(Param::KeyB2)];
             let op = |del, atk, dec, end, trig| Shape {
-                delay: delay_secs(v(del)),
-                attack: env_secs(v(atk), ATTACK_MAX),
+                delay: delay_secs(v(del), self.tempo),
+                attack: time_of(OP_ATTACK, v(atk)),
                 hold: if on(trig) { HoldFor::None } else { HoldFor::Gate },
-                decay: env_secs(v(dec), DECAY_MAX),
+                decay: decay_of(OP_DECAY, v(dec)),
                 end: v(end) / 127.0,
                 release: None,
             };
@@ -725,12 +817,12 @@ impl Voice {
         }
         if only.is_none_or(|g| g == Group::Fltr) {
             self.shape_f = Shape {
-                delay: delay_secs(v(Param::Fdel)),
-                attack: env_secs(v(Param::Fatk), ATTACK_MAX),
+                delay: delay_secs(v(Param::Fdel), self.tempo),
+                attack: time_of(FILTER_ATTACK, v(Param::Fatk)),
                 hold: HoldFor::None,
-                decay: env_secs(v(Param::Fdec), DECAY_MAX),
+                decay: decay_of(FILTER_DECAY, v(Param::Fdec)),
                 end: v(Param::Fsus) / 127.0,
-                release: Some(env_secs(v(Param::Frel), DECAY_MAX)),
+                release: Some(time_of(FILTER_DECAY, v(Param::Frel))),
             };
         }
         if only.is_none_or(|g| g == Group::Amp) {
@@ -738,15 +830,16 @@ impl Voice {
             let hold = v(Param::Hold);
             self.shape_amp = Shape {
                 delay: 0.0,
-                attack: env_secs(v(Param::Atk), ATTACK_MAX),
+                attack: time_of(AMP_ATTACK, v(Param::Atk)),
                 hold: match ahd {
                     false => HoldFor::None,
                     true if hold >= HOLD_NOTE as f32 => HoldFor::Gate,
-                    true => HoldFor::Secs(delay_secs(hold)),
+                    true => HoldFor::Secs(hold_secs(hold)),
                 },
-                decay: env_secs(v(Param::Dec), DECAY_MAX),
+                // Una AHD que no cae no soltaría nunca la voz.
+                decay: if ahd { time_of(AMP_DECAY, v(Param::Dec)) } else { decay_of(AMP_DECAY, v(Param::Dec)) },
                 end: if ahd { 0.0 } else { v(Param::Sus) / 127.0 },
-                release: (!ahd).then(|| env_secs(v(Param::Rel), DECAY_MAX)),
+                release: (!ahd).then(|| time_of(AMP_DECAY, v(Param::Rel))),
             };
         }
     }
@@ -784,26 +877,23 @@ impl Voice {
     }
 
     /// Los cuatro operadores: deja en `out` la mezcla de X e Y. `heard` es la
-    /// envolvente de cada uno, y `env`, con su nivel de modulación.
-    fn operators(&mut self, out: &mut [f32], env: [f32; 4], heard: [f32; 4]) {
+    /// envolvente de cada uno, y `depth`, cuántos ciclos modula.
+    fn operators(&mut self, out: &mut [f32], depth: [f32; 4], heard: [f32; 4]) {
         let n = out.len();
         let algo = &ALGOS[(self.at(Param::Algo).round() as usize).min(ALGOS.len() - 1)];
         let tune = self.at(Param::Tune) - TUNE_MAX as f32 + self.detune + (self.base[Param::Oct as usize] - 4.0) * 12.0;
         let hz = note_hz(self.pitch + tune);
-        let fdbk = self.at(Param::Fdbk) / 127.0;
-        let fdbk = fdbk * fdbk * 0.3;
+        // Hasta unos 4 radianes, derecho.
+        let fdbk = self.at(Param::Fdbk) * 0.0313 / (2.0 * PI);
         let mix = self.at(Param::Mix) / 127.0;
         let waves = waves();
         let mut plain = [[0.0f32; CONTROL]; 4];
-        // Lo mismo, con el nivel del operador ya puesto.
-        let mut shaped = [[0.0f32; CONTROL]; 4];
         for op in algo.order {
             let mut pm = [0.0f32; CONTROL];
-            for (m, source) in shaped.iter().enumerate() {
+            for (m, source) in plain.iter().enumerate() {
                 if algo.mods[op] >> m & 1 != 0 {
-                    // El nivel al cuadrado: fino abajo, que es donde se afina el timbre.
-                    for ((p, s), e) in pm.iter_mut().zip(source).zip(ramp(self.depth[m], env[m], n)) {
-                        *p += s * e * 1.4;
+                    for ((p, s), e) in pm.iter_mut().zip(source).zip(ramp(self.depth[m], depth[m], n)) {
+                        *p += s * e;
                     }
                 }
             }
@@ -821,7 +911,7 @@ impl Voice {
                 let mut fb = self.fb;
                 for (o, p) in plain[op][..n].iter_mut().zip(&pm) {
                     phase = phase.wrapping_add(inc);
-                    *o = lookup(wave, phase.wrapping_add(cycles(p + (fb[0] + fb[1]) * fdbk)));
+                    *o = lookup(wave, phase.wrapping_add(cycles(p + fb[1] * fdbk)));
                     fb = [fb[1], *o];
                 }
                 self.fb = fb;
@@ -832,18 +922,15 @@ impl Voice {
                 }
             }
             self.phase[op] = phase;
-            for ((s, p), e) in shaped[op].iter_mut().zip(&plain[op]).zip(ramp(self.depth[op], env[op], n)) {
-                *s = p * e;
-            }
         }
-        self.depth = env;
+        self.depth = depth;
         let from = std::mem::replace(&mut self.heard, heard);
         let mut side = |set: u8, gain: f32| {
             if gain <= 0.0 {
                 return;
             }
-            // Dos operadores en una salida suman más: se compensa.
-            let gain = gain / (set.count_ones() as f32).sqrt();
+            // Dos operadores en una salida van a la mitad cada uno.
+            let gain = gain / set.count_ones() as f32;
             for op in 0..4 {
                 if set >> op & 1 != 0 {
                     if algo.shaped >> op & 1 != 0 {
@@ -863,12 +950,15 @@ impl Voice {
     }
 
     fn overdrive(&self, x: &mut [f32]) {
-        let d = self.at(Param::Over) / 127.0;
-        if d > 0.0 {
-            let k = 1.0 + d * d * 24.0;
-            // Gana volumen, pero menos de lo que empuja.
-            let back = 1.0 / soft(k.min(3.0)) * (1.0 - 0.35 * d);
-            x.iter_mut().for_each(|s| *s = soft(*s * k) * back);
+        let d = self.at(Param::Over).round() as usize;
+        if d == 0 {
+            return;
+        }
+        let curve = &bends()[d.min(127)];
+        for s in x {
+            let at = s.abs().min(1.0) * BEND as f32;
+            let i = (at as usize).min(BEND - 1);
+            *s = (curve[i] + (curve[i + 1] - curve[i]) * (at - i as f32)).copysign(*s);
         }
     }
 
@@ -888,49 +978,56 @@ impl Voice {
         }
     }
 
-    /// El filtro base-width: un pasaaltos en BASE y un pasabajos WDTH más arriba.
+    /// El filtro base-width: un pasaaltos en BASE y un pasabajos WDTH más
+    /// arriba, los dos de un polo.
     fn base_width(&mut self, x: &mut [f32]) {
         let (base, width) = (self.at(Param::Base), self.at(Param::Wdth));
-        const FLAT: f32 = std::f32::consts::SQRT_2;
+        let pole = |v: f32, sr: f32| 1.0 - (-2.0 * PI * edge_hz(v) / sr).exp();
         if base > 0.0 {
-            let c = Coefs::new(cutoff_hz(base), FLAT, self.sr);
-            x.iter_mut().for_each(|s| *s = self.bw[0].tick(*s, &c).2);
+            let g = pole(base, self.sr);
+            for s in x.iter_mut() {
+                self.bw[0] += (*s - self.bw[0]) * g;
+                *s -= self.bw[0];
+            }
         }
         if width < 127.0 {
-            let c = Coefs::new(cutoff_hz((base + width).min(127.0)), FLAT, self.sr);
-            x.iter_mut().for_each(|s| *s = self.bw[1].tick(*s, &c).0);
+            let g = pole((base + width).min(127.0), self.sr);
+            for s in x {
+                self.bw[1] += (*s - self.bw[1]) * g;
+                *s = self.bw[1];
+            }
         }
     }
 
     fn filter(&mut self, x: &mut [f32], env: f32) {
-        let amount = (self.at(Param::Fenv) - 64.0) / 64.0 * 127.0;
+        // ENV mueve FREQ dos por cada uno.
+        let amount = (self.at(Param::Fenv) - 64.0) * 2.0;
         let key = self.at(Param::Fkey) / 127.0 * (self.pitch - 60.0) / 12.0;
-        let freq = self.at(Param::Freq) + amount * env;
-        let reso = self.at(Param::Reso) / 127.0;
+        let freq = (self.at(Param::Freq) + amount * env).clamp(0.0, 127.0);
+        let reso = self.at(Param::Reso);
         let kind = self.at(Param::Type) / 127.0;
         let four = self.on(Param::Filt);
         // Del todo abierto y sin resonancia no hace nada.
         if freq + key * 12.7 >= 127.0 && reso <= 0.0 && (four || kind <= 0.0) {
             return;
         }
-        let hz = cutoff_hz(freq.clamp(0.0, 127.0)) * 2f32.powf(key);
-        let c = Coefs::new(hz, 2.0 - 1.95 * reso, self.sr);
-        // La resonancia suma nivel: se baja un poco la entrada.
-        let input = 1.0 - 0.4 * reso;
+        let hz = cutoff_hz(freq) * 2f32.powf(key);
         if four {
-            let flat = Coefs::new(hz, std::f32::consts::SQRT_2, self.sr);
+            let [a, b] = ladder(reso).map(|(w, k)| Coefs::new(hz * w, k, self.sr));
             for s in x {
-                let y = self.svf[0].tick(*s * input, &c).0;
-                *s = self.svf[1].tick(soft(y * 0.5) * 2.0, &flat).0;
+                let y = self.svf[0].tick(*s, &a).0;
+                *s = self.svf[1].tick(y, &b).0;
             }
             return;
         }
+        let c = Coefs::new(hz, damping(reso), self.sr);
         let low = (1.0 - kind * 2.0).max(0.0);
         let high = (kind * 2.0 - 1.0).max(0.0);
         let band = 1.0 - low - high;
         for s in x {
-            let (l, b, h) = self.svf[0].tick(*s * input, &c);
-            *s = l * low + b * band + h * high;
+            let (l, b, _) = self.svf[0].tick(*s, &c);
+            // El pasaaltos es lo que el pasabajos deja afuera.
+            *s = l * low + b * band + (*s - l) * high;
         }
     }
 
@@ -946,6 +1043,10 @@ impl Voice {
                 self.held = false;
             }
         }
+        if self.tempo != ctx.tempo as f32 {
+            self.tempo = ctx.tempo as f32;
+            self.refresh(None);
+        }
         self.run_lfos(secs, ctx.tempo);
         if self.pitch != self.target {
             let next = self.pitch + self.glide * secs;
@@ -955,10 +1056,11 @@ impl Voice {
 
         let a = self.env_a.step(secs, &self.shape_a, self.held);
         let b = self.env_b.step(secs, &self.shape_b, self.held);
-        let env = [1.0, a * self.index[OP_A], b * self.index[OP_B1], b * self.index[OP_B2]];
+let gate = [0.0, a, b, b];
+        let depth = std::array::from_fn(|op| modulation(self.place[op] * gate[op]) * self.key[op]);
         let mut buf = [0.0f32; CONTROL];
         let x = &mut buf[..n];
-        self.operators(x, env, [1.0, a, b, b]);
+        self.operators(x, depth, [1.0, a, b, b]);
 
         let bits = self.at(Param::Bits);
         if bits > 0.0 {
@@ -994,8 +1096,9 @@ impl Voice {
         }
         let g = amp * vol * vol * vel * self.unison * self.kill * ctx.level * 0.5;
         let pan = ((self.at(Param::Pan) - 64.0) / 63.0 + self.spread).clamp(-1.0, 1.0);
-        let angle = (pan + 1.0) * PI / 4.0;
-        let gain = [angle.cos() * std::f32::consts::SQRT_2 * g, angle.sin() * std::f32::consts::SQRT_2 * g];
+        // El paneo de un Digitone: cada lado cae con el cuadrado.
+        let to = (pan + 1.0) / 2.0;
+        let gain = [1.0 - to * to, 1.0 - (1.0 - to) * (1.0 - to)].map(|side| side * g / 0.75);
         let sends = [Param::SndD, Param::SndR, Param::SndC].map(|p| {
             let s = self.at(p) / 127.0;
             s * s
@@ -1035,17 +1138,16 @@ fn ramp(from: f32, to: f32, n: usize) -> impl Iterator<Item = f32> {
 /// El nivel del filtro a una frecuencia, para dibujar su curva.
 pub fn filter_gain(four: bool, kind: f32, freq: f32, reso: f32, hz: f32) -> f32 {
     let w = hz / cutoff_hz(freq);
-    let k = 2.0 - 1.95 * reso / 127.0;
-    let (w2, t) = (w * w, kind / 127.0);
-    let bottom = |k: f32| ((1.0 - w2).powi(2) + k * k * w2).sqrt();
+    let bottom = |w: f32, k: f32| ((1.0 - w * w).powi(2) + (k * w).powi(2)).sqrt();
     if four {
-        return 1.0 / (bottom(k) * bottom(std::f32::consts::SQRT_2));
+        return ladder(reso).map(|(at, k)| 1.0 / bottom(w / at, k)).iter().product();
     }
+    let (k, t) = (damping(reso), kind / 127.0);
     let low = (1.0 - t * 2.0).max(0.0);
     let high = (t * 2.0 - 1.0).max(0.0);
     let band = 1.0 - low - high;
-    // (low - high·w²) + i·band·w, sobre el mismo denominador.
-    ((low - high * w2).powi(2) + (band * w).powi(2)).sqrt() / bottom(k)
+    // (low - high·w²) + i·(band + high·k)·w, sobre el mismo denominador.
+    ((low - high * w * w).powi(2) + ((band + high * k) * w).powi(2)).sqrt() / bottom(w, k)
 }
 
 #[cfg(test)]
@@ -1129,13 +1231,13 @@ mod tests {
             for mix in [0, 64, 127] {
                 let set = [
                     (Param::Algo, algo), (Param::Mix, mix), (Param::Fdbk, 127), (Param::LevA, 127), (Param::LevB, 127), (Param::Harm, 127), (Param::EndA, 127),
-                    (Param::EndB, 127), (Param::Reso, 127), (Param::Freq, 90), (Param::Over, 127), (Param::Bits, 60), (Param::Srr, 40), (Param::Base, 10), (Param::Wdth, 90),
+                    (Param::EndB, 127), (Param::Reso, 127), (Param::Freq, 90), (Param::Over, 127), (Param::Bits, 60), (Param::Srr, 40), (Param::Base, 10), (Param::Wdth, 90), (Param::Rel, 12),
                 ];
                 let mut v = voice(&set, 48, 4800);
                 let x = render(&mut v, 48_000);
                 let peak = x.iter().fold(0.0f32, |a, x| a.max(x.abs()));
                 assert!(x.iter().all(|x| x.is_finite()), "algoritmo {algo}");
-                assert!(peak > 0.05 && peak < 3.0, "algoritmo {algo}, mix {mix}: pico {peak}");
+                assert!(peak > 0.05 && peak < 8.0, "algoritmo {algo}, mix {mix}: pico {peak}");
                 assert!(!v.active, "algoritmo {algo} no terminó");
             }
         }
@@ -1181,7 +1283,7 @@ mod tests {
     fn harm_goes_to_the_carrier_or_to_the_modulators() {
         let third = |harm| tone(&steady(&[(Param::Harm, harm)], 57), 660.0);
         assert!(third(64) < 1e-3);
-        assert!(third(40) > 0.05, "a la izquierda, C tiene armónicos");
+        assert!(third(54) > 0.05, "a la izquierda, C tiene armónicos");
         assert!(third(100) < 1e-3, "a la derecha, C sigue siendo un seno");
         let lit = |harm| {
             let x = steady(&[(Param::Harm, harm), (Param::Algo, 1), (Param::Mix, 127)], 57);
@@ -1202,7 +1304,7 @@ mod tests {
     #[test]
     fn a_gated_envelope_waits_for_the_note_to_end() {
         let bright = |trig: u8, from: usize| {
-            let set = [(Param::LevA, 64), (Param::EndA, 0), (Param::DecA, 50), (Param::TrgA, trig), (Param::Rel, 127)];
+            let set = [(Param::LevA, 64), (Param::EndA, 0), (Param::DecA, 18), (Param::TrgA, trig), (Param::Rel, 127)];
             let x = render(&mut voice(&set, 57, 24_000), 48_000);
             tone(&x[from..from + 4800], 440.0)
         };
@@ -1222,7 +1324,7 @@ mod tests {
         assert!(low < open * 0.03 && four < low * 0.2, "{open} {low} {four}");
         assert!(high > open * 0.9);
         assert!(level(&[(Param::Base, 110)]) < open * 0.2, "base corta los graves");
-        assert!(level(&[(Param::Wdth, 43)]) < open * 0.03, "width, los agudos");
+        assert!(level(&[(Param::Wdth, 43)]) < open * 0.08, "width, los agudos");
         let opened = level(&[(Param::Freq, 43), (Param::Fenv, 127), (Param::Fsus, 127)]);
         assert!(opened > open * 0.9, "la envolvente lo abre");
     }
@@ -1240,9 +1342,23 @@ mod tests {
     }
 
     #[test]
+    fn the_amp_falls_in_the_time_of_a_digitone() {
+        // DEC 32 son 1,01 s hasta -60 dB: a los 0,5 s, unos 30 menos.
+        let x = render(&mut voice(&[(Param::Dec, 32), (Param::Sus, 0)], 69, u32::MAX), 48_000);
+        let db = |at: usize| 20.0 * (rms(&x[at..at + 480]) / rms(&x[480..960])).log10();
+        assert!((db(24_480) + 29.6).abs() < 1.5, "{}", db(24_480));
+        // Y entre dos medidas, sin saltos ni vueltas atrás.
+        for list in [AMP_ATTACK, AMP_DECAY, FILTER_ATTACK, FILTER_DECAY, OP_ATTACK, OP_DECAY] {
+            assert!((0..127).all(|v| time_of(list, v as f32) < time_of(list, v as f32 + 1.0)));
+        }
+        assert_eq!(delay_secs(32.0, 120.0), 0.5);
+        assert!((fade_secs(-48.0) - 12.43).abs() < 0.1);
+    }
+
+    #[test]
     fn a_held_ahd_lasts_what_its_hold_says() {
         let alive = |hold: u8| {
-            let mut v = voice(&[(Param::Mode, 1), (Param::Hold, hold), (Param::Dec, 20)], 60, 12_000);
+            let mut v = voice(&[(Param::Mode, 1), (Param::Hold, hold), (Param::Dec, 7)], 60, 12_000);
             render(&mut v, 11_000);
             let during = v.active;
             render(&mut v, 24_000);

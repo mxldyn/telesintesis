@@ -10,7 +10,7 @@ title: MIDI
   `THRU` switch in that menu (or `t`) turns it off; it comes switched on and is saved with the part.
 - **teledrumz receives** notes on channel 10 with the General MIDI drum map
   (36 BD, 38 SD, 39 CP, 42 CH, 46 OH, 45 LT, 50 HT, 56 CB); velocity > 100 = accent.
-- **telefemme receives** notes on channel 11 and plays them with the chosen track (with note off).
+- **telefemme receives** each track on its own channel: out of the box track 1 on 1, track 2 on 2, and so on up to 16. Change it with `midi`, at the top right of the keyboard in its detail view (click for the list, or use the wheel): 1 to 16, or `off` so the track receives nothing. It holds for every pattern and is saved with the project. Two tracks on the same channel sound together. A program change on channel 11 chooses the pattern.
 - **teletaur receives** notes on channel 12: monophonic, last-note priority;
   playing legato gives glide.
 - **MIDI tracks** M1–M8: chords of up to 4 notes, velocity, length, arpeggiator, two CCs and bank/program, on their

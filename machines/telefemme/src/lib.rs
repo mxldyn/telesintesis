@@ -3,7 +3,7 @@
 //! Dieciséis pistas de síntesis FM de cuatro operadores que comparten
 //! dieciséis voces, con un secuenciador de hasta 128 pasos por pista, tres LFO
 //! por voz y envíos a delay, reverb y chorus. Cada pattern lleva su kit. El
-//! canal MIDI 11 toca la pista elegida.
+//! canal MIDI de cada pista la toca desde afuera.
 //!
 //! Como las otras máquinas: mitad RT en el callback de audio, mitad UI dueña
 //! del modelo, unidas por un ring buffer.
@@ -35,8 +35,8 @@ pub(crate) enum Cmd {
     Pattern(usize, Arc<Pattern>),
     Mute { track: usize, on: bool },
     SelectPattern(usize),
-    /// Pista que toca el canal MIDI.
-    Focus(usize),
+    /// El canal MIDI que toca una pista (0 = ninguno).
+    Channel { track: usize, channel: u8 },
     /// El secuenciador de la máquina anda con el transporte del host, o no.
     Run(bool),
     /// Las notas tocadas a mano se avisan, para escribirlas.

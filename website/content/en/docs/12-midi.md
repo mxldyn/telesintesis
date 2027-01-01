@@ -12,14 +12,14 @@ There are two places to do the same thing. Use whichever suits you.
 
 ### The machine's MIDI menu
 
-In teletrack's title bar there's a **midi** button. It opens a menu with that machine's ports and its clock:
+In the title bar of teletrack and telefemme there's a **midi** button. It opens a menu with the other machines, the ports and that machine's clock:
 
-- **midi in**: the ports it receives from.
-- **midi out**: the ports it sends to.
+- **midi in**: the machines and ports it receives from.
+- **midi out**: the machines and ports it sends to.
 
-You can tick several, and your choices are saved with the project. `↑` `↓` and `Enter` choose; `Esc` or a click outside closes it.
+They are the same cables as in the patch bay: what you change here changes there. You can tick several, and your choices are saved with the project. `↑` `↓` and `Enter` choose; `Esc` or a click outside closes it.
 
-![A teletrack's MIDI menu: input and output ports at the top, and the clock source below, following the composer.](/img/shots/en/midi-menu.png)
+![A teletrack's MIDI menu: the machines and ports in and out at the top, and the clock source below, following the composer.](/img/shots/en/midi-menu.png)
 
 ### The patch bay
 

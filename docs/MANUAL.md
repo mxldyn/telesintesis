@@ -437,7 +437,7 @@ sale por la salida CUE: el par físico y el nivel se eligen en la [configuració
 | `1`…`0`, y con `⇪` también `q w r t y i o` · `,` `.` | tocan notas (blancas y negras) · octava |
 | `⌥⇧←` `⌥⇧→` | corre los trigs de la pista un paso |
 | `⌘C` `⌘V` | copia y pega el paso, las notas elegidas del roll o, en PATTERNS, el pattern |
-| `i` en PATTERNS | importar de un Digitone (ver **Digitone: importar proyectos y sonidos**) |
+| `i` | importar de un Digitone (ver **Digitone: importar proyectos y sonidos**) |
 
 Con el ratón: un clic en un paso lo pone o lo saca y arrastrar pinta; `⌘`clic sólo lo elige; `⌥`clic lo escucha;
 `Shift`-clic pone un lock trig. Las perillas se arrastran (con `⌘`, fino), giran con la rueda y dos clics las vuelven a su
@@ -460,10 +460,10 @@ valor de fábrica (o sacan el lock). En las envolventes, el filtro y el algoritm
 - **Presets**: 26 de fábrica. Los propios se guardan en `~/.telesintesis/telefemme.presets` y están en todos los proyectos.
 - **En la miniatura**: las perillas muestran la página elegida (TRIG SYN FLTR AMP FX MOD; otro clic en la misma pasa a su hoja
   siguiente) y las dieciséis teclas son los pasos, o lo que elijan PRESET, MUTE, KEYS, TRK, PTN y BANK. En el teclado,
-  `a`…`k` y `z`…`,` son esas dieciséis, y `1`–`8` mutean. En la perilla `ratio b`, arriba y abajo mueven B1 y a los
+  `a`…`k` y `z`…`,` son esas dieciséis, y `1`–`8` mutean. En la perilla `b1/b2`, arriba y abajo mueven B1 y a los
   lados, B2.
 
-Los proyectos hechos con la telefemme anterior se abren y se convierten; el sonido puede cambiar un poco.
+Los proyectos hechos con la telefemme anterior se abren y se convierten; el sonido puede cambiar un poco. Los guardados hasta la versión 0.1.1 también se convierten: las escalas son ahora las de un Digitone, y los números de muchas perillas (tiempos, niveles, filtro, overdrive, efectos) cambian para que el sonido siga lo más parecido posible.
 
 **teletaur** (una sola voz: la grilla muestra nota, acento y slide de cada paso)
 
@@ -655,7 +655,7 @@ de cinco contactos, de MIDI.
   cable nuevo en la misma entrada (o en la misma salida del mixer) reemplaza al guardado.
 - **MIDI**: cada máquina tiene `IN`, `OUT` y `THRU`. `OUT` es lo que la máquina toca; `THRU` repite lo que
   le llega por `IN` (así se encadenan aparatos). Una externa muestra el `MIDI IN` y el `MIDI OUT` de sus
-  puertos. Son las mismas rutas del menú MIDI de cada máquina. Una máquina no se enchufa a sí misma.
+  puertos. Son las mismas rutas del menú MIDI de cada máquina, que lista las otras máquinas y los puertos, y desde el que también se ponen y se sacan (los de un `THRU` y el del clock aparecen ahí cuando están puestos). Una máquina no se enchufa a sí misma.
 - Con el ratón sobre un jack, abajo dice a dónde va, y sus cables quedan encendidos sobre los demás.
 
 ## MIDI
@@ -668,7 +668,7 @@ de cinco contactos, de MIDI.
   `THRU` de ese menú (o `t`) lo apaga; viene encendida y se guarda con la part.
 - **teledrumz recibe** notas en el canal 10 con el mapa de batería General MIDI
   (36 BD, 38 SD, 39 CP, 42 CH, 46 OH, 45 LT, 50 HT, 56 CB); velocity > 100 = acento.
-- **telefemme recibe** notas en el canal 11 y las toca con la pista elegida (con note off).
+- **telefemme recibe** cada pista por su canal: de fábrica, la pista 1 por el 1, la 2 por el 2, y así hasta la 16. Se cambia con `midi`, arriba a la derecha del teclado de su detalle (clic para la lista, o la rueda): de 1 a 16, u `off` para que la pista no reciba. Vale para todos los patterns y se guarda con el proyecto. Dos pistas con el mismo canal suenan juntas. Un cambio de programa en el canal 11 elige el pattern.
 - **teletaur recibe** notas en el canal 12: monofónico, prioridad a la última nota;
   tocar ligado hace glide.
 - **Pistas MIDI** M1–M8: acordes de hasta 4 notas, velocity, largo, arpegiador, dos CC y banco/programa, por su
@@ -985,7 +985,7 @@ cargo run --release -p telecomposer --example blocks -- proyecto.teleproj 30 128
 cargo run --release -p telecomposer --example blocks -- proyecto.teleproj 80 128 9 6   # ídem, cambiando de pattern cada 9 s entre los 6 primeros
 cargo run --release -p teledrumz --example bench           # CPU de teledrumz, peor caso (0,7 %)
 cargo run --release -p tele-engine --example bench          # CPU del mixer, 16 canales con efectos (0,8 %)
-cargo run --release -p telefemme --example bench           # CPU de telefemme, 16 voces (1,6 %; con todo encendido, 4,1 %)
+cargo run --release -p telefemme --example bench           # CPU de telefemme, 16 voces (1,6 %; con todo encendido, 3,6 %)
 cargo run --release -p teletaur --example bench            # CPU de teletaur (0,12 %)
 ```
 
@@ -1084,10 +1084,10 @@ licencia GPL-3.0.
 
 ## Digitone: importar proyectos y sonidos (telefemme)
 
-En PATTERNS, `i` (o el botón `i importar digitone`) abre una lista de carpetas y archivos. Se leen los del Digitone, el Digitone
+En el detalle o en PATTERNS, `i` (o el botón `i importar digitone`, al lado del preset) abre una lista de carpetas y archivos. Se leen los del Digitone, el Digitone
 Keys y el Digitone II: los proyectos (`.dnprj`, `.dn2prj`) y los sonidos que Elektron Transfer guarda en la computadora, y los
 volcados SysEx (`.syx`) de patterns, de sonidos o del proyecto entero. `↑` `↓` mueven, `→` o `Enter` abre, `←` sube de
-carpeta y `Esc` cierra. Un archivo soltado sobre el detalle de telefemme se abre directamente.
+carpeta y `Esc` cierra. Con `⇪` prendido `i` toca una nota: usá el botón. Un archivo soltado sobre el detalle de telefemme se abre directamente.
 
 Abrir un archivo no cambia nada: el recuadro de la derecha dice qué trae, y cada cosa tiene su botón.
 
@@ -1108,8 +1108,13 @@ sus pasos pero sin su sonido; el arpegiador, los filtros que telefemme no tiene,
 quedan afuera. El recuadro cuenta qué quedó afuera y dónde (pattern, pista, paso); las songs no se cuentan. Tampoco se leen, ni se
 cuentan, los retrigs, el swing y si una pista es mono: las pistas llegan como poly.
 
-El sonido se acerca pero no es idéntico: es otro motor, y el alcance de algunos controles, como un LFO sobre la
-afinación, es una aproximación.
+El motor sigue las leyes de un Digitone, medidas perilla por perilla sobre un aparato de la primera generación: cuánto modula cada
+nivel y cómo lo baja su envolvente, HARM, FDBK, DTUN, el filtro con su resonancia, BASE y WDTH, el overdrive, los tiempos, el paneo, el
+delay, el chorus y la reverb (los tiempos del volumen y el fade de los LFO, según las mediciones que publica ChoralRoot FM-1). La
+reverb es la que más se aparta: dura y se apaga igual, pero no es la misma sala. Tampoco están medidos LEV de B por encima de 96 ni
+cuánto mueve un LFO a cada destino. Un LFO en `free` no arranca con la nota: cada una cae en otro punto de su vuelta, también en el aparato.
+
+Lo importado con la versión 0.1.1 o una anterior se hizo con otras escalas, y suena distinto: hay que volver a importarlo.
 
 Elektron no publica estos formatos. Lo que se sabe de ellos viene del trabajo de [DNX](https://github.com/NoiseAndMatter/DNX),
 [SYXGRID](https://github.com/xrcstrecords/syxgrid-digitone-ii), [libdigitone](https://github.com/d-huck/libdigitone),

@@ -383,7 +383,7 @@ const TABLE: &[(&str, [&str; 2])] = &[
     ("tf.hint.name", ["type the name · enter save · esc leave it", "escribí el nombre · enter guarda · esc lo deja"]),
     ("tf.hint.patterns", ["arrows move · enter play it · n rename · {cmd} c, {cmd} v copy and paste · backspace clear · tab back", "flechas mueven · enter lo toca · n renombra · {cmd} c, {cmd} v copia y pega · retroceso vacía · tab vuelve"]),
     ("tf.hint.roll", ["click a note adds or removes · drag moves, its end stretches · alt copies · {cmd} click listens · arrows move the chosen · v view", "clic pone o saca una nota · arrastrar la mueve, su final la estira · alt copia · {cmd} clic escucha · flechas mueven lo elegido · v vista"]),
-    ("tf.hint.step", ["arrows track · alt arrows step · shift enter trig · j lock trig · k p-lock · [ ] page · { } pattern · tab patterns · l presets · v view", "flechas pista · alt flechas paso · shift enter trig · j lock trig · k p-lock · [ ] página · { } pattern · tab patterns · l presets · v vista"]),
+    ("tf.hint.step", ["arrows track · alt arrows step · shift enter trig · j lock trig · k p-lock · [ ] page · { } pattern · tab patterns · l presets · i import · v view", "flechas pista · alt flechas paso · shift enter trig · j lock trig · k p-lock · [ ] página · { } pattern · tab patterns · l presets · i importar · v vista"]),
     ("tf.keys", ["keys", "teclado"]),
     ("tf.keys_off", ["keys off: numbers play, letters are shortcuts", "teclado apagado: los números tocan, las letras son atajos"]),
     ("tf.keys_on", ["keys on: numbers are the white keys, q w r t y i o the black ones", "teclado encendido: los números son las blancas, q w r t y i o las negras"]),

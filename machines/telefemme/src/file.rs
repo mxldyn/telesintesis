@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// El formato de ahora. El primer telefemme no llevaba número (ver `old`).
-pub(crate) const FORMAT: u8 = 2;
+/// El formato de ahora. El primer telefemme no llevaba número, y en el 2 los
+/// tiempos tenían otra escala (ver `old`).
+pub(crate) const FORMAT: u8 = 3;
 
 type ParamMap = BTreeMap<String, u8>;
 
@@ -24,6 +25,9 @@ pub(crate) struct TelefemmeFile {
     pub current: u8,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mutes: Vec<u8>,
+    /// El canal MIDI de cada pista, de 1 a 16 (0 = ninguno). Vacío: cada una el de su número.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub channels: Vec<u8>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patterns: Vec<PatternFile>,
 }
@@ -77,6 +81,9 @@ pub(crate) struct TrigFile {
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 pub(crate) struct PresetFile {
+    /// Sin número, es de cuando los proyectos eran formato 2.
+    #[serde(default)]
+    pub format: u8,
     #[serde(default)]
     pub preset: Vec<PresetEntry>,
 }
@@ -150,13 +157,14 @@ fn track_file(i: usize, t: &Track) -> TrackFile {
     }
 }
 
-pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; TRACKS]) -> TelefemmeFile {
+pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; TRACKS], channels: &Channels) -> TelefemmeFile {
     let fresh = crate::presets::default_pattern();
     let blank = (Track::default(), Pattern::default());
     TelefemmeFile {
         format: FORMAT,
         current: if current == 0 { 0 } else { current as u8 + 1 },
         mutes: (0..TRACKS).filter(|&t| mutes[t]).map(|t| t as u8 + 1).collect(),
+        channels: if *channels == default_channels() { Vec::new() } else { channels.to_vec() },
         patterns: patterns
             .iter()
             .enumerate()
@@ -180,6 +188,7 @@ pub(crate) struct Loaded {
     /// Siempre `PATTERNS`.
     pub patterns: Vec<Arc<Pattern>>,
     pub mutes: [bool; TRACKS],
+    pub channels: Channels,
     pub warnings: Vec<String>,
 }
 
@@ -199,6 +208,9 @@ pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
                 None => warnings.push(format!("parámetro desconocido: {k}")),
             }
         }
+        if f.format < 3 {
+            crate::old::resend(&mut p.sends);
+        }
         for tf in &pf.tracks {
             let mut t = Track { name: Name::new(&tf.name), values: read_params(&tf.params, &mut warnings), ..Track::default() };
             t.level = tf.level.unwrap_or(t.level).min(127);
@@ -206,6 +218,10 @@ pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
             t.speed = tf.speed.unwrap_or(t.speed).min(SPEEDS.len() as u8 - 1);
             for trig in &tf.trigs {
                 t.trigs[index(trig.step, STEPS, "paso")?] = read_trig(trig, &mut warnings);
+            }
+            if f.format < 3 {
+                let mut locks: Vec<&mut Values> = t.trigs.iter_mut().map(|t| &mut t.locks).collect();
+                crate::old::retime(&mut t.values, &mut locks);
             }
             p.tracks[index(tf.track, TRACKS, "pista")?] = Arc::new(t);
         }
@@ -215,7 +231,11 @@ pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
     for &m in &f.mutes {
         mutes[index(m, TRACKS, "mute")?] = true;
     }
-    Ok(Loaded { patterns, mutes, warnings })
+    let mut channels = default_channels();
+    for (to, &c) in channels.iter_mut().zip(&f.channels) {
+        *to = c.min(CHANNELS);
+    }
+    Ok(Loaded { patterns, mutes, channels, warnings })
 }
 
 #[cfg(test)]
@@ -240,17 +260,19 @@ mod tests {
         patterns[127] = Arc::new(p);
         let mut mutes = [false; TRACKS];
         mutes[11] = true;
-        let text = toml::to_string(&to_file(&patterns, 127, &mutes)).unwrap();
+        let mut channels = default_channels();
+        (channels[0], channels[3]) = (11, 0);
+        let text = toml::to_string(&to_file(&patterns, 127, &mutes, &channels)).unwrap();
         let file: TelefemmeFile = toml::from_str(&text).unwrap();
         assert_eq!(file.current, 128);
         let l = from_file(&file).unwrap();
-        assert!(l.patterns == patterns && l.mutes == mutes && l.warnings.is_empty(), "{text}");
+        assert!(l.patterns == patterns && l.mutes == mutes && l.channels == channels && l.warnings.is_empty(), "{text}");
     }
 
     #[test]
     fn a_new_machine_writes_almost_nothing() {
         let patterns = crate::presets::blank_patterns();
-        assert_eq!(toml::to_string(&to_file(&patterns, 0, &[false; TRACKS])).unwrap().trim(), "format = 2");
+        assert_eq!(toml::to_string(&to_file(&patterns, 0, &[false; TRACKS], &default_channels())).unwrap().trim(), "format = 3");
     }
 
     #[test]

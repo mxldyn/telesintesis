@@ -5,8 +5,9 @@
 //!   (`sync_*`);
 //! - el botón EXT de la barra de arriba (el transporte sigue al clock que
 //!   entra por MIDI CLOCK IN);
-//! - el menú que se abre desde el botón MIDI de una máquina: de qué puertos
-//!   recibe, a cuáles manda y de dónde toma el tiempo (su propio tempo, el
+//! - el menú que se abre desde el botón MIDI de una máquina: de qué máquinas y
+//!   puertos recibe, a cuáles manda (los mismos cables de la patchera) y de
+//!   dónde toma el tiempo (su propio tempo, el
 //!   composer o el clock de un puerto).
 
 use crate::App;
@@ -41,9 +42,36 @@ fn uses(e: &crate::setup::External, port: &str, input: bool) -> bool {
     (if input { &e.midi_in } else { &e.midi_out }).as_deref() == Some(port)
 }
 
+/// Los cables que una máquina tiene o puede tener con las otras, los que
+/// entran y los que salen. Los de un THRU y el del clock, que se tienden en la
+/// patchera, están si están puestos.
+fn wires(setup: &Setup, machines: &[&str], id: &str) -> [Vec<Route>; 2] {
+    let route = |from: &str, to: &str| Route { from: from.into(), to: to.into() };
+    let others = || machines.iter().filter(|m| **m != id);
+    let mut ins: Vec<Route> = others().map(|m| route(m, id)).collect();
+    let mut outs: Vec<Route> = others().map(|m| route(id, m)).collect();
+    let loose = |from: &str| from == crate::setup::CLOCK || crate::setup::thru_of(from).is_some();
+    ins.extend(setup.routes.iter().filter(|r| r.to == id && loose(&r.from)).cloned());
+    outs.extend(setup.routes.iter().filter(|r| crate::setup::thru_of(&r.from) == Some(id)).cloned());
+    [ins, outs]
+}
+
+/// Cómo se lee un cable del lado que le toca.
+fn wire_label(route: &Route, input: bool) -> String {
+    match (crate::setup::thru_of(&route.from), input) {
+        (Some(machine), true) => format!("{machine} · thru"),
+        (Some(_), false) => format!("thru · {}", route.to),
+        (None, true) => route.from.clone(),
+        (None, false) => route.to.clone(),
+    }
+}
+
 /// Una fila del menú MIDI de una máquina.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Row {
+    /// Un cable que no es de un puerto: el `i` de `MidiMenu::wires`, de los que
+    /// entran (`true`) o de los que salen.
+    Wire(bool, usize),
     /// Recibir del puerto de entrada `i` (de `MidiMenu::ins`).
     In(usize),
     /// Mandar al puerto de salida `i`.
@@ -66,6 +94,9 @@ pub(crate) struct MidiMenu {
     /// usa y no están.
     ins: Vec<String>,
     outs: Vec<String>,
+    /// Los cables con las otras máquinas, puestos o no: los que entran y los
+    /// que salen.
+    wires: [Vec<Route>; 2],
     /// Cuántos de cada lista están conectados.
     live: [usize; 2],
     /// La fila con el foco (entre las que se pueden elegir).
@@ -317,7 +348,7 @@ impl App {
         if self.midi_menu.take().is_some() || machine >= self.machines.len() {
             return;
         }
-        let mut menu = MidiMenu { machine, ins: Vec::new(), outs: Vec::new(), live: [0; 2], cursor: 0, notice: String::new() };
+        let mut menu = MidiMenu { machine, ins: Vec::new(), outs: Vec::new(), wires: Default::default(), live: [0; 2], cursor: 0, notice: String::new() };
         self.refresh_menu(&mut menu);
         self.midi_menu = Some(menu);
     }
@@ -343,11 +374,15 @@ impl App {
             ins.push(source);
         }
         (menu.ins, menu.outs) = (ins, outs);
+        let machines: Vec<&str> = self.instances.iter().map(|m| m.id.as_str()).collect();
+        menu.wires = wires(&self.setup, &machines, &id);
     }
 
     fn menu_rows(&self, menu: &MidiMenu) -> Vec<Row> {
         let id = &self.instances[menu.machine].id;
-        let mut rows: Vec<Row> = (0..menu.ins.len()).map(Row::In).collect();
+        let mut rows: Vec<Row> = (0..menu.wires[0].len()).map(|i| Row::Wire(true, i)).collect();
+        rows.extend((0..menu.ins.len()).map(Row::In));
+        rows.extend((0..menu.wires[1].len()).map(|i| Row::Wire(false, i)));
         rows.extend((0..menu.outs.len()).map(Row::Out));
         rows.extend([Row::Internal, Row::Composer]);
         rows.extend((0..menu.ins.len()).map(Row::Port));
@@ -367,6 +402,7 @@ impl App {
             })
         };
         match row {
+            Row::Wire(input, i) => self.setup.routes.contains(&menu.wires[!input as usize][i]),
             Row::In(i) => routed(&menu.ins[i], true),
             Row::Out(i) => routed(&menu.outs[i], false),
             Row::Internal => source == INTERNAL,
@@ -395,8 +431,8 @@ impl App {
             }
             *y += 10;
         };
-        part("midi.in", |r| matches!(r, Row::In(_)), &mut y, &mut placed);
-        part("midi.out", |r| matches!(r, Row::Out(_)), &mut y, &mut placed);
+        part("midi.in", |r| matches!(r, Row::Wire(true, _) | Row::In(_)), &mut y, &mut placed);
+        part("midi.out", |r| matches!(r, Row::Wire(false, _) | Row::Out(_)), &mut y, &mut placed);
         part("midi.source", |r| matches!(r, Row::Internal | Row::Composer | Row::Port(_) | Row::Tempo), &mut y, &mut placed);
         let tempo = placed.iter().find(|(r, _)| *r == Row::Tempo).map(|(_, b)| *b).unwrap_or_default();
         let minus = Rect { x: tempo.x + 120, y: tempo.y, w: 20, h: ROW_H - 1 };
@@ -412,6 +448,15 @@ impl App {
         menu.notice.clear();
         let mut clock = self.setup.clock_of(&id);
         match row {
+            Row::Wire(input, i) => {
+                let wire = menu.wires[!input as usize][i].clone();
+                if self.setup.routes.contains(&wire) {
+                    self.setup.routes.retain(|r| *r != wire);
+                } else {
+                    self.setup.routes.push(wire);
+                }
+                self.sync_routes();
+            }
             Row::In(i) | Row::Out(i) => {
                 let input = matches!(row, Row::In(_));
                 let port = if input { menu.ins[i].clone() } else { menu.outs[i].clone() };
@@ -584,9 +629,10 @@ impl App {
             let ink = skin::row(c, Rect { h: b.h - 1, ..*b }, cursor);
             let chosen = self.row_on(menu, *row);
             // De a varios (IN, OUT): casillas; de a uno (el clock): redondeles.
-            mark(c, b.x + 8, b.y, chosen, matches!(row, Row::In(_) | Row::Out(_)));
+            mark(c, b.x + 8, b.y, chosen, matches!(row, Row::Wire(..) | Row::In(_) | Row::Out(_)));
             let missing = |i: usize, live: usize| (i >= live).then(|| t("config.not_connected"));
             let (label, note) = match row {
+                Row::Wire(input, i) => (wire_label(&menu.wires[!*input as usize][*i], *input), None),
                 Row::In(i) => (port_label(&menu.ins[*i]), missing(*i, menu.live[0])),
                 Row::Out(i) => (port_label(&menu.outs[*i]), missing(*i, menu.live[1])),
                 Row::Internal => ("int".to_string(), None),
@@ -611,6 +657,24 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_menu_lists_every_cable_of_the_patch_bay_with_other_machines() {
+        let route = |from: &str, to: &str| Route { from: from.into(), to: to.into() };
+        let mut setup = Setup::default_for(&[], &[], &[]);
+        setup.routes = vec![route("teletrack", "telefemme"), route("teletrack:thru", "Scarlett"), route("clock", "telefemme"), route("Scarlett", "telefemme")];
+        let machines = ["teletrack", "vst", "telefemme"];
+        let read = |id: &str| wires(&setup, &machines, id).map(|w| w.into_iter().map(|r| (r.from.clone(), r.to.clone(), setup.routes.contains(&r))).collect::<Vec<_>>());
+        let row = |from: &str, to: &str, on: bool| (from.to_string(), to.to_string(), on);
+        let [ins, outs] = read("telefemme");
+        // El puerto no está acá: va con los puertos.
+        assert_eq!(ins, [row("teletrack", "telefemme", true), row("vst", "telefemme", false), row("clock", "telefemme", true)]);
+        assert_eq!(outs, [row("telefemme", "teletrack", false), row("telefemme", "vst", false)]);
+        let [ins, outs] = read("teletrack");
+        assert_eq!(ins, [row("vst", "teletrack", false), row("telefemme", "teletrack", false)]);
+        assert_eq!(outs, [row("teletrack", "vst", false), row("teletrack", "telefemme", true), row("teletrack:thru", "Scarlett", true)]);
+        assert_eq!((wire_label(&route("teletrack:thru", "vst"), true), wire_label(&route("teletrack:thru", "vst"), false)), ("teletrack · thru".into(), "thru · vst".into()));
+    }
 
     #[test]
     fn a_thru_repeats_what_reaches_its_machine_and_never_sends_a_machine_back_to_itself() {

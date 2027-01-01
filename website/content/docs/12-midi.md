@@ -12,14 +12,14 @@ Hay dos lugares para lo mismo. Usá el que te quede más cómodo.
 
 ### El menú MIDI de la máquina
 
-En la barra de título de teletrack está el botón **midi**. Abre un menú con los puertos de esa máquina y su reloj:
+En la barra de título de teletrack y de telefemme está el botón **midi**. Abre un menú con las otras máquinas, los puertos y el reloj de esa máquina:
 
-- **midi in**: los puertos de los que recibe.
-- **midi out**: los puertos a los que manda.
+- **midi in**: las máquinas y los puertos de los que recibe.
+- **midi out**: las máquinas y los puertos a los que manda.
 
-Se marcan de a varios, y lo que elijas se guarda con el proyecto. `↑` `↓` y `Enter` eligen; `Esc` o un clic afuera lo cierran.
+Son los mismos cables de la patchera: lo que cambies acá cambia allá. Se marcan de a varios, y lo que elijas se guarda con el proyecto. `↑` `↓` y `Enter` eligen; `Esc` o un clic afuera lo cierran.
 
-![El menú MIDI de una teletrack: los puertos de entrada y de salida arriba, y la fuente del clock abajo, siguiendo al composer.](/img/shots/midi-menu.png)
+![El menú MIDI de una teletrack: las máquinas y los puertos de entrada y de salida arriba, y la fuente del clock abajo, siguiendo al composer.](/img/shots/midi-menu.png)
 
 ### La patchera
 

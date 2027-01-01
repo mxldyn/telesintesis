@@ -33,6 +33,7 @@ pub(crate) enum Clip {
 struct UndoSnap {
     patterns: Vec<Arc<Pattern>>,
     mutes: [bool; TRACKS],
+    channels: Channels,
 }
 
 pub struct TelefemmeUi {
@@ -41,6 +42,8 @@ pub struct TelefemmeUi {
     pub(crate) shared: Arc<Shared>,
     pub(crate) patterns: Vec<Arc<Pattern>>,
     pub(crate) mutes: [bool; TRACKS],
+    /// El canal MIDI que toca cada pista, en todos los patterns (0 = ninguno).
+    pub(crate) channels: Channels,
     pub(crate) track: usize,
     /// El pattern a la vista: el que suena.
     pattern: usize,
@@ -85,6 +88,7 @@ impl TelefemmeUi {
             shared,
             patterns: presets::blank_patterns(),
             mutes: [false; TRACKS],
+            channels: default_channels(),
             track: 0,
             pattern: 0,
             seen: 0,
@@ -290,6 +294,12 @@ impl TelefemmeUi {
         self.send(Cmd::Mute { track, on });
     }
 
+    /// El canal MIDI que toca una pista: de 1 a 16, o 0 para ninguno.
+    pub fn set_channel(&mut self, track: usize, channel: i32) {
+        self.channels[track] = channel.clamp(0, CHANNELS as i32) as u8;
+        self.send(Cmd::Channel { track, channel: self.channels[track] });
+    }
+
     /// Pone una sola nota en un paso.
     pub fn set_note(&mut self, track: usize, step: usize, note: u8) {
         self.edit_trig(track, step, |t| {
@@ -409,7 +419,6 @@ impl TelefemmeUi {
             self.hold = false;
             self.gui.chosen.clear();
             self.show_notes();
-            self.send(Cmd::Focus(self.track));
         }
     }
 
@@ -820,12 +829,12 @@ impl MachineUi for TelefemmeUi {
     }
 
     fn undo_snapshot(&self) -> Option<Box<dyn std::any::Any>> {
-        Some(Box::new(UndoSnap { patterns: self.patterns.clone(), mutes: self.mutes }))
+        Some(Box::new(UndoSnap { patterns: self.patterns.clone(), mutes: self.mutes, channels: self.channels }))
     }
 
     fn undo_changed(&self, snapshot: &dyn std::any::Any) -> bool {
         let Some(s) = snapshot.downcast_ref::<UndoSnap>() else { return false };
-        self.mutes != s.mutes || self.patterns.iter().zip(&s.patterns).any(|(a, b)| !Arc::ptr_eq(a, b))
+        self.mutes != s.mutes || self.channels != s.channels || self.patterns.iter().zip(&s.patterns).any(|(a, b)| !Arc::ptr_eq(a, b))
     }
 
     fn undo_cost(&self, snapshot: &dyn std::any::Any) -> usize {
@@ -846,11 +855,14 @@ impl MachineUi for TelefemmeUi {
             if self.mutes[t] != s.mutes[t] {
                 self.set_mute(t, s.mutes[t]);
             }
+            if self.channels[t] != s.channels[t] {
+                self.set_channel(t, s.channels[t] as i32);
+            }
         }
     }
 
     fn save(&self, _base_dir: &Path) -> toml::Table {
-        toml::Table::try_from(file::to_file(&self.patterns, self.pattern, &self.mutes)).unwrap_or_default()
+        toml::Table::try_from(file::to_file(&self.patterns, self.pattern, &self.mutes, &self.channels)).unwrap_or_default()
     }
 
     fn load(&mut self, table: &toml::Table, _base_dir: &Path) -> Result<(), String> {
@@ -871,6 +883,9 @@ impl MachineUi for TelefemmeUi {
         }
         for (t, on) in loaded.mutes.into_iter().enumerate() {
             self.set_mute(t, on);
+        }
+        for (t, channel) in loaded.channels.into_iter().enumerate() {
+            self.set_channel(t, channel as i32);
         }
         self.select_pattern(current.min(PATTERNS - 1));
         if !loaded.warnings.is_empty() {

@@ -412,7 +412,7 @@ goes out through the CUE output: the physical pair and the level are chosen in t
 | `1`…`0`, and with `⇪` also `q w r t y i o` · `,` `.` | play notes (white and black keys) · octave |
 | `⌥⇧←` `⌥⇧→` | shifts the track's trigs by one step |
 | `⌘C` `⌘V` | copies and pastes the step, the chosen notes in the roll or, in PATTERNS, the pattern |
-| `i` in PATTERNS | import from a Digitone (see **Digitone: import projects and sounds**) |
+| `i` | import from a Digitone (see **Digitone: import projects and sounds**) |
 
 With the mouse: a click on a step adds or removes it and dragging paints; `⌘`-click only selects it; `⌥`-click auditions it;
 `Shift`-click adds a lock trig. Knobs are dragged (with `⌘`, finely), turn with the wheel, and a double click takes them back to
@@ -434,7 +434,7 @@ their factory value (or removes the lock). The points of the envelopes, the filt
 - **Presets**: 26 from the factory. Your own are saved in `~/.telesintesis/telefemme.presets` and are there in every project.
 - **On the thumbnail**: the knobs show the chosen page (TRIG SYN FLTR AMP FX MOD; another click on the same one goes to its next
   sheet) and the sixteen keys are the steps, or whatever PRESET, MUTE, KEYS, TRK, PTN and BANK choose. On the keyboard,
-  `a`…`k` and `z`…`,` are those sixteen, and `1`–`8` mute. On the `ratio b` knob, up and down move B1 and
+  `a`…`k` and `z`…`,` are those sixteen, and `1`–`8` mute. On the `b1/b2` knob, up and down move B1 and
   sideways, B2.
 
 Projects made with the previous telefemme open and are converted; the sound may change slightly.

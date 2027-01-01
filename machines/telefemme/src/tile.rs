@@ -13,7 +13,12 @@ use tele_gfx::widgets::{Rect, small_c, small_w};
 use tele_gfx::{Canvas, MouseEvent, MouseKind};
 use tele_ui::HostView;
 
-pub const TILE_SIZE: (i32, i32) = (712, 344);
+/// La proporción del frente de un Digitone (215 × 176 mm), con el alto de la
+/// miniatura de teletrack y el ancho de las chicas.
+pub const TILE_SIZE: (i32, i32) = (376, 304);
+
+/// Las letras que entran en una de las dieciséis teclas.
+const KEY_CHARS: usize = 5;
 
 /// Las teclas del teclado que hacen de las dieciséis, en dos filas.
 const KEYS: [char; 16] = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ','];
@@ -119,22 +124,28 @@ impl TelefemmeUi {
         self.gui.page = self.gui.page.min(self.length(self.track).div_ceil(PAGE) - 1);
         self.step = self.step.min(self.length(self.track) - 1);
 
-        let (x, y) = (b.x + 10, b.y + 10);
+        let (x, y) = (b.x + 7, b.y + 6);
         // Izquierda: el nivel de la pista y qué son las teclas.
         let level = self.tr().level;
-        skin::knob(c, x + 34, y + 28, 19, level as f32 / 127.0, pink(), tok::ink());
-        small_c(c, x + 34, y - 6, &format!("t{} level", self.track + 1), tok::label_dim());
-        small_c(c, x + 34, y + 49, &level.to_string(), tok::ink());
-        self.zone(Rect { x: x + 8, y: y - 6, w: 52, h: 68 }, Hit::Level(self.track, Rect { x: x + 8, y, w: 0, h: 0 }));
-        for (i, (label, mode)) in [("preset", Mode::Preset), ("mute", Mode::Mute), ("keys", Mode::Keys), ("trk", Mode::Trk), ("ptn", Mode::Ptn), ("bank", Mode::Bank)].into_iter().enumerate() {
-            let gap = if i >= 2 { 36 } else { 0 };
-            self.tile_button(c, Rect { x, y: y + 78 + i as i32 * 28 + gap, w: 68, h: 26 }, label, self.gui.tile.mode == mode, TileHit::Mode(mode));
+        skin::knob(c, x + 21, y + 28, 14, level as f32 / 127.0, pink(), tok::ink());
+        small_c(c, x + 21, y, &format!("t{} lev", self.track + 1), tok::label_dim());
+        small_c(c, x + 21, y + 44, &level.to_string(), tok::ink());
+        self.zone(Rect { x, y, w: 42, h: 58 }, Hit::Level(self.track, Rect { x, y, w: 0, h: 0 }));
+        for (label, mode, dy, h) in [
+            ("preset", Mode::Preset, 90, 24),
+            ("mute", Mode::Mute, 118, 24),
+            ("keys", Mode::Keys, 148, 28),
+            ("trk", Mode::Trk, 180, 28),
+            ("ptn", Mode::Ptn, 212, 28),
+            ("bank", Mode::Bank, 244, 26),
+        ] {
+            self.tile_button(c, Rect { x, y: y + dy, w: 42, h }, label, self.gui.tile.mode == mode, TileHit::Mode(mode));
         }
 
-        let sx = x + 82;
-        self.draw_tile_screen(c, Rect { x: sx, y: y - 2, w: 262, h: 136 });
+        let sx = x + 47;
+        self.draw_tile_screen(c, Rect { x: sx, y, w: 150, h: 112 });
         // El transporte de la secuencia.
-        let ty = y + 146;
+        let (ty, th) = (y + 118, 24);
         for (i, (kind, on, color, hit)) in [
             (Transport::Rec, self.rec, tok::alert(), Hit::Rec),
             (Transport::Play, self.run, tok::go(), Hit::Tile(TileHit::Run(true))),
@@ -143,73 +154,85 @@ impl TelefemmeUi {
         .into_iter()
         .enumerate()
         {
-            let r = Rect { x: sx + i as i32 * 48, y: ty, w: 44, h: 26 };
+            let r = Rect { x: sx + i as i32 * 25, y: ty, w: 24, h: th };
             let dy = skin::key(c, r, on);
-            skin::transport(c, r.cx(), r.y + 13 + dy, kind, if on { color } else { tok::label_dim() });
+            skin::transport(c, r.cx(), r.y + th / 2 + dy, kind, if on { color } else { tok::label_dim() });
             self.zone(r, hit);
         }
-        for (dx, w, label, hit) in [(156, 30, "<", Hit::PatternStep(-1)), (188, 42, "retrig", Hit::Tile(TileHit::Restart)), (232, 30, ">", Hit::PatternStep(1))] {
-            let r = Rect { x: sx + dx, y: ty, w, h: 26 };
+        for (dx, w, label, hit) in [(77, 15, "<", Hit::PatternStep(-1)), (93, 41, "retrig", Hit::Tile(TileHit::Restart)), (135, 15, ">", Hit::PatternStep(1))] {
+            let r = Rect { x: sx + dx, y: ty, w, h: th };
             skin::key(c, r, false);
-            small_c(c, r.cx(), r.y + 7, label, tok::label());
+            small_c(c, r.cx(), r.y + 6, label, tok::label());
             self.zone(r, hit);
         }
 
         // Las ocho perillas.
-        let kx = sx + 286;
+        let kx = sx + 154;
         for (i, p) in self.tile_params().into_iter().enumerate() {
-            let (cx, cy) = (kx + 36 + (i as i32 % 4) * 77, y + 28 + (i as i32 / 4) * 72);
+            let (cx, cy) = (kx + 20 + (i as i32 % 4) * 40, y + 28 + (i as i32 / 4) * 58);
             match p {
                 Some(Param::RatB1) if self.gui.tile.page() == 1 => {
-                    let (b1, b2) = (self.value(Param::RatB1), self.value(Param::RatB2));
-                    self.knob(c, Param::RatB1, cx, cy, 18, "ratio b", pink());
-                    let both = format!("{}/{}", Param::RatB1.show(b1), Param::RatB2.show(b2));
-                    c.rect(cx - 36, cy + 20, 72, 13, tok::panel());
-                    small_c(c, cx, cy + 20, &both, if self.locked(Param::RatB1) || self.locked(Param::RatB2) { pink() } else { tok::ink() });
-                    self.zone(Rect { x: cx - 24, y: cy - 32, w: 48, h: 66 }, Hit::Tile(TileHit::RatioB));
+                    // Las dos relaciones en una perilla, sin los ceros que sobran.
+                    let short = |p: Param| {
+                        let s = p.show(self.value(p));
+                        s.trim_end_matches('0').trim_end_matches('.').trim_start_matches('0').to_string()
+                    };
+                    let both = format!("{}/{}", short(Param::RatB1), short(Param::RatB2));
+                    let locked = self.locked(Param::RatB2);
+                    self.knob_with(c, Param::RatB1, cx, cy, 14, "b1/b2", pink(), &both);
+                    if locked && !self.locked(Param::RatB1) {
+                        small_c(c, cx, cy + 16, &both, pink());
+                    }
+                    self.zone(Rect { x: cx - 20, y: cy - 28, w: 40, h: 58 }, Hit::Tile(TileHit::RatioB));
                 }
-                Some(p) => self.knob(c, p, cx, cy, 18, p.label(), pink()),
-                None => skin::knob(c, cx, cy, 18, 0.0, tok::edge(), tok::off()),
+                Some(p) => {
+                    // Una sola palabra, y de un destino, sólo su nombre: no
+                    // hay lugar para más.
+                    let label = p.label().split(' ').next().unwrap_or_default();
+                    // La fuente chica no tiene la raya.
+                    let v = p.show(self.value(p)).replace('—', "-");
+                    let short = if matches!(p.kind(), Kind::Dest) { v.rsplit(" · ").next().unwrap_or_default().split(' ').next().unwrap_or_default() } else { &v };
+                    self.knob_with(c, p, cx, cy, 14, label, pink(), short);
+                }
+                None => skin::knob(c, cx, cy, 14, 0.0, tok::edge(), tok::off()),
             }
         }
         for (i, name) in PAGES.into_iter().enumerate() {
-            self.tile_button(c, Rect { x: kx + i as i32 * 52, y: ty, w: 49, h: 26 }, name, self.gui.tile.page() == i, TileHit::Page(i));
+            self.tile_button(c, Rect { x: kx + i as i32 * 27, y: ty, w: 26, h: th }, name, self.gui.tile.page() == i, TileHit::Page(i));
         }
 
+        let ky = y + 148;
         for i in 0..16 {
-            let r = Rect { x: sx + (i as i32 % 8) * 56, y: y + 190 + (i as i32 / 8) * 56, w: 52, h: 52 };
+            let r = Rect { x: sx + (i as i32 % 8) * 33, y: ky + (i as i32 / 8) * 62, w: 32, h: 60 };
             self.draw_tile_key(c, r, i);
         }
 
         // A la derecha de las teclas: las páginas y lo que las acompaña.
-        let (px, ky) = (sx + 462, y + 190);
+        let px = sx + 269;
         let mode = self.gui.tile.mode;
         let pages = self.length(self.track).div_ceil(PAGE);
         let caption = match mode {
             Mode::Keys => format!("oct {}", self.octave),
             Mode::Preset => format!("{}:{}", self.gui.tile.presets + 1, self.preset_names().len().div_ceil(16)),
-            _ => format!("page {}:{pages}", self.gui.page + 1),
+            _ => format!("{}:{pages}", self.gui.page + 1),
         };
-        small_c(c, px + 36, ky, &caption, tok::label_dim());
+        small_c(c, px + 23, ky, &caption, tok::label_dim());
         let head = self.pos(self.track).map(|p| p as usize / PAGE);
         for i in 0..MAX_PAGES {
             let color = if head == Some(i) { tok::go() } else if i == self.gui.page { pink() } else if i < pages { tok::off() } else { tok::groove() };
-            let r = Rect { x: px + 1 + (i as i32 % 4) * 19, y: ky + 17 + (i as i32 / 4) * 10, w: 13, h: 5 };
+            let r = Rect { x: px + 1 + (i as i32 % 4) * 12, y: ky + 16 + (i as i32 / 4) * 9, w: 9, h: 5 };
             skin::led(c, r, Some(color));
             if i < pages {
-                self.zone(Rect { x: r.x - 2, y: r.y - 2, w: 18, h: 9 }, Hit::Page(i));
+                self.zone(Rect { x: r.x - 1, y: r.y - 2, w: 11, h: 9 }, Hit::Page(i));
             }
         }
-        self.tile_button(c, Rect { x: px, y: ky + 42, w: 74, h: 28 }, "page", false, TileHit::NextPage);
-        self.tile_button(c, Rect { x: px, y: ky + 76, w: 35, h: 30 }, "-", false, TileHit::Turn(-1));
-        self.tile_button(c, Rect { x: px + 39, y: ky + 76, w: 35, h: 30 }, "+", false, TileHit::Turn(1));
-        let r = Rect { x: px + 84, y: ky + 42, w: 58, h: 28 };
+        self.tile_button(c, Rect { x: px, y: ky + 36, w: 46, h: 24 }, "page", false, TileHit::NextPage);
+        self.tile_button(c, Rect { x: px, y: ky + 64, w: 22, h: 26 }, "-", false, TileHit::Turn(-1));
+        self.tile_button(c, Rect { x: px + 24, y: ky + 64, w: 22, h: 26 }, "+", false, TileHit::Turn(1));
+        let r = Rect { x: px, y: ky + 94, w: 46, h: 28 };
         let dy = skin::key(c, r, self.fill);
         small_c(c, r.cx(), r.y + 8 + dy, "fill", if self.fill { tok::lit() } else { tok::label() });
         self.zone(r, Hit::Fill);
-        let voices = self.shared.voices.load(std::sync::atomic::Ordering::Relaxed);
-        small_c(c, r.cx(), ky + 80, tele_ui::i18n::t("tf.voices"), tok::label_dim());
-        small_c(c, r.cx(), ky + 94, &format!("{voices}/{VOICES}"), tok::ink());
     }
 
     fn tile_button(&mut self, c: &mut Canvas, r: Rect, label: &str, on: bool, hit: TileHit) {
@@ -249,7 +272,7 @@ impl TelefemmeUi {
             }
             Mode::Trk | Mode::Mute => {
                 let t = Arc::clone(&self.pat().tracks[i]);
-                note = t.name.as_str().chars().take(7).collect();
+                note = t.name.as_str().chars().take(KEY_CHARS).collect();
                 let on = if mode == Mode::Trk { i == self.track } else { !self.mutes[i] };
                 head = mode == Mode::Trk && self.track_sounding(i);
                 state = if on { Pad::Lit } else if t.is_silent() { Pad::Off } else { Pad::Dim };
@@ -257,7 +280,7 @@ impl TelefemmeUi {
             Mode::Ptn => {
                 let p = self.pattern_index() / BANK * BANK + i;
                 title = pattern_name(p);
-                note = self.patterns[p].name.as_str().chars().take(7).collect();
+                note = self.patterns[p].name.as_str().chars().take(KEY_CHARS).collect();
                 let on = p == self.pattern_index() || self.queued() == Some(p) && self.gui_blink();
                 state = if on { Pad::Lit } else if self.patterns[p].is_empty() { Pad::Off } else { Pad::Dim };
             }
@@ -273,8 +296,8 @@ impl TelefemmeUi {
                         state = if name == self.tr().name.as_str() { Pad::Lit } else { Pad::Dim };
                         // El nombre en dos renglones, cortado en su espacio.
                         let (a, b) = name.split_once(' ').unwrap_or((name, ""));
-                        title = a.to_lowercase().chars().take(7).collect();
-                        note = b.to_lowercase().chars().take(7).collect();
+                        title = a.to_lowercase().chars().take(KEY_CHARS).collect();
+                        note = b.to_lowercase().chars().take(KEY_CHARS).collect();
                     }
                     None => state = Pad::Dead,
                 }
@@ -287,8 +310,8 @@ impl TelefemmeUi {
         if mode == Mode::Grid && i.is_multiple_of(4) {
             skin::pad_mark(c, r, state, ink);
         }
-        small_c(c, r.cx(), r.y + 11, &title, ink);
-        small_c(c, r.cx(), r.y + 29, &note, ink);
+        small_c(c, r.cx(), r.y + 14, &title, ink);
+        small_c(c, r.cx(), r.y + 34, &note, ink);
         if mode == Mode::Grid && self.step == self.gui.page * PAGE + i && self.hold {
             skin::round_frame(c, Rect { x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 }, 4, hue::sun());
         }
@@ -303,21 +326,22 @@ impl TelefemmeUi {
         let ink = skin::over(pink());
         let page = self.gui.tile.page();
         let sheet = self.gui.tile.sheet[page];
-        c.text_small(bar.x + 6, bar.y + 3, &pattern_name(self.pattern_index()), ink);
-        c.text_small(bar.x + 34, bar.y + 3, &format!("{} {}/{}", PAGES[page], sheet + 1, self.sheets(page)), ink);
-        let name = format!("t{} {}", self.track + 1, self.tr().name.as_str().to_lowercase());
-        c.text_small(bar.x + bar.w - 6 - small_w(&name), bar.y + 3, &name, ink);
-        let inner = Rect { x: s.x + 10, y: s.y + 28, w: s.w - 20, h: 66 };
+        c.text_small(bar.x + 4, bar.y + 3, &pattern_name(self.pattern_index()), ink);
+        c.text_small(bar.x + 27, bar.y + 3, &format!("{} {}/{}", PAGES[page], sheet + 1, self.sheets(page)), ink);
+        // El nombre, hasta donde entra.
+        let name: String = format!("t{} {}", self.track + 1, self.tr().name.as_str().to_lowercase()).chars().take(12).collect();
+        c.text_small(bar.x + bar.w - 4 - small_w(&name), bar.y + 3, &name, ink);
+        let inner = Rect { x: s.x + 8, y: s.y + 26, w: s.w - 16, h: 62 };
         match (page, sheet) {
             (1, 0) => {
                 let algo = self.value(Param::Algo) as usize;
-                algo_diagram(c, s.x + 16, s.y + 28, algo, 17, (27, 23), None);
-                self.draw_wave(c, Rect { x: s.x + 118, y: s.y + 32, w: 132, h: 60 });
+                algo_diagram(c, s.x + 12, s.y + 22, algo, 15, (23, 16), None);
+                self.draw_wave(c, Rect { x: s.x + 98, y: s.y + 34, w: 44, h: 44 });
             }
             (1, 1) => {
-                let w = inner.w / 2 - 6;
+                let w = inner.w / 2 - 4;
                 for (i, e) in [[Param::AtkA, Param::DecA, Param::EndA, Param::LevA], [Param::AtkB, Param::DecB, Param::EndB, Param::LevB]].into_iter().enumerate() {
-                    let r = Rect { x: inner.x + i as i32 * (w + 12), w, ..inner };
+                    let r = Rect { x: inner.x + i as i32 * (w + 8), w, ..inner };
                     self.draw_env(c, r, crate::draw::EnvShape { attack: e[0], decay: e[1], end: e[2], release: None, peak: Some(e[3]) });
                 }
             }
@@ -331,8 +355,8 @@ impl TelefemmeUi {
                     let Some(p) = p else { continue };
                     let x = inner.x + i as i32 * inner.w / 8;
                     let h = inner.h * self.value(p) as i32 / p.max() as i32;
-                    c.rect(x, inner.y, inner.w / 8 - 6, inner.h, tok::groove());
-                    c.rect(x, inner.y + inner.h - h, inner.w / 8 - 6, h, pink());
+                    c.rect(x, inner.y, inner.w / 8 - 4, inner.h, tok::groove());
+                    c.rect(x, inner.y + inner.h - h, inner.w / 8 - 4, h, pink());
                 }
             }
         }
@@ -343,8 +367,13 @@ impl TelefemmeUi {
         } else {
             self.gui.param.map_or(String::new(), |p| format!("{}  {}", p.full_label(), p.show(self.value(p))))
         };
-        let line: String = line.chars().take(40).collect();
-        c.text_small(s.x + 10, s.y + s.h - 20, &line, tok::label());
+        let voices = self.shared.voices.load(std::sync::atomic::Ordering::Relaxed);
+        if line.is_empty() && voices > 0 {
+            let line = format!("{} {voices}/{VOICES}", tele_ui::i18n::t("tf.voices"));
+            c.text_small(s.x + 8, s.y + s.h - 13, &line, tok::label_dim());
+        }
+        let line: String = line.chars().take(22).collect();
+        c.text_small(s.x + 8, s.y + s.h - 13, &line, tok::label());
     }
 
     // ---------- ratón y teclas ----------

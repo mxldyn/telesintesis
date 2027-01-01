@@ -28,5 +28,5 @@ five-pin ones are MIDI.
   new cable in the same input (or in the same mixer output) replaces the saved one.
 - **MIDI**: each machine has `IN`, `OUT` and `THRU`. `OUT` is what the machine plays; `THRU` repeats what
   arrives at its `IN` (this is how devices are chained). An external machine shows the `MIDI IN` and the `MIDI OUT` of its
-  ports. They are the same routes as in each machine's MIDI menu. A machine cannot be plugged into itself.
+  ports. They are the same routes as in each machine's MIDI menu, which lists the other machines and the ports, and can also plug and unplug them (those of a `THRU` and of the clock show there when they are plugged). A machine cannot be plugged into itself.
 - With the mouse over a jack, the bottom line says where it goes, and its cables stay lit above the rest.
