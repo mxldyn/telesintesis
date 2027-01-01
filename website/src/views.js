@@ -24,11 +24,14 @@ function asset(path) {
 
 const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+/** El repositorio público. */
+const REPO = 'https://github.com/mxldyn/telesintesis'
+
 const TEXT = {
   es: {
     other: 'English',
     otherLang: 'en',
-    nav: ['Inicio', 'Guía', 'Tutoriales', 'Referencia', 'El proyecto'],
+    nav: ['Inicio', 'Guía', 'Tutoriales', 'Referencia', 'El proyecto', 'Colaborar'],
     title: 'telesintesis · máquinas musicales en Rust',
     description: 'telesintesis: una suite de máquinas musicales (sampler, secuenciador, mixer y patchera) con alma de hardware.',
     skip: 'Saltar al contenido',
@@ -70,7 +73,7 @@ const TEXT = {
   en: {
     other: 'Español',
     otherLang: 'es',
-    nav: ['Home', 'Guide', 'Tutorials', 'Reference', 'The project'],
+    nav: ['Home', 'Guide', 'Tutorials', 'Reference', 'The project', 'Contribute'],
     title: 'telesintesis · music machines in Rust',
     description: 'telesintesis: a suite of music machines (sampler, sequencer, mixer and patch bay) with the soul of hardware.',
     skip: 'Skip to content',
@@ -113,7 +116,7 @@ const TEXT = {
 
 function layout({ site, alt, title, description, path, body, wide = false }) {
   const t = TEXT[site.lang]
-  const nav = [site.home, site.docs, site.tutorials, site.reference, site.about]
+  const nav = [site.home, site.docs, site.tutorials, site.reference, site.about, site.contribute]
   const current = (href) => (href === site.home ? path === site.home : path === href || path.startsWith(`${href}/`))
   const links = nav.map((href, i) => `<a href="${href}"${current(href) ? ' aria-current="page"' : ''}>${t.nav[i]}</a>`).join('')
   const full = title ? `${title} · telesintesis` : t.title
@@ -151,7 +154,7 @@ ${body}
     <p>${t.tagline}</p>
   </div>
   <nav aria-label="${t.footNav}">
-    <a href="${site.docs}">${t.nav[1]}</a><a href="${site.tutorials}">${t.nav[2]}</a><a href="${site.reference}">${t.nav[3]}</a><a href="${site.download}">${t.download}</a><a href="${site.about}">${t.nav[4]}</a>
+    <a href="${site.docs}">${t.nav[1]}</a><a href="${site.tutorials}">${t.nav[2]}</a><a href="${site.reference}">${t.nav[3]}</a><a href="${site.download}">${t.download}</a><a href="${site.about}">${t.nav[4]}</a><a href="${site.contribute}">${t.nav[5]}</a><a href="${REPO}">GitHub</a>
   </nav>
   <p class="credits">${t.credits('<a href="https://github.com/fcambus/spleen">Spleen</a>')}</p>
 </footer>
@@ -205,6 +208,10 @@ const HOME = {
     learnSub: 'Cinco tutoriales cortos, con video y capturas de cada paso.',
     guide: 'La guía',
     guideSub: 'Cada parte del programa, explicada de a una.',
+    join: 'Hacelo con nosotros',
+    joinSub: 'telesintesis es software libre. Buscamos gente que quiera terminar las versiones de Linux y Windows, agregar máquinas y efectos, o probarlo y contar qué falla.',
+    joinCta: 'Cómo colaborar',
+    joinRepo: 'Ver el código en GitHub',
   },
   en: {
     eyebrow: 'sampler · sequencer · mixer · patch bay',
@@ -239,6 +246,10 @@ const HOME = {
     learnSub: 'Five short tutorials, with video and a screenshot of every step.',
     guide: 'The guide',
     guideSub: 'Every part of the program, explained one at a time.',
+    join: 'Build it with us',
+    joinSub: 'telesintesis is free software. We are looking for people to finish the Linux and Windows versions, add machines and effects, or try it and tell us what breaks.',
+    joinCta: 'How to contribute',
+    joinRepo: 'See the code on GitHub',
   },
 }
 
@@ -301,6 +312,12 @@ export function home({ site, alt, docs, tutorials, download }) {
   <ul class="index">
     ${docs.map((d) => `<li><a href="${d.url}"><strong>${esc(d.title)}</strong><span>${esc(d.summary)}</span></a></li>`).join('')}
   </ul>
+</section>
+
+<section class="band">
+  <h2>${h.join}</h2>
+  <p class="sub">${h.joinSub}</p>
+  <p class="actions"><a class="cta" href="${site.contribute}">${h.joinCta}</a> <a class="ghost" href="${REPO}">${h.joinRepo}</a></p>
 </section>`
   return layout({ site, alt, path: site.home, body, wide: true })
 }
@@ -422,7 +439,7 @@ const DOWNLOAD = {
     <li>Opcional: controladores y aparatos MIDI, un APC40 mkII, tus plugins VST2 y VST3.</li>
   </ul>
   <h2 id="otros">Otros sistemas</h2>
-  <p>telesintesis está escrito en Rust y se compila en Linux y Windows desde el código, pero por ahora sólo se publica el binario de macOS.</p>
+  <p>Por ahora sólo se publica el binario de macOS. En Linux se compila desde el código, pero casi no se usó, y en Windows está sin probar. Si querés ayudar a terminarlos, mirá <a href="${site.contribute}">cómo colaborar</a>.</p>
   <h2 id="y-ahora">¿Y ahora?</h2>
   <p>Seguí con <a href="${site.docs}/primeros-pasos">los primeros pasos</a> o andá directo al primer tutorial: <a href="${site.tutorials}/crear-un-teletrack">crear un teletrack</a>.</p>`,
   en: (site, file) => `
@@ -456,7 +473,7 @@ const DOWNLOAD = {
     <li>Optional: MIDI controllers and gear, an APC40 mkII, your VST2 and VST3 plugins.</li>
   </ul>
   <h2 id="other-systems">Other systems</h2>
-  <p>telesintesis is written in Rust and builds on Linux and Windows from source, but for now only the macOS binary is published.</p>
+  <p>For now only the macOS binary is published. On Linux it builds from source but has barely been used, and Windows is untested. If you want to help finish them, see <a href="${site.contribute}">how to contribute</a>.</p>
   <h2 id="what-next">What next?</h2>
   <p>Continue with <a href="${site.docs}/getting-started">getting started</a> or go straight to the first tutorial: <a href="${site.tutorials}/create-a-teletrack">create a teletrack</a>.</p>`,
 }

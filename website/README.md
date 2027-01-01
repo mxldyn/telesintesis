@@ -34,8 +34,8 @@ títulos `##`. Lo que se documenta ahí aparece en el sitio.
 
 ## Dos idiomas
 
-El sitio está en inglés, que es el idioma por defecto (`/`, `/docs`, `/tutorials`, `/reference`, `/about`, `/download`),
-y en español (`/es`, `/es/docs`, `/es/tutoriales`, `/es/referencia`, `/es/acerca`, `/es/descargar`). Lo inglés vive en
+El sitio está en inglés, que es el idioma por defecto (`/`, `/docs`, `/tutorials`, `/reference`, `/about`, `/contribute`, `/download`),
+y en español (`/es`, `/es/docs`, `/es/tutoriales`, `/es/referencia`, `/es/acerca`, `/es/colaborar`, `/es/descargar`). Lo inglés vive en
 `content/en/` (`docs/`, `tutorials/`, `pages/`, `reference/`) y sus capturas en `public/img/shots/en/`.
 
 - Una página y su traducción se emparejan por **el número del archivo** (`04-patchera.md` ↔ `04-patch-bay.md`):

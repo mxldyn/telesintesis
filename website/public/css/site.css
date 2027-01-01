@@ -68,7 +68,7 @@ h3 { font-size: 1.15rem; margin: 2em 0 0.4em; }
 .brand:hover { color: #fff; }
 .lamp { width: 14px; height: 4px; background: var(--lit); border-radius: 1px; }
 .top nav { display: flex; gap: 0.25rem; margin-left: 0.5rem; flex: 1; }
-.top nav a { color: var(--dim); text-decoration: none; padding: 0.35rem 0.7rem; border-radius: 4px; }
+.top nav a { white-space: nowrap; color: var(--dim); text-decoration: none; padding: 0.35rem 0.7rem; border-radius: 4px; }
 .top nav a:hover { color: var(--ink); background: var(--panel); }
 .top nav a[aria-current] { color: var(--lit); background: var(--cur); }
 .menu { display: none; }
@@ -260,6 +260,14 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(3px); 
 
 /* —— pantallas más chicas —— */
 
+/* Los seis enlaces de la barra no entran: pasan al botón «menú». */
+@media (max-width: 1260px) {
+  .top { flex-wrap: wrap; gap: 0.6rem; }
+  .menu { display: block; margin-left: auto; }
+  .top nav { display: none; order: 9; flex-basis: 100%; flex-direction: column; margin: 0; }
+  .top nav.open { display: flex; }
+}
+
 @media (max-width: 1180px) {
   .doc { grid-template-columns: 14rem minmax(0, 1fr); }
   .toc { display: none; }
@@ -271,10 +279,6 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(3px); 
   .doc { grid-template-columns: 1fr; }
   .side { position: static; max-height: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--edge); }
   .side p { margin-top: 0.8rem; }
-  .top { flex-wrap: wrap; gap: 0.6rem; }
-  .menu { display: block; margin-left: auto; }
-  .top nav { display: none; order: 9; flex-basis: 100%; flex-direction: column; margin: 0; }
-  .top nav.open { display: flex; }
   .search-open { min-width: 0; }
   .search-open span { display: none; }
   .foot { grid-template-columns: 1fr; }

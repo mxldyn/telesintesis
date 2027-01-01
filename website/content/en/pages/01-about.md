@@ -31,7 +31,7 @@ telesintesis wants to keep the best of both worlds:
 
 **It looks like what it is.** A graphite panel, big keys, lit displays and cables that hang. What you can do is in plain sight, and nearly everything has its key.
 
-**Written in Rust.** For safety in the real-time code, and because the same program builds for macOS, Linux and Windows.
+**Written in Rust.** For safety in the real-time code, and because the same code can be taken to macOS, Linux and Windows.
 
 **It gets along with what you already have.** It reads and writes Octatrack projects, loads VST2 and VST3 plugins, speaks MIDI clock and Ableton Link, and uses an APC40 mkII as a control surface.
 

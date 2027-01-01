@@ -31,7 +31,7 @@ telesintesis quiere quedarse con lo mejor de los dos mundos:
 
 **Se ve como lo que es.** Un panel gris grafito, teclas grandes, pantallas encendidas y cables que cuelgan. Lo que se puede hacer está a la vista, y casi todo tiene su tecla.
 
-**Escrito en Rust.** Por la seguridad en el código de tiempo real y porque el mismo programa se compila para macOS, Linux y Windows.
+**Escrito en Rust.** Por la seguridad en el código de tiempo real y porque el mismo código se puede llevar a macOS, Linux y Windows.
 
 **Convive con lo que ya tenés.** Lee y escribe proyectos del Octatrack, carga plugins VST2 y VST3, habla MIDI clock y Ableton Link, y usa un APC40 mkII como superficie de control.
 

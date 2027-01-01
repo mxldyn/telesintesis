@@ -161,8 +161,8 @@ function reference() {
 
 /** Dónde vive cada cosa en cada idioma. */
 export const SITES = {
-  en: { lang: 'en', home: '/', docs: '/docs', tutorials: '/tutorials', reference: '/reference', download: '/download', about: '/about', search: '/search.json', shots: '/img/shots/en', video: '/video/en', pages: '', dirs: { docs: 'en/docs', tutorials: 'en/tutorials', pages: 'en/pages', reference: 'en/reference' } },
-  es: { lang: 'es', home: '/es', docs: '/es/docs', tutorials: '/es/tutoriales', reference: '/es/referencia', download: '/es/descargar', about: '/es/acerca', search: '/es/buscar.json', shots: '/img/shots', video: '/video', pages: '/es', dirs: { docs: 'docs', tutorials: 'tutoriales', pages: 'paginas' } },
+  en: { lang: 'en', home: '/', docs: '/docs', tutorials: '/tutorials', reference: '/reference', download: '/download', about: '/about', contribute: '/contribute', search: '/search.json', shots: '/img/shots/en', video: '/video/en', pages: '', dirs: { docs: 'en/docs', tutorials: 'en/tutorials', pages: 'en/pages', reference: 'en/reference' } },
+  es: { lang: 'es', home: '/es', docs: '/es/docs', tutorials: '/es/tutoriales', reference: '/es/referencia', download: '/es/descargar', about: '/es/acerca', contribute: '/es/colaborar', search: '/es/buscar.json', shots: '/img/shots', video: '/video', pages: '/es', dirs: { docs: 'docs', tutorials: 'tutoriales', pages: 'paginas' } },
 }
 
 export function load(lang = 'en') {
