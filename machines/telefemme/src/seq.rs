@@ -816,7 +816,8 @@ impl TelefemmeUi {
         skin::panel(c, a);
         let id = self.gui.cursor;
         c.text(a.x + 8, a.y + 6, &format!("patterns · {}", pattern_name(id)), tok::ink());
-        self.chip(c, a.x + 140, a.y + 5, t("tf.rename"), false, Hit::Rename);
+        let x = self.chip(c, a.x + 140, a.y + 5, t("tf.rename"), false, Hit::Rename);
+        self.chip(c, x + 6, a.y + 5, t("tf.dn.import"), false, Hit::Import);
         let (rows, cols) = ((PATTERNS / BANK) as i32, BANK as i32);
         let g = Rect { x: a.x + 30, y: a.y + 32, w: a.w - 38, h: a.h - 40 };
         let blink = self.gui_blink();

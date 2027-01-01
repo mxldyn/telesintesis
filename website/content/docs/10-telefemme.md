@@ -72,6 +72,18 @@ Elegí una escala y prendé **sólo la escala** para que no haya notas equivocad
 
 Con **por pista**, cada pista tiene su largo y su velocidad.
 
+## Traer lo de un Digitone
+
+Si tenés un Digitone o un Digitone II, podés traer sus proyectos y sus sonidos:
+
+1. Guardalos en la computadora con Elektron Transfer, o como un volcado SysEx.
+2. En los patterns, apretá `i`, o soltá el archivo sobre el detalle de telefemme.
+3. A la derecha ves qué trae. Con `p` entran los patterns; con `s`, los sonidos quedan entre tus presets; y un clic en un sonido lo pone en la pista elegida.
+
+Abrir el archivo no cambia nada, y si traer los patterns pisa los tuyos, antes pregunta.
+
+Abajo ves lo que no pasa, como el arpegiador o las pistas MIDI. El sonido se acerca, pero no es idéntico: es otro motor. El detalle está en la [referencia](/es/referencia/digitone-importar-proyectos-y-sonidos-telefemme).
+
 ## Con MIDI y con el APC40
 
 - Un teclado en el canal 11 toca la pista elegida. Ver [MIDI](/es/docs/midi).

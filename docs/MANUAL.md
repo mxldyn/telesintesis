@@ -437,6 +437,7 @@ sale por la salida CUE: el par físico y el nivel se eligen en la [configuració
 | `1`…`0`, y con `⇪` también `q w r t y i o` · `,` `.` | tocan notas (blancas y negras) · octava |
 | `⌥⇧←` `⌥⇧→` | corre los trigs de la pista un paso |
 | `⌘C` `⌘V` | copia y pega el paso, las notas elegidas del roll o, en PATTERNS, el pattern |
+| `i` en PATTERNS | importar de un Digitone (ver **Digitone: importar proyectos y sonidos**) |
 
 Con el ratón: un clic en un paso lo pone o lo saca y arrastrar pinta; `⌘`clic sólo lo elige; `⌥`clic lo escucha;
 `Shift`-clic pone un lock trig. Las perillas se arrastran (con `⌘`, fino), giran con la rueda y dos clics las vuelven a su
@@ -446,7 +447,8 @@ valor de fábrica (o sacan el lock). En las envolventes, el filtro y el algoritm
   grupo B con la suya (ENV B). Ocho algoritmos; en el dibujo, lo lleno es lo que se oye por las salidas X e Y, y la vuelta
   naranja, el operador que se realimenta. `harm` les suma armónicos (negativo, a C; positivo, a A y B1), `dtun` desafina A
   y B2, `mix x-y` cruza las dos salidas. `2/2` muestra los desplazamientos, el seguimiento de teclado y las demoras
-  de las envolventes.
+  de las envolventes. `lev` es cuánto modula un operador, no cuánto se oye: en los algoritmos 7 y 8, el volumen de A y B
+  lo lleva sólo su envolvente.
 - **Filtro**: `multi` (de pasabajos a pasaaltos con `type`) o `lp4`, su envolvente, y antes o después (`b-w pre` / `post`)
   una banda con `base` y `wdth`. **Amp**: `adsr` o `ahd`. **Fx**: saturación, bits y frecuencia de muestreo.
 - **LFO**: tres por pista, a cualquier parámetro del sonido; `bpm` los ata al tempo.
@@ -693,7 +695,7 @@ Del composer, siempre:
 
 - **Faders 1-8 y MASTER**: el volumen de los canales 1-8 del mixer y el del principal.
 - **Botones 1-8 (ACTIVATOR) y SOLO**: mute y solo de esos canales. El número encendido = el canal suena.
-- **DEVICE ← →** (1 y 2): la máquina anterior y la siguiente en la pantalla principal. Dentro del detalle de una teletrack recorren sus pistas: las ocho de audio y después las ocho MIDI, dando la vuelta; en el de una telefemme, sus dieciséis (en las otras máquinas, pasan a la máquina de al lado). Con la vista PATTERNS abierta, pasan a la vista PATTERNS de la teletrack de al lado (las máquinas que no tienen esa vista se saltean).
+- **DEVICE ← →** (1 y 2): la máquina anterior y la siguiente en la pantalla principal, en el orden en que se ven (por filas, de izquierda a derecha). Dentro del detalle de una teletrack recorren sus pistas: las ocho de audio y después las ocho MIDI, dando la vuelta; en el de una telefemme, sus dieciséis (en las otras máquinas, pasan a la máquina de al lado). Con la vista PATTERNS abierta, pasan a la vista PATTERNS de la teletrack de al lado (las máquinas que no tienen esa vista se saltean).
 - **DETAIL VIEW** (8): la vista siguiente del mixer, como `Tab`.
 - **CLIP/DEV. VIEW** (7): entra al detalle de la máquina elegida, o sale. Encendido = adentro.
 - **SESSION**: va a la vista PATTERNS de la teletrack elegida (entra a la máquina si hace falta). Otra vez, vuelve a su vista principal. Encendido = se ve PATTERNS.
@@ -1079,3 +1081,37 @@ otra frecuencia queda anotado.
 
 La lectura y escritura de los archivos usa la biblioteca [ot-tools-io](https://crates.io/crates/ot-tools-io), de
 licencia GPL-3.0.
+
+## Digitone: importar proyectos y sonidos (telefemme)
+
+En PATTERNS, `i` (o el botón `i importar digitone`) abre una lista de carpetas y archivos. Se leen los del Digitone, el Digitone
+Keys y el Digitone II: los proyectos (`.dnprj`, `.dn2prj`) y los sonidos que Elektron Transfer guarda en la computadora, y los
+volcados SysEx (`.syx`) de patterns, de sonidos o del proyecto entero. `↑` `↓` mueven, `→` o `Enter` abre, `←` sube de
+carpeta y `Esc` cierra. Un archivo soltado sobre el detalle de telefemme se abre directamente.
+
+Abrir un archivo no cambia nada: el recuadro de la derecha dice qué trae, y cada cosa tiene su botón.
+
+- **`p` trae los patterns.** Los de un proyecto van a sus lugares, de A01 a H16, y reemplazan los 128 de esa telefemme; uno suelto
+  va al pattern en el que estás, y varios sueltos, a los lugares que tenían. Si eso pisa patterns con pasos, antes pregunta. `⌘Z`
+  deshace toda la importación.
+- **`s` guarda los sonidos** como presets propios, que están en todos los proyectos. Los que ya tenías no se repiten, y un sonido
+  distinto con un nombre ya usado recibe un número.
+- **Un clic en un sonido** lo pone en la pista elegida.
+
+**Qué pasa**: los sonidos FM con sus operadores, envolventes, filtro, amp, efectos y LFO; los pasos con hasta
+ocho notas, cada una con su velocity, largo y microtiming; los p-locks (los sound locks llegan como p-locks), las condiciones y
+probabilidades, los lock trigs; el largo y la velocidad de cada pista, y el delay, la reverb y el chorus del pattern. El tempo del
+proyecto se informa, pero no cambia el del host.
+
+**Qué no**: las pistas MIDI y las máquinas del Digitone II que no son FM TONE (FM DRUM, WAVETONE, SWARMER) llegan con
+sus pasos pero sin su sonido; el arpegiador, los filtros que telefemme no tiene, las notas después de la octava de un paso y las songs
+quedan afuera. El recuadro cuenta qué quedó afuera y dónde (pattern, pista, paso); las songs no se cuentan. Tampoco se leen, ni se
+cuentan, los retrigs, el swing y si una pista es mono: las pistas llegan como poly.
+
+El sonido se acerca pero no es idéntico: es otro motor, y el alcance de algunos controles, como un LFO sobre la
+afinación, es una aproximación.
+
+Elektron no publica estos formatos. Lo que se sabe de ellos viene del trabajo de [DNX](https://github.com/NoiseAndMatter/DNX),
+[SYXGRID](https://github.com/xrcstrecords/syxgrid-digitone-ii), [libdigitone](https://github.com/d-huck/libdigitone),
+[digitone-syx-toolkit](https://github.com/emnyeca/digitone-syx-toolkit) y [ChoralRoot FM-1](https://github.com/Quixotic7/ChoralRootFM1);
+el lector de telefemme es propio.

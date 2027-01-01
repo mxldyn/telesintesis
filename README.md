@@ -290,6 +290,10 @@ license. Third-party work with its own terms:
   [notices](crates/tele-gfx/font/LICENSE.md).
 - [ot-tools-io](https://crates.io/crates/ot-tools-io) (GPLv3+) reads and writes Octatrack files, and
   [rusty_link](https://crates.io/crates/rusty_link) (GPLv2+) brings in Ableton Link.
+- Reading Digitone files was possible thanks to what [DNX](https://github.com/NoiseAndMatter/DNX),
+  [SYXGRID](https://github.com/xrcstrecords/syxgrid-digitone-ii), [libdigitone](https://github.com/d-huck/libdigitone),
+  [digitone-syx-toolkit](https://github.com/emnyeca/digitone-syx-toolkit) and
+  [ChoralRoot FM-1](https://github.com/Quixotic7/ChoralRootFM1) found out about them. No code of theirs is included.
 
 Octatrack, Digitone, Minitaur, Ableton Link, VST and APC40 are trademarks of their owners. telesintesis is not affiliated
 with or endorsed by any of them.

@@ -412,6 +412,7 @@ goes out through the CUE output: the physical pair and the level are chosen in t
 | `1`…`0`, and with `⇪` also `q w r t y i o` · `,` `.` | play notes (white and black keys) · octave |
 | `⌥⇧←` `⌥⇧→` | shifts the track's trigs by one step |
 | `⌘C` `⌘V` | copies and pastes the step, the chosen notes in the roll or, in PATTERNS, the pattern |
+| `i` in PATTERNS | import from a Digitone (see **Digitone: import projects and sounds**) |
 
 With the mouse: a click on a step adds or removes it and dragging paints; `⌘`-click only selects it; `⌥`-click auditions it;
 `Shift`-click adds a lock trig. Knobs are dragged (with `⌘`, finely), turn with the wheel, and a double click takes them back to
@@ -420,7 +421,8 @@ their factory value (or removes the lock). The points of the envelopes, the filt
 - **Engine** (FM TONE): `c`, `a`, `b1` and `b2` are the ratios of the operators; A modulates with its envelope (ENV A) and
   group B with its own (ENV B). Eight algorithms; in the drawing, the filled boxes are what you hear at outputs X and Y, and the
   orange loop is the operator that feeds back. `harm` adds harmonics (negative, to C; positive, to A and B1), `dtun` detunes A
-  and B2, `mix x-y` blends the two outputs. `2/2` shows the offsets, the key tracking and the envelope delays.
+  and B2, `mix x-y` blends the two outputs. `2/2` shows the offsets, the key tracking and the envelope delays. `lev` is how much an operator modulates, not how loud you hear it: in algorithms 7 and 8, the volume of A and B
+  follows only their envelope.
 - **Filter**: `multi` (from low-pass to high-pass with `type`) or `lp4`, its envelope, and before or after it (`b-w pre` /
   `post`) a band set with `base` and `wdth`. **Amp**: `adsr` or `ahd`. **Fx**: overdrive, bits and sample rate.
 - **LFO**: three per track, to any parameter of the sound; `bpm` ties them to the tempo.

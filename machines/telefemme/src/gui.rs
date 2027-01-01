@@ -24,6 +24,8 @@ pub(crate) enum View {
     #[default]
     Main,
     Patterns,
+    /// Traer lo de un Digitone.
+    Import,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -69,6 +71,8 @@ pub(crate) enum Ask {
     ClearPattern(usize),
     Init(usize),
     DeletePreset(String),
+    /// Traer patterns encima de tantos que tienen algo.
+    Import(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -130,6 +134,8 @@ pub(crate) enum Hit {
     PatternCell(usize),
     Rename,
     Fill,
+    Import,
+    Dn(crate::dnview::DnHit),
     /// Lo que sólo está en la miniatura.
     Tile(crate::tile::TileHit),
 }
@@ -190,6 +196,7 @@ pub(crate) struct Gui {
     /// La onda que se dibuja junto al algoritmo, con los valores de los que salió.
     pub wave: Option<(Values, Vec<f32>)>,
     pub tile: crate::tile::Tile,
+    pub dn: crate::dnview::DnView,
 }
 
 impl Default for Gui {
@@ -223,13 +230,14 @@ impl Default for Gui {
             rest: 0.0,
             wave: None,
             tile: crate::tile::Tile::default(),
+            dn: crate::dnview::DnView::default(),
         }
     }
 }
 
 impl Gui {
     pub(crate) fn captures_keys(&self) -> bool {
-        self.naming.is_some()
+        self.naming.is_some() || self.view == View::Import
     }
 
     pub(crate) fn hit(&self, x: i32, y: i32) -> Option<Hit> {
@@ -369,6 +377,7 @@ impl TelefemmeUi {
                 self.select_track(track);
                 self.init_sound();
             }
+            Ask::Import(_) => self.dn_patterns(),
             Ask::DeletePreset(name) => {
                 if let Err(e) = self.delete_preset(&name) {
                     self.message = e;
@@ -383,6 +392,7 @@ impl TelefemmeUi {
             Ask::ClearTrack(track) => format!("{} t{}", t("tf.ask_clear"), track + 1),
             Ask::ClearPattern(id) => format!("{} {}", t("tf.ask_pattern"), pattern_name(*id)),
             Ask::Init(track) => format!("{} t{}", t("tf.ask_init"), track + 1),
+            Ask::Import(n) => t("tf.ask_import").replace("{n}", &n.to_string()),
             Ask::DeletePreset(name) => format!("{} «{name}»", t("tf.ask_preset")),
         };
         Some(format!("{what} · {}", t("tf.ask_keys")))
@@ -689,6 +699,8 @@ impl TelefemmeUi {
                 self.gui.naming = Some((Naming::Pattern(id), self.patterns[id].name.as_str().into()));
             }
             Hit::Fill => self.set_fill(!self.fill),
+            Hit::Import => self.open_import(),
+            Hit::Dn(h) => self.dn_hit(h, twice),
             Hit::Tile(h) => self.tile_hit(h, e, twice),
         }
     }
@@ -707,6 +719,9 @@ impl TelefemmeUi {
         if let Some(m) = &mut self.gui.menu {
             m.scroll = (m.scroll as i32 - by).max(0) as usize;
             return;
+        }
+        if self.gui.view == View::Import {
+            return self.dn_wheel(hit, by);
         }
         match hit {
             Some(Hit::Param(p) | Hit::Point(Some(p), _) | Hit::Point(None, Some(p)) | Hit::Set(p, _) | Hit::Flip(p)) => {
@@ -909,6 +924,9 @@ impl TelefemmeUi {
             self.menu_key(m, key.code);
             return true;
         }
+        if self.gui.view == View::Import {
+            return self.dn_key(key);
+        }
         if self.gui.sends && key.code == KeyCode::Esc {
             self.gui.sends = false;
             return true;
@@ -1021,6 +1039,7 @@ impl TelefemmeUi {
             KeyCode::Enter => self.select_pattern(self.gui.cursor),
             KeyCode::Backspace | KeyCode::Delete => self.gui.ask = Some(Ask::ClearPattern(self.gui.cursor)),
             KeyCode::Char('n') => self.press_hit(Hit::Rename, MouseEvent { x: 0, y: 0, kind: MouseKind::Down, command: false, shift: false, alt: false }, false),
+            KeyCode::Char('i') => self.open_import(),
             KeyCode::Char('{') => self.step_pattern(-1),
             KeyCode::Char('}') => self.step_pattern(1),
             KeyCode::Tab | KeyCode::Esc => self.toggle_patterns(),
@@ -1102,7 +1121,7 @@ mod tests {
     #[test]
     fn every_zone_of_every_screen_takes_a_click_a_drag_and_the_wheel() {
         for (w, h) in [(1200, 800), (1456, 900), (2200, 1200)] {
-            for screen in 0..8 {
+            for screen in 0..9 {
                 let (_rt, mut base) = ui();
                 match screen {
                     0..=2 => base.show_tab([Tab::Step, Tab::Roll, Tab::All][screen]),
@@ -1110,6 +1129,8 @@ mod tests {
                     4 => base.gui.more = true,
                     5 => base.gui.sends = true,
                     6 => base.open_menu(MenuKind::Scale, Rect::default()),
+                    // No en la carpeta personal de quien corre los tests.
+                    7 => base.dn_drop(std::path::Path::new("/nada/x.syx")),
                     _ => base.toggle_hold(),
                 }
                 let mut c = Canvas::new(w, h);
@@ -1202,7 +1223,7 @@ mod tests {
 
     #[test]
     fn saving_a_preset_keeps_it_for_other_projects_and_factory_ones_stay() {
-        let dir = std::env::temp_dir().join(format!("telefemme-presets-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("telefemme-save-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("telefemme.presets");
         let (_rt, mut ui) = ui();

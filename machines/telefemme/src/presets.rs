@@ -117,6 +117,33 @@ pub(crate) fn write(path: &Path, presets: &[Preset]) -> Result<(), String> {
     run().map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// Suma `new` a `own` sin repetir. Uno igual salvo el número del final es el
+/// mismo, traído otra vez.
+pub(crate) fn merge(own: &mut Vec<Preset>, factory: &[Preset], new: Vec<Preset>) {
+    let mut names: std::collections::HashSet<String> = own.iter().chain(factory).map(|p| p.name.clone()).collect();
+    for p in new {
+        let numbered = |n: u32| {
+            // Con el número también entra en los 16 bytes de un nombre.
+            let end = format!(" {n}");
+            let mut base = p.name.clone();
+            while base.len() + end.len() > 16 {
+                base.pop();
+            }
+            base + &end
+        };
+        let known = |own: &[Preset], name: &str| own.iter().any(|o| o.name == name && o.values == p.values);
+        let mut name = p.name.clone();
+        let mut n = 2;
+        while names.contains(&name) && !known(own, &name) {
+            name = numbered(n);
+            n += 1;
+        }
+        if names.insert(name.clone()) {
+            own.push(Preset { name, values: p.values });
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,6 +166,17 @@ mod tests {
             let loud = x.chunks(2400).map(|c| (c.iter().map(|v| v * v).sum::<f32>() / c.len() as f32).sqrt()).fold(0.0, f32::max);
             println!("{:<10} pico {peak:.2} fuerza {loud:.3}", p.name);
             assert!(peak < 0.9 && loud > 0.03, "{}: pico {peak}, fuerza {loud}", p.name);
+        }
+    }
+
+    #[test]
+    fn merging_numbers_a_used_name_and_never_repeats_a_sound() {
+        let p = |name: &str, v: u8| Preset { name: name.into(), values: { let mut x = default_patch(); x[Param::Freq as usize] = v; x } };
+        let mut own = vec![p("LEAD", 1)];
+        let new = vec![p("LEAD", 1), p("LEAD", 2), p("LEAD", 3), p("bass", 4), p("SIXTEEN LETTERS!", 5), p("SIXTEEN LETTERS!", 6)];
+        for _ in 0..2 {
+            merge(&mut own, &factory(), new.clone());
+            assert_eq!(own.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["LEAD", "LEAD 2", "LEAD 3", "bass 2", "SIXTEEN LETTERS!", "SIXTEEN LETTER 2"]);
         }
     }
 

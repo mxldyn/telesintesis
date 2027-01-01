@@ -513,8 +513,27 @@ impl TelefemmeUi {
     /// Pone un preset en la pista. La voz y el sonido son del preset.
     pub(crate) fn load_preset(&mut self, track: usize, i: usize) {
         let Some(p) = self.preset(i).cloned() else { return };
+        self.put_sound(track, &p);
+    }
+
+    pub(crate) fn put_sound(&mut self, track: usize, p: &Preset) {
         self.edit_track(track, |t| (t.name, t.values) = (Name::new(&p.name), p.values));
         self.message = format!("t{} · {}", track + 1, p.name);
+    }
+
+    /// Suma varios a los propios. Los que ya están no se repiten, y uno
+    /// distinto con un nombre usado recibe un número. Devuelve cuántos entraron.
+    pub(crate) fn add_presets(&mut self, sounds: Vec<Preset>) -> Result<usize, String> {
+        let Some(path) = self.preset_path.clone() else { return Err(t("tf.preset_nowhere").into()) };
+        let mut own = presets::read(&path)?;
+        let before = own.len();
+        presets::merge(&mut own, &self.factory, sounds);
+        let added = own.len() - before;
+        if added > 0 {
+            presets::write(&path, &own)?;
+        }
+        self.own = own;
+        Ok(added)
     }
 
     /// Si el sonido de la pista ya no es el del preset que dice su nombre.
@@ -651,6 +670,11 @@ impl MachineUi for TelefemmeUi {
 
     fn tile_key(&mut self, key: KeyEvent) -> bool {
         self.gui_tile_key(key)
+    }
+
+    fn drop_file(&mut self, path: &Path) {
+        self.message.clear();
+        self.dn_drop(path);
     }
 
     fn captures_keys(&self) -> bool {

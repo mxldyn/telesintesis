@@ -8,6 +8,8 @@
 //! Como las otras máquinas: mitad RT en el callback de audio, mitad UI dueña
 //! del modelo, unidas por un ring buffer.
 
+mod digitone;
+mod dnview;
 mod draw;
 mod file;
 mod gui;

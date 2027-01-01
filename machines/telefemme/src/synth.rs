@@ -119,7 +119,8 @@ pub struct Algorithm {
     /// Lo que sale por X y por Y.
     pub x: u8,
     pub y: u8,
-    /// Las salidas que pasan por la envolvente y el nivel de su operador.
+    /// Las salidas que pasan por la envolvente de su operador. LEV no las
+    /// baja: es cuánto modula, no cuánto se oye.
     pub shaped: u8,
 }
 
@@ -487,6 +488,8 @@ pub struct Voice {
     index: [f32; 4],
     /// Nivel de cada operador al final del bloque anterior.
     depth: [f32; 4],
+    /// Lo mismo, sólo con la envolvente: lo que se oye de él.
+    heard: [f32; 4],
     shape_a: Shape,
     shape_b: Shape,
     env_a: Env,
@@ -537,6 +540,7 @@ impl Default for Voice {
             wave: [0; 2],
             index: [0.0; 4],
             depth: [0.0; 4],
+            heard: [0.0; 4],
             shape_a: Shape::default(),
             shape_b: Shape::default(),
             env_a: Env::IDLE,
@@ -779,8 +783,9 @@ impl Voice {
         }
     }
 
-    /// Los cuatro operadores: deja en `out` la mezcla de X e Y.
-    fn operators(&mut self, out: &mut [f32], env: [f32; 4]) {
+    /// Los cuatro operadores: deja en `out` la mezcla de X e Y. `heard` es la
+    /// envolvente de cada uno, y `env`, con su nivel de modulación.
+    fn operators(&mut self, out: &mut [f32], env: [f32; 4], heard: [f32; 4]) {
         let n = out.len();
         let algo = &ALGOS[(self.at(Param::Algo).round() as usize).min(ALGOS.len() - 1)];
         let tune = self.at(Param::Tune) - TUNE_MAX as f32 + self.detune + (self.base[Param::Oct as usize] - 4.0) * 12.0;
@@ -832,6 +837,7 @@ impl Voice {
             }
         }
         self.depth = env;
+        let from = std::mem::replace(&mut self.heard, heard);
         let mut side = |set: u8, gain: f32| {
             if gain <= 0.0 {
                 return;
@@ -840,9 +846,14 @@ impl Voice {
             let gain = gain / (set.count_ones() as f32).sqrt();
             for op in 0..4 {
                 if set >> op & 1 != 0 {
-                    let source = if algo.shaped >> op & 1 != 0 { &shaped[op] } else { &plain[op] };
-                    for (o, s) in out.iter_mut().zip(source) {
-                        *o += s * gain;
+                    if algo.shaped >> op & 1 != 0 {
+                        for ((o, s), e) in out.iter_mut().zip(&plain[op]).zip(ramp(from[op], heard[op], n)) {
+                            *o += s * e * gain;
+                        }
+                    } else {
+                        for (o, s) in out.iter_mut().zip(&plain[op]) {
+                            *o += s * gain;
+                        }
                     }
                 }
             }
@@ -947,7 +958,7 @@ impl Voice {
         let env = [1.0, a * self.index[OP_A], b * self.index[OP_B1], b * self.index[OP_B2]];
         let mut buf = [0.0f32; CONTROL];
         let x = &mut buf[..n];
-        self.operators(x, env);
+        self.operators(x, env, [1.0, a, b, b]);
 
         let bits = self.at(Param::Bits);
         if bits > 0.0 {
@@ -1134,17 +1145,20 @@ mod tests {
     fn x_and_y_bring_out_the_operators_of_each_algorithm() {
         // C en 1, A en 2, B1 en 3 y B2 en 4 veces la nota, sin modularse: se
         // ve qué operador sale por cada lado. Los que pasan por su
-        // envolvente, sin nivel, no suenan.
-        let base = [(Param::RatA, 7), (Param::RatB1, 5), (Param::RatB2, 6)];
+        // envolvente se callan con ella, pero no con su nivel, que está en 0.
         for (i, algo) in ALGOS.iter().enumerate() {
             for (mix, side) in [(0, algo.x), (127, algo.y)] {
-                let mut set = base.to_vec();
-                set.extend([(Param::Algo, i as u8), (Param::Mix, mix)]);
-                let x = steady(&set, 57);
-                for (op, name) in OP_NAMES.into_iter().enumerate() {
-                    let heard = tone(&x, 220.0 * (op + 1) as f32) > 0.05;
-                    let expected = side & !algo.shaped & 1 << op != 0;
-                    assert_eq!(heard, expected, "algoritmo {}, mix {mix}, operador {}", i + 1, name);
+                for end in [0, 127] {
+                    let set = [
+                        (Param::RatA, 7), (Param::RatB1, 5), (Param::RatB2, 6), (Param::Algo, i as u8), (Param::Mix, mix),
+                        (Param::DecA, 10), (Param::DecB, 10), (Param::EndA, end), (Param::EndB, end),
+                    ];
+                    let x = steady(&set, 57);
+                    for (op, name) in OP_NAMES.into_iter().enumerate() {
+                        let heard = tone(&x, 220.0 * (op + 1) as f32) > 0.05;
+                        let expected = side & if end == 0 { !algo.shaped } else { 15 } & 1 << op != 0;
+                        assert_eq!(heard, expected, "algoritmo {}, mix {mix}, end {end}, operador {name}", i + 1);
+                    }
                 }
             }
         }

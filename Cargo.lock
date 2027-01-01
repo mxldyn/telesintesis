@@ -3557,6 +3557,7 @@ dependencies = [
 name = "telefemme"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "ratatui",
  "rtrb",
  "serde",

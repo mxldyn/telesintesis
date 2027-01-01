@@ -201,6 +201,8 @@ impl TelefemmeUi {
         self.draw_bar(c, top, w);
         if self.gui.view == View::Patterns {
             self.draw_patterns(c, Rect { x: 16, y: top + 36, w: w - 32, h: h - top - 62 });
+        } else if self.gui.view == View::Import {
+            self.draw_import(c, Rect { x: 16, y: top + 36, w: w - 32, h: h - top - 62 });
         } else {
             self.draw_tracks(c, Rect { x: 16, y: top + 34, w: w - 32, h: 58 });
             // A lo ancho, el motor y los filtros llevan dos tercios.
@@ -803,6 +805,7 @@ impl TelefemmeUi {
         } else {
             let hint = match (self.gui.view, self.gui.tab) {
                 (View::Patterns, _) => "tf.hint.patterns",
+                (View::Import, _) => "tf.hint.import",
                 (_, Tab::Roll) => "tf.hint.roll",
                 _ => "tf.hint.step",
             };
