@@ -859,7 +859,9 @@ impl Voice {
                 let depth = (f(LFO_DEPTH) - 64.0) / 64.0;
                 let wave = f(LFO_WAVE).round() as u8;
                 let x = if mode == 2 { self.lfos[n].held } else { self.lfos[n].shape(wave, f(LFO_PHASE), mode) };
-                let add = x * lfo_reach(target, depth) * self.lfos[n].fade(f(LFO_FADE));
+                // Un LFO libre no empieza con la nota: FADE no lo toca.
+                let fade = if mode == 0 { 1.0 } else { self.lfos[n].fade(f(LFO_FADE)) };
+                let add = x * lfo_reach(target, depth) * fade;
                 let i = target as usize;
                 self.now[i] = (self.now[i] + add).clamp(0.0, target.max() as f32);
                 self.moved[n] = Some(target);
@@ -1387,6 +1389,15 @@ mod tests {
         // SPD 32 × 16 a 120 BPM: una vuelta por negra (24000 muestras).
         assert!(rms(&x[2_000..11_000]) < 1e-3, "{}", rms(&x[2_000..11_000]));
         assert!(rms(&x[13_000..23_000]) > 0.3);
+    }
+
+    #[test]
+    fn a_free_lfo_does_not_fade() {
+        let level = |mode| {
+            let set = [(Param::Dst1, Param::Vol as u8 + 1), (Param::Wav1, 2), (Param::Mod1, mode), (Param::Dep1, 0), (Param::Spd1, 65), (Param::Mul1, 0), (Param::Fad1, 65)];
+            rms(&render(&mut voice(&set, 60, u32::MAX), 24_000)[12_000..])
+        };
+        assert!(level(0) < 1e-3 && level(1) > 0.3, "{} {}", level(0), level(1));
     }
 
     #[test]

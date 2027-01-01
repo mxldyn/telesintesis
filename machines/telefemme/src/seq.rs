@@ -429,7 +429,7 @@ impl TelefemmeUi {
             self.chip_w(c, Rect { x: a.x + 8, y: y + i as i32 * 22, w: cw, h: 18 }, name, on, Hit::Set(Param::Play, i as u8));
         }
         let port = self.value(Param::Port) != 0;
-        let params = [Param::Note, Param::Vel, Param::Len, Param::Uni, Param::Sprd, Param::Oct, Param::Velo, Param::Ptim];
+        let params = [Param::Note, Param::Vel, Param::Len, Param::Vcs, Param::Uni, Param::Sprd, Param::Oct, Param::Velo, Param::Ptim];
         let pitch = (a.w - 24 - cw) / params.len() as i32;
         for (i, p) in params.into_iter().enumerate() {
             let cx = a.x + 16 + cw + pitch / 2 + i as i32 * pitch;

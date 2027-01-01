@@ -360,8 +360,15 @@ impl TelefemmeRt {
         let values = &pattern.tracks[track].values;
         let v = |p: Param| crate::synth::resolve(values, locks, p);
         let mode = v(Param::Play);
-        let voices = v(Param::Uni) as usize + 1;
-        let spread = v(Param::Sprd) as f32 / 127.0;
+        // Las voces que tiene la pista: el unísono no puede usar más, y una
+        // nota de más corta la más vieja.
+        let own = match v(Param::Vcs) as usize {
+            0 => VOICES,
+            n => n,
+        };
+        let voices = (v(Param::Uni) as usize + 1).min(own);
+        // Medido en un Digitone: abre con el cuadrado, hasta medio semitono.
+        let spread = (v(Param::Sprd) as f32 / 127.0).powi(2);
         let glide = (v(Param::Port) != 0).then_some(self.tracks[track].last_pitch).flatten();
         self.tracks[track].last_pitch = Some(note as f32);
         self.shared.last_note[track].store(note as u32, Ordering::Relaxed);
@@ -379,12 +386,19 @@ impl TelefemmeRt {
                 gate,
                 age: self.age,
                 glide_from: glide,
-                detune: place * spread * 0.3,
+                detune: place * spread * 0.5,
                 pan: place * spread,
                 gain: 1.0 / (voices as f32).sqrt(),
             };
             // Mono: la pista usa siempre las mismas voces.
-            let old = if mode == 0 { None } else { self.slots.iter().enumerate().filter(|(_, s)| mine(s) && s.voice.age < self.age).map(|(i, _)| i).next() };
+            let mut earlier = self.slots.iter().enumerate().filter(|(_, s)| mine(s) && s.voice.age < self.age);
+            let old = if mode != 0 {
+                earlier.next().map(|(i, _)| i)
+            } else if self.slots.iter().filter(|s| mine(s)).count() >= own {
+                earlier.min_by_key(|(_, s)| s.voice.age).map(|(i, _)| i)
+            } else {
+                None
+            };
             let i = match old {
                 Some(i) if tied => {
                     let s = &mut self.slots[i];

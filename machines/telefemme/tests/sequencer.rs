@@ -390,3 +390,18 @@ fn the_demo_sounds() {
     let out = run_from(&mut *rt, 0, true, 256, STEP_FRAMES, &[]);
     assert!(out.iter().any(|x| x.abs() > 0.05));
 }
+
+#[test]
+fn a_track_with_its_own_voices_cuts_its_oldest_note() {
+    let level = |voices: i32, notes: &[u8]| {
+        let (mut rt, mut ui) = setup();
+        ui.set_param(0, Param::Vcs, voices as u8);
+        let input: Vec<_> = notes.iter().enumerate().map(|(i, &n)| (i * 100, MidiMsg::note_on(0, n, 100))).collect();
+        rms(&run(&mut *rt, false, 512, 24_000, &input)[6_000..])
+    };
+    let one = level(0, &[64]);
+    assert!((level(1, &[60, 64]) / one - 1.0).abs() < 0.02, "con una voz queda la última");
+    assert!(level(0, &[60, 64]) > 1.2 * one && level(2, &[60, 64]) > 1.2 * one, "con dos suenan las dos");
+    let three = level(2, &[55, 60, 64]) / level(0, &[60, 64]);
+    assert!((three - 1.0).abs() < 0.05, "la tercera saca a la primera: {three}");
+}

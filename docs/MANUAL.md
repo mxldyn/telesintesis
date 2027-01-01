@@ -451,7 +451,9 @@ valor de fábrica (o sacan el lock). En las envolventes, el filtro y el algoritm
   lo lleva sólo su envolvente.
 - **Filtro**: `multi` (de pasabajos a pasaaltos con `type`) o `lp4`, su envolvente, y antes o después (`b-w pre` / `post`)
   una banda con `base` y `wdth`. **Amp**: `adsr` o `ahd`. **Fx**: saturación, bits y frecuencia de muestreo.
-- **LFO**: tres por pista, a cualquier parámetro del sonido; `bpm` los ata al tempo.
+- **LFO**: tres por pista, a cualquier parámetro del sonido; `bpm` los ata al tempo. En `free` no empieza con la nota, y `fade` no lo toca.
+- **Voces** (debajo del teclado): `voices` es cuántas tiene la pista (`all`, las que haya): al tocar una de más se corta la más vieja.
+  `unison` toca varias por nota, sin pasarse de ésas, y `spread` las desafina y las abre.
 - **Envíos**: delay, reverb y chorus de la máquina, uno de cada para todo el pattern (`editar`). Cada pista manda lo suyo.
 - **Patterns**: 128 (A01–H16), cada uno con sus 16 sonidos, hasta 128 pasos y largo y velocidad por pista
   (`por pista`; `master` es cada cuánto vuelven todas a empezar). `cambio` dice cuándo entra el pattern pedido.
@@ -1106,13 +1108,16 @@ proyecto se informa, pero no cambia el del host.
 **Qué no**: las pistas MIDI y las máquinas del Digitone II que no son FM TONE (FM DRUM, WAVETONE, SWARMER) llegan con
 sus pasos pero sin su sonido; el arpegiador, los filtros que telefemme no tiene, las notas después de la octava de un paso y las songs
 quedan afuera. El recuadro cuenta qué quedó afuera y dónde (pattern, pista, paso); las songs no se cuentan. Tampoco se leen, ni se
-cuentan, los retrigs, el swing y si una pista es mono: las pistas llegan como poly.
+cuentan, los retrigs, el swing y si un sonido es mono.
+
+Del menú VOICE de un Digitone de la primera generación vienen las voces fijas (`voices`), el unísono y cuánto se abre: una pista con una
+voz, o con dos en unísono, toca una nota por vez. De un Digitone II no se leen.
 
 El motor sigue las leyes de un Digitone, medidas perilla por perilla sobre un aparato de la primera generación: cuánto modula cada
 nivel y cómo lo baja su envolvente, HARM, FDBK, DTUN, el filtro con su resonancia, BASE y WDTH, el overdrive, los tiempos, el paneo, el
-delay, el chorus y la reverb (los tiempos del volumen y el fade de los LFO, según las mediciones que publica ChoralRoot FM-1). La
+delay, el chorus, la reverb y cuánto desafina el unísono (hasta medio semitono, con el cuadrado de `spread`) (los tiempos del volumen y el fade de los LFO, según las mediciones que publica ChoralRoot FM-1). La
 reverb es la que más se aparta: dura y se apaga igual, pero no es la misma sala. Tampoco están medidos LEV de B por encima de 96 ni
-cuánto mueve un LFO a cada destino. Un LFO en `free` no arranca con la nota: cada una cae en otro punto de su vuelta, también en el aparato.
+cuánto mueve un LFO a cada destino. Un LFO en `free` no arranca con la nota: cada una cae en otro punto de su vuelta, también en el aparato, y su `fade` no hace nada.
 
 Lo importado con la versión 0.1.1 o una anterior se hizo con otras escalas, y suena distinto: hay que volver a importarlo.
 

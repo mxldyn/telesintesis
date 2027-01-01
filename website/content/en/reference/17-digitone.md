@@ -23,14 +23,17 @@ reported, but it does not change the host's.
 
 **What does not**: the MIDI tracks and the Digitone II machines other than FM TONE (FM DRUM, WAVETONE, SWARMER) come with
 their steps but not their sound; the arpeggiator, the filters telefemme does not have, notes after the eighth of a step and songs
-stay out. The box counts what was left out and where (pattern, track, step); songs are not counted. Retrigs, swing and whether a track is
-mono are not read either, and are not counted: tracks arrive as poly.
+stay out. The box counts what was left out and where (pattern, track, step); songs are not counted. Retrigs, swing and whether a sound is
+mono are not read either, and are not counted.
+
+From the VOICE menu of a first generation Digitone come the locked voices (`voices`), the unison and its spread; a track with
+one voice, or with two in unison, plays one note at a time. From a Digitone II they are not read.
 
 The engine follows the laws of a Digitone, measured knob by knob on a first generation one: how much each level modulates and how its
 envelope lowers it, HARM, FDBK, DTUN, the filter and its resonance, BASE and WDTH, the overdrive, the times, the pan, the delay, the
-chorus and the reverb (the amp times and the LFO fade come from the measurements published by ChoralRoot FM-1). The reverb is the
+chorus and the reverb, and how far unison detunes (up to half a semitone, with the square of its spread) (the amp times and the LFO fade come from the measurements published by ChoralRoot FM-1). The reverb is the
 one that strays the most: it lasts and darkens the same, but it is not the same room. LEV of B above 96 and how far an LFO moves each
-destination are not measured either. An LFO in `free` does not start with the note: each note falls on a different point of its cycle, on the device too.
+destination are not measured either. An LFO in `free` does not start with the note: each note falls on a different point of its cycle, on the device too, and its `fade` does nothing.
 
 What was imported with version 0.1.1 or earlier used other scales and sounds different: import it again.
 

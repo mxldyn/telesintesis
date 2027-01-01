@@ -96,6 +96,8 @@ pub enum Kind {
     Percent,
     Rate,
     Count,
+    /// Las voces de la pista; 0 = las que haya.
+    Own,
     Octave,
     Bits,
 }
@@ -235,7 +237,8 @@ params! {
     Uni = "uni", "unison", Track, Count, 7, 0;
     Sprd = "sprd", "spread", Track, Plain, 127, 40;
     Oct = "oct", "octave", Track, Octave, 8, 4;
-    Velo = "velo", "vel vol", Track, List(&VEL_CURVES), 3, 1;
+    Velo = "velo", "v.vol", Track, List(&VEL_CURVES), 3, 1;
+    Vcs = "vcs", "voices", Track, Own, 16, 0;
 }
 
 /// El primer parámetro de cada LFO; los demás siguen en este orden.
@@ -370,6 +373,8 @@ impl Param {
             Percent => format!("{v}%"),
             Kind::Rate => format!("1/{}", RETRIG_RATES[(v as usize).min(RETRIG_RATES.len() - 1)]),
             Count => (v + 1).to_string(),
+            Own if v == 0 => "all".into(),
+            Own => v.to_string(),
             Octave => signed(v as i32 - 4),
             Kind::Bits => format!("{:.0}", bit_depth(v as f32)),
         }

@@ -36,7 +36,7 @@ macro_rules! knobs {
 const TRIG: [Knobs; 3] = [
     knobs![Note, Vel, Len, Prob, Cond, Vfad, LfoT, FltT],
     knobs![Rtrg, Rate, Rlen, Port, Ptim, Play, Uni, Sprd],
-    [Some(Param::Oct), Some(Param::Velo), None, None, None, None, None, None],
+    [Some(Param::Oct), Some(Param::Velo), Some(Param::Vcs), None, None, None, None, None],
 ];
 const SYN: [Knobs; 4] = [
     knobs![Algo, RatC, RatA, RatB1, Harm, Dtun, Fdbk, Mix],

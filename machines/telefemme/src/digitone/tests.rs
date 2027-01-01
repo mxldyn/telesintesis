@@ -244,9 +244,13 @@ fn a_pattern_of_the_first_digitone_reads_its_chords_and_its_conditions() {
     for i in 0..4 {
         k[0x1C + 302 * i..][..302].copy_from_slice(&one("KEYS", &[(51, 70, 0)]));
     }
+    // El menú VOICE: dos voces propias, una de más para el unísono.
+    k[0x7F9..0x7FC].copy_from_slice(&[2, 1, 75]);
     let got = read(&build::message(0x0D, 0x50, 0, &[d, k].concat())).unwrap();
     let p = &got.patterns[0].1;
     let t = &p.tracks[0];
+    let v = |p: Param| t.values[p as usize];
+    assert_eq!((v(Param::Vcs), v(Param::Uni), v(Param::Sprd), p.tracks[1].values[Param::Vcs as usize]), (2, 1, 75, 0));
     assert_eq!((p.per_track, p.length, CHANGES[p.change as usize], t.length, got.tempo), (true, 0, 16, 32, Some(128.0)));
     assert_eq!(t.trigs[0].notes().iter().map(|n| n.note).collect::<Vec<_>>(), [48, 55, 36]);
     assert_eq!(cond_label(t.trigs[0].locks[Param::Cond as usize]), "2:2");
@@ -387,6 +391,10 @@ fn render_a_track_of_a_project() {
                 ui.set_send(s, v.parse().unwrap());
                 continue;
             }
+            if k == "level_of_track" {
+                ui.set_level(trk, v.parse().unwrap());
+                continue;
+            }
             if k == "fx" {
                 // El bloque de efectos de un kit, en hexadecimal.
                 let mut kit = vec![0; 0x4D4];
@@ -417,11 +425,76 @@ fn render_a_track_of_a_project() {
         while at < total {
             let (mut l, mut r) = ([0.0; 512], [0.0; 512]);
             let midi: Vec<MidiEvent> = events.iter().filter(|e| (at..at + 512).contains(&e.0)).map(|e| MidiEvent { frame: (e.0 - at) as u32, msg: e.1 }).collect();
-            let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: false, beat: 0.0, beats_per_frame: 0.0 };
+            let t = Transport { sample_rate: 48_000.0, tempo: env("TEMPO").parse().unwrap_or(120.0), playing: false, beat: 0.0, beats_per_frame: 0.0 };
             rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn::NONE, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &midi, midi_out: &mut MidiBuffer::default() });
             raw.extend(l.iter().zip(&r).flat_map(|(a, b)| [*a, *b]).flat_map(f32::to_le_bytes));
             at += 512;
         }
         std::fs::write(out, raw).unwrap();
+    }
+}
+
+/// Una nota de cada sonido de una lista, con sus efectos y sin ellos. `LIST`:
+/// «salida pattern pista nota velocity ms» por renglón; `SET` y `SECS`, como arriba.
+#[test]
+#[ignore = "para medir contra un Digitone"]
+fn render_many_sounds_of_a_project() {
+    use tele_core::{MidiBuffer, MidiEvent, MidiMsg, ProcessContext, Transport};
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let import = read(&std::fs::read(env("PROJ")).unwrap()).unwrap();
+    let total = (env("SECS").parse::<f64>().unwrap() * 48_000.0) as usize;
+    for l in std::fs::read_to_string(env("LIST")).unwrap().lines() {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        let n = |i: usize| w[i].parse::<usize>().unwrap();
+        let (trk, note, vel, off) = (n(2), n(3) as u8, n(4) as u8, n(5) * 48);
+        let p = &import.patterns.iter().find(|p| p.0 == n(1)).unwrap().1;
+        let (mut rt, mut ui) = crate::new();
+        rt.prepare(48_000.0, 512);
+        ui.put_pattern(0, Arc::clone(p));
+        for kv in env("SET").split(',').chain(w.get(6).into_iter().flat_map(|s| s.split(','))).filter(|s| !s.is_empty()) {
+            let (k, v) = kv.split_once('=').unwrap();
+            let v: u8 = v.parse().unwrap();
+            match (ALL_SENDS.into_iter().find(|s| s.key() == k), ALL_PARAMS.iter().find(|p| p.key() == k)) {
+                (Some(s), _) => ui.set_send(s, v as i32),
+                (_, Some(&p)) => ui.set_param(trk, p, v),
+                _ => ui.set_level(trk, v as i32),
+            }
+        }
+        let (mut raw, mut at) = (Vec::new(), 0);
+        while at < total {
+            let (mut l, mut r) = ([0.0; 512], [0.0; 512]);
+            let midi: Vec<MidiEvent> = [(0, MidiMsg::note_on(trk as u8, note, vel)), (off, MidiMsg::note_off(trk as u8, note))]
+                .into_iter().filter(|e| (at..at + 512).contains(&e.0)).map(|e| MidiEvent { frame: (e.0 - at) as u32, msg: e.1 }).collect();
+            let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: false, beat: 0.0, beats_per_frame: 0.0 };
+            rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn::NONE, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &midi, midi_out: &mut MidiBuffer::default() });
+            raw.extend(l.iter().zip(&r).flat_map(|(a, b)| [*a, *b]).flat_map(f32::to_le_bytes));
+            at += 512;
+        }
+        std::fs::write(w[0], raw).unwrap();
+    }
+}
+
+/// Lo que hay en los patterns de un proyecto (`PROJ`) cuyo nombre o número
+/// contenga `FIND`: tempo, efectos, valores y trigs.
+#[test]
+#[ignore = "para medir contra un Digitone"]
+fn list_the_patterns_of_a_project() {
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let import = read(&std::fs::read(env("PROJ")).unwrap()).unwrap();
+    println!("tempo {:?}", import.tempo);
+    for (id, p) in &import.patterns {
+        let who = format!("{} «{}»", pattern_name(*id), p.name.as_str());
+        println!("{who} {id}: largo {} vel {} por pista {}", p.length, SPEEDS[p.speed as usize].0, p.per_track);
+        if env("FIND").is_empty() || !who.contains(&env("FIND")) {
+            continue;
+        }
+        println!("  fx {}", ALL_SENDS.iter().map(|s| format!("{}={}", s.key(), p.sends[*s as usize])).collect::<Vec<_>>().join(" "));
+        for (k, t) in p.tracks.iter().enumerate().take(4) {
+            println!("  T{} «{}» nivel {} largo {}: {}", k + 1, t.name.as_str(), t.level, t.length, ALL_PARAMS.iter().map(|p| format!("{}={}", p.key(), t.values[*p as usize])).collect::<Vec<_>>().join(" "));
+            for (s, trig) in t.trigs.iter().enumerate().filter(|t| t.1.kind != TrigKind::Off) {
+                let locks: Vec<_> = ALL_PARAMS.iter().filter(|p| trig.locks[**p as usize] != NO_LOCK).map(|p| format!("{}={}", p.key(), trig.locks[*p as usize])).collect();
+                println!("    {} {:?} {:?} {}", s + 1, trig.kind, trig.notes(), locks.join(" "));
+            }
+        }
     }
 }

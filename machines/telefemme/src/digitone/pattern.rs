@@ -98,6 +98,8 @@ fn two_track(d: &[u8]) -> usize {
 
 const TWO: usize = 89_088;
 const ONE: usize = 18_432;
+/// Dónde empiezan, en un kit del primero, las voces de cada pista.
+pub(super) const VOICES: usize = 0x7F9;
 
 fn lanes(g: Gen, d: &[u8]) -> Vec<Lane> {
     let blank = || Lane {
@@ -297,6 +299,13 @@ pub(super) fn read(g: Gen, d: &[u8], kit: Option<&[u8]>, pool: &[Option<Sound>],
                     misses.add(Miss::Arp, here);
                 }
             }
+        }
+        // El menú VOICE del primero, de a cinco bytes por pista: voces propias
+        // (0 = las que haya), las de más del unísono y cuánto se abren.
+        if let Some(&[own, more, spread, ..]) = kit.filter(|_| g == Gen::One && k < synths).and_then(|kit| kit.get(VOICES + 5 * k..)?.first_chunk::<5>()) {
+            t.values[Param::Uni as usize] = Param::Uni.clamp(more as i32);
+            t.values[Param::Sprd as usize] = Param::Sprd.clamp(spread as i32);
+            t.values[Param::Vcs as usize] = Param::Vcs.clamp(own as i32);
         }
         for (p, v) in [(Param::Note, lane.note), (Param::Vel, lane.vel.max(1))] {
             t.values[p as usize] = p.clamp(v as i32);
