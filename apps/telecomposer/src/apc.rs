@@ -55,8 +55,8 @@ const STOP_ALL: u8 = 0x51;
 const SHIFT: u8 = 0x62;
 const NUDGE_MINUS: u8 = 0x64;
 const NUDGE_PLUS: u8 = 0x65;
-const DEVICE_LEFT: u8 = 0x3B;
-const DEVICE_RIGHT: u8 = 0x3A;
+const DEVICE_LEFT: u8 = 0x3A;
+const DEVICE_RIGHT: u8 = 0x3B;
 const CLIP_DEVICE_VIEW: u8 = 0x40;
 const DETAIL_VIEW: u8 = 0x41;
 const PLAY: u8 = 0x5B;
@@ -244,16 +244,13 @@ impl App {
                     if self.view == View::Machine {
                         // Adentro de una máquina es de ella (sus pistas); si
                         // no lo usa, pasa a la otra máquina.
-                        let n = self.machines.len() as i32;
                         if self.machines.get(self.focus).is_some_and(|m| m.surface_overview_on()) {
                             // En la vista de conjunto: a la de la máquina
                             // de al lado que tenga una (las otras se saltean).
-                            let mut i = self.focus as i32;
-                            for _ in 1..n {
-                                i = (i + by).rem_euclid(n);
-                                let m = &mut self.machines[i as usize];
+                            for i in self.machines_from(self.focus, by) {
+                                let m = &mut self.machines[i];
                                 if m.surface_overview_on() || m.surface_overview() {
-                                    self.focus = i as usize;
+                                    self.focus = i;
                                     break;
                                 }
                             }
@@ -455,6 +452,12 @@ mod tests {
         assert_eq!((pad(1, PadLight::Dim), pad(1, PadLight::On)), ((6, 0, 0), (5, 0, 0)));
         assert_eq!((pad(0, PadLight::Playing), pad(6, PadLight::Queued)), ((38, PULSE, 36), (0, BLINK, 37)));
         assert_eq!(PALETTE.len(), tele_ui::PAD_COLORS.len());
+    }
+
+    #[test]
+    fn the_device_buttons_are_the_ones_of_the_device() {
+        // 1 y 2 en el aparato, con la flecha a la izquierda y a la derecha.
+        assert_eq!((DEVICE_LEFT, DEVICE_RIGHT), (58, 59));
     }
 
     #[test]

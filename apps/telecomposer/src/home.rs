@@ -108,6 +108,23 @@ fn free_place(placed: &[Rect], size: (i32, i32), w: i32) -> [i32; 2] {
     (0..).flat_map(|row| xs.iter().map(move |&x| [x, 44 + row * (TILE.1 + 20)])).find(fits).unwrap_or([16, 44])
 }
 
+/// Las miniaturas en el orden en que se leen: por filas, de izquierda a
+/// derecha. Es de la misma fila la que empieza antes de la mitad de la
+/// primera: a mano no quedan alineadas justo.
+fn reading_order(tiles: &[Rect]) -> Vec<usize> {
+    let mut left: Vec<usize> = (0..tiles.len()).collect();
+    left.sort_by_key(|&i| (tiles[i].y, tiles[i].x));
+    let mut out = Vec::new();
+    while let Some(&first) = left.first() {
+        let end = tiles[first].y + tiles[first].h / 2;
+        let (mut row, rest): (Vec<usize>, Vec<usize>) = left.iter().partition(|&&i| i == first || tiles[i].y < end);
+        row.sort_by_key(|&i| tiles[i].x);
+        out.append(&mut row);
+        left = rest;
+    }
+    out
+}
+
 /// Dónde cae cada cosa para una ventana de `w`×`h`.
 struct Layout {
     /// Las miniaturas, ya corridas por el scroll: pueden caer fuera de `view`.
@@ -1278,14 +1295,12 @@ impl App {
 
     /// Lo mismo hacia cualquiera de los dos lados (antes de la primera, la última).
     pub(crate) fn home_step_machine(&mut self, by: i32) {
-        let n = self.machines.len();
-        if n == 0 {
-            return;
-        }
-        self.home.focus = match self.home.focus {
-            Focus::Machine(i) => Focus::Machine((i as i32 + by).rem_euclid(n as i32) as usize),
-            _ => Focus::Machine(0),
+        let next = match self.home.focus {
+            Focus::Machine(i) => self.machines_from(i, by).first().copied().or(Some(i)),
+            _ => reading_order(&self.tile_places()).first().copied(),
         };
+        let Some(next) = next else { return };
+        self.home.focus = Focus::Machine(next);
         self.home.reveal = true;
     }
 
@@ -1293,8 +1308,21 @@ impl App {
     /// anterior), dando la vuelta: las que no tienen se saltean. Si es la
     /// única, ella misma.
     pub(crate) fn detail_from(&self, from: usize, by: i32) -> Option<usize> {
-        let n = self.machines.len() as i32;
-        (1..=n).map(|k| (from as i32 + by * k).rem_euclid(n) as usize).find(|&i| self.machines[i].has_detail())
+        self.machines_from(from, by).into_iter().chain([from]).find(|&i| self.machines.get(i).is_some_and(|m| m.has_detail()))
+    }
+
+    /// Las demás máquinas, desde la que sigue a `from` (con `by` = -1, la
+    /// anterior) y dando la vuelta. El orden es el que se ve en el lienzo,
+    /// no aquel en que se agregaron.
+    pub(crate) fn machines_from(&self, from: usize, by: i32) -> Vec<usize> {
+        let mut order = reading_order(&self.tile_places());
+        if by < 0 {
+            order.reverse();
+        }
+        let at = order.iter().position(|&i| i == from).unwrap_or(0);
+        order.rotate_left(at);
+        order.retain(|&i| i != from);
+        order
     }
 
     /// `at`, si tiene pantalla propia; si no, la siguiente que tenga.
@@ -1767,6 +1795,17 @@ impl CpuMeter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_next_machine_is_the_next_one_on_the_canvas_even_if_it_was_added_last() {
+        // La tercera entró en el hueco entre las dos primeras; la cuarta
+        // quedó en la misma fila, un poco más arriba; la quinta, abajo.
+        let (w, h) = TILE;
+        let at = |x, y| Rect { x, y, w, h };
+        let tiles = [at(16, 44), at(2 * w + 50, 44), at(w + 32, 44), at(3 * w + 70, 20), at(16, h + 64)];
+        assert_eq!(reading_order(&tiles), [0, 2, 1, 3, 4]);
+        assert!(reading_order(&[]).is_empty());
+    }
 
     /// Dónde quedan `n` miniaturas agregadas una tras otra en un lienzo de `w`.
     fn placed(n: usize, w: i32) -> Vec<Rect> {

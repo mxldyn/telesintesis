@@ -8,7 +8,7 @@ For the composer, always:
 
 - **Faders 1-8 and MASTER**: the volume of mixer channels 1-8 and of the master.
 - **Buttons 1-8 (ACTIVATOR) and SOLO**: mute and solo for those channels. The number lit = the channel sounds.
-- **DEVICE ← →** (1 and 2): the previous and the next machine on the main screen. Inside the detail of a teletrack they step through its tracks: the eight audio ones and then the eight MIDI ones, wrapping around; in that of a telefemme, its sixteen (in the other machines, they move to the neighbouring machine). With the PATTERNS view open, they move to the PATTERNS view of the neighbouring teletrack (machines that do not have that view are skipped).
+- **DEVICE ← →** (1 and 2): the previous and the next machine on the main screen, in the order you see them (row by row, left to right). Inside the detail of a teletrack they step through its tracks: the eight audio ones and then the eight MIDI ones, wrapping around; in that of a telefemme, its sixteen (in the other machines, they move to the neighbouring machine). With the PATTERNS view open, they move to the PATTERNS view of the neighbouring teletrack (machines that do not have that view are skipped).
 - **DETAIL VIEW** (8): the next view of the mixer, like `Tab`.
 - **CLIP/DEV. VIEW** (7): enters the detail of the chosen machine, or leaves it. Lit = inside.
 - **SESSION**: goes to the PATTERNS view of the chosen teletrack (it enters the machine if needed). Pressed again, it returns to its main view. Lit = PATTERNS is showing.
