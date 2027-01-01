@@ -87,8 +87,8 @@ machines' screens.
   the same channel on the track and in `CH`.
 - `CH` is the MIDI channel it listens to: a dropdown with `ALL` and the sixteen channels.
 - In the header, as on every machine: which mixer channel it goes to (`→ CH 02`, a click
-  changes it), the little MIDI square (when off, no notes reach it and the ones that were
-  sounding are released) and the channel's one (mute).
+  changes it), the channel's little square (mute) and the MIDI one (when off, no notes reach it
+  and the ones that were sounding are released).
 
 The instrument, its state, its knobs, the MIDI channel and the chosen preset are saved with the
 project.

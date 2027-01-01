@@ -325,7 +325,7 @@ pub struct Home {
 /// En la cabecera de una máquina: la etiqueta de su canal (abre el menú) y
 /// el cuadradito (mutea el canal).
 /// `midi`: la máquina tiene además el cuadradito que calla su MIDI, a la
-/// izquierda del de mute, y la etiqueta se corre para hacerle lugar.
+/// derecha del de mute, que se corre con la etiqueta para hacerle lugar.
 fn tile_tag(r: &Rect, midi: bool) -> Rect {
     Rect { x: r.x + r.w - 104 - if midi { MIDI_SQ } else { 0 }, y: r.y + 1, w: 82, h: 19 }
 }
@@ -341,9 +341,9 @@ fn midi_color() -> u32 {
     hue::indigo()
 }
 
-/// El cuadradito que calla el MIDI de la máquina, al lado del de mute.
+/// El cuadradito que calla el MIDI de la máquina: el último de la cabecera.
 fn tile_midi(r: &Rect) -> Rect {
-    Rect { x: r.x + r.w - 21 - MIDI_SQ, y: r.y + 1, w: MIDI_SQ, h: 19 }
+    Rect { x: r.x + r.w - 19, y: r.y + 1, w: 18, h: 19 }
 }
 
 /// Lo que queda del cuadro de una máquina bajo su cabecera.
@@ -351,8 +351,14 @@ fn tile_body(r: &Rect) -> Rect {
     Rect { x: r.x + 1, y: r.y + 21, w: r.w - 2, h: r.h - 22 }
 }
 
-fn tile_mute(r: &Rect) -> Rect {
-    Rect { x: r.x + r.w - 21, y: r.y + 1, w: 20, h: 19 }
+/// El que mutea su canal: el último, o antes del de MIDI si la máquina lo tiene.
+fn tile_mute(r: &Rect, midi: bool) -> Rect {
+    if midi { Rect { x: r.x + r.w - 21 - MIDI_SQ, y: r.y + 1, w: 18, h: 19 } } else { Rect { x: r.x + r.w - 21, y: r.y + 1, w: 20, h: 19 } }
+}
+
+/// La luz de uno de esos cuadraditos, en su lugar.
+fn tile_led(zone: Rect) -> Rect {
+    Rect { x: zone.x + 6, y: zone.y + 6, w: 8, h: 8 }
 }
 
 const ADD_W: i32 = 360;
@@ -1087,11 +1093,11 @@ impl App {
         text_r(c, r.x + r.w - 24 - if midi.is_some() { MIDI_SQ } else { 0 }, r.y + 3, &tag, tok::label_dim());
         // La luz del MIDI: encendida si sale, apagada si está callado.
         if let Some(muted) = midi {
-            skin::led(c, Rect { x: tile_midi(&r).x + 4, y: r.y + 7, w: 8, h: 8 }, (!muted).then_some(midi_color()));
+            skin::led(c, tile_led(tile_midi(&r)), (!muted).then_some(midi_color()));
         }
         // La del canal: encendida si suena, apagada si está muteado.
         let muted = channel.is_some_and(|ch| self.setup.channels[ch].mute);
-        skin::led(c, Rect { x: r.x + r.w - 15, y: r.y + 7, w: 8, h: 8 }, (!muted).then_some(color));
+        skin::led(c, tile_led(tile_mute(&r, midi.is_some())), (!muted).then_some(color));
         // El cuerpo lo dibuja la máquina si sabe; si no, una descripción y el nivel.
         let io = TileIo {
             color,
@@ -1638,7 +1644,8 @@ impl App {
                     Focus::Machine(i) => {
                         let r = lay.tiles[i];
                         self.home.top = Some(i);
-                        if tile_mute(&r).contains(e.x, e.y) {
+                        let midi = self.machines[i].midi_muted();
+                        if tile_mute(&r, midi.is_some()).contains(e.x, e.y) {
                             // El cuadradito mutea el canal de la máquina.
                             let name = self.instances[i].id.clone();
                             if let Some(ch) = self.channel_of(&name) {
@@ -1646,7 +1653,6 @@ impl App {
                             }
                             return;
                         }
-                        let midi = self.machines[i].midi_muted();
                         if let Some(muted) = midi
                             && tile_midi(&r).contains(e.x, e.y)
                         {
@@ -1865,6 +1871,18 @@ mod tests {
             assert!(l.strips[CHANNELS - 1].x + l.strips[CHANNELS - 1].w <= l.master.x);
             assert!(l.master.x + l.master.w <= w && l.master.y + l.master.h <= h - 20);
             assert!(l.tiles.iter().all(|r| r.y + r.h < l.mixer_y), "las máquinas se meten en el mixer en {w}×{h}");
+        }
+    }
+
+    #[test]
+    fn the_mute_square_of_a_tile_goes_before_the_midi_one_and_they_do_not_overlap() {
+        let r = Rect { x: 100, y: 40, w: 300, h: 200 };
+        let (tag, mute, midi) = (tile_tag(&r, true), tile_mute(&r, true), tile_midi(&r));
+        assert!(tag.x + tag.w <= mute.x && mute.x + mute.w <= midi.x && midi.x + midi.w <= r.x + r.w);
+        assert!(tile_tag(&r, false).x + tag.w <= tile_mute(&r, false).x);
+        for zone in [mute, midi, tile_mute(&r, false)] {
+            let led = tile_led(zone);
+            assert!(zone.contains(led.x, led.y) && zone.contains(led.x + led.w - 1, led.y + led.h - 1));
         }
     }
 

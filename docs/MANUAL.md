@@ -914,8 +914,8 @@ pantallas de las máquinas.
   el mismo canal en la pista y en `CH`.
 - `CH` es el canal MIDI que escucha: un desplegable con `ALL` y los dieciséis canales.
 - En la cabecera, como en toda máquina: a qué canal del mixer va (`→ CH 02`, un clic lo
-  cambia), el cuadradito del MIDI (apagado, no le llega ninguna nota y se sueltan las que
-  sonaban) y el del canal (mute).
+  cambia), el cuadradito del canal (mute) y el del MIDI (apagado, no le llega ninguna nota
+  y se sueltan las que sonaban).
 
 El instrumento, su estado, sus perillas, el canal MIDI y el preset elegido se guardan con el
 proyecto.
