@@ -142,7 +142,7 @@ pub struct PatternsView {
     /// Pattern bajo el cursor (banco × 16 + número).
     pub(crate) cursor: usize,
     /// Primer banco a la vista.
-    scroll: usize,
+    pub(crate) scroll: usize,
     /// Nombre que se está escribiendo.
     pub(crate) rename: Option<String>,
     /// Nombre de banco que se está escribiendo: el banco y lo tipeado.
@@ -951,7 +951,7 @@ impl TeletrackUi {
         if let Some((cols, rows_s, when)) = self.gui.surface_seen.get()
             && when.elapsed() < Duration::from_secs(1)
         {
-            let (bank0, col0) = self.surface_window(cols, rows_s);
+            let (bank0, col0) = self.surface_window(cols);
             let (first, end) = (bank0.max(scroll), (bank0 + rows_s).min(scroll + shown as usize).min(self.song.banks));
             if first < end {
                 let y = grid.y + 44 + (first - scroll) as i32 * ch;
@@ -1363,6 +1363,16 @@ mod tests {
         ui.surface_scroll(-1, -1, 8, 5);
         ui.surface_scroll(-1, -1, 8, 5);
         assert_eq!(ui.gui.surface_at, (0, 0));
+        // Al llegar desde la superficie quedan en la fila del que suena, la
+        // primera, aunque sea el último banco.
+        let last = (ui.song.banks - 1) * PATTERNS;
+        ui.shared.pattern.store((last + 10) as i32, std::sync::atomic::Ordering::Relaxed);
+        ui.surface_locate(8, 5);
+        assert_eq!((ui.surface_window(8), ui.gui.patterns.cursor), ((ui.song.banks - 1, 8), last + 10));
+        assert_eq!(ui.surface_pads(8, 5)[2].light, PadLight::On);
+        assert!(ui.surface_pads(8, 5)[8..].iter().all(|p| p.light == PadLight::Off));
+        ui.shared.pattern.store(0, std::sync::atomic::Ordering::Relaxed);
+        ui.surface_locate(8, 5);
         // Vaciar el pattern le saca el color; mover el banco se lo lleva.
         ui.move_bank(0, 1);
         assert_eq!((ui.song.colors[2], ui.song.colors[PATTERNS + 2]), (0, 1));

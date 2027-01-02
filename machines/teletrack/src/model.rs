@@ -77,7 +77,10 @@ pub fn quant_from_file(v: Option<u16>) -> u8 {
 }
 
 /// Cuántas entradas de la interfaz se pueden elegir para una pista.
-pub const MAX_INPUTS: u8 = 64;
+pub const MAX_INPUTS: u8 = tele_core::BUS_CHANNEL as u8;
+/// El último valor de una entrada: detrás de las de la interfaz van las otras
+/// máquinas, dos (izquierda y derecha) por bus.
+pub const LAST_INPUT: u8 = MAX_INPUTS + 2 * tele_core::BUSES as u8;
 
 /// Valor de SMPL de una pista sin sample (el último slot queda reservado).
 pub const NO_SAMPLE: u8 = (POOL - 1) as u8;
@@ -529,8 +532,8 @@ impl Param {
             Param::Lfo3Mult => info("lfo3_mult", 0, 0, LFO_MULTS.len() as u8 - 1),
             Param::Lfo3Trig => info("lfo3_trig", 0, 0, LFO_TRIGS.len() as u8 - 1),
             Param::Lfo3Phase => info("lfo3_phase", 0, 0, 127),
-            Param::InL => info("in_l", 0, 0, MAX_INPUTS),
-            Param::InR => info("in_r", 0, 0, MAX_INPUTS),
+            Param::InL => info("in_l", 0, 0, LAST_INPUT),
+            Param::InR => info("in_r", 0, 0, LAST_INPUT),
             Param::InMx => info("in_mix", 64, 0, 127),
             Param::Rtrg => info("rtrg", 0, 0, 127),
             Param::Rtim => info("rtim", 15, 0, 127),

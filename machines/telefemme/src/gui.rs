@@ -202,6 +202,9 @@ pub(crate) struct Gui {
     /// Notas grabándose: pista, nota, pattern y paso.
     pub takes: Vec<(usize, u8, usize, usize)>,
     pub surface_at: (usize, usize),
+    /// Las columnas y filas de la superficie que pidió los pads, y cuándo: su
+    /// marco se ve mientras está conectada.
+    pub surface_seen: std::cell::Cell<Option<(usize, usize, Instant)>>,
     /// Lo que un trackpad todavía no movió.
     pub rest: f32,
     /// La onda que se dibuja junto al algoritmo, con los valores de los que salió.
@@ -238,6 +241,7 @@ impl Default for Gui {
             midi_chip: Rect::default(),
             takes: Vec::new(),
             surface_at: (0, 0),
+            surface_seen: Default::default(),
             rest: 0.0,
             wave: None,
             tile: crate::tile::Tile::default(),
@@ -311,9 +315,11 @@ impl TelefemmeUi {
         self.gui.view == View::Patterns
     }
 
-    pub(crate) fn surface_window(&self, cols: usize, rows: usize) -> (usize, usize) {
+    /// Desde qué banco y pattern muestran los pads. El último banco puede
+    /// quedar primero, con las filas que siguen apagadas.
+    pub(crate) fn surface_window(&self, cols: usize) -> (usize, usize) {
         let (bank, col) = self.gui.surface_at;
-        (bank.min((PATTERNS / BANK).saturating_sub(rows)), col.min(BANK.saturating_sub(cols)))
+        (bank.min(PATTERNS / BANK - 1), col.min(BANK.saturating_sub(cols)))
     }
 
     pub(crate) fn open_menu(&mut self, kind: MenuKind, at: Rect) {
@@ -337,7 +343,7 @@ impl TelefemmeUi {
             MenuKind::Ratio => tele_seq::cond_ratios().map(|(_, a, b)| format!("{a}:{b}")).collect(),
             MenuKind::Channel => (0..=CHANNELS).map(channel_label).collect(),
             MenuKind::Macro(_) => (0..MACROS)
-                .map(|k| match self.macros[k] {
+                .map(|k| match self.macros()[k] {
                     Some((track, p)) => format!("{}  t{} {}", macro_name(k), track + 1, p.full_label()),
                     None => format!("{}  {}", macro_name(k), t("tt.macro_free")),
                 })
@@ -356,7 +362,7 @@ impl TelefemmeUi {
             MenuKind::Ratio => tele_seq::cond_ratios().position(|r| r.0 == self.step_value(Param::Cond)).unwrap_or(0),
             MenuKind::Channel => self.channels[self.track] as usize,
             // La que ya lo tiene, o la primera libre.
-            MenuKind::Macro(p) => self.macro_of(p).or(self.macros.iter().position(Option::is_none)).unwrap_or(0),
+            MenuKind::Macro(p) => self.macro_of(p).or(self.macros().iter().position(Option::is_none)).unwrap_or(0),
         }
     }
 
@@ -386,7 +392,7 @@ impl TelefemmeUi {
             MenuKind::Macro(p) => {
                 // En la que ya lo tiene, lo suelta.
                 let to = Some((self.track, p));
-                self.assign_macro(i, if self.macros[i] == to { None } else { to });
+                self.assign_macro(i, if self.macros()[i] == to { None } else { to });
             }
         }
     }
@@ -537,7 +543,7 @@ impl TelefemmeUi {
             Drag::Send(s, x, y, v) => self.set_send(s, v + e.x - x + y - e.y),
             Drag::Level(track, r) => self.set_level(track, ((e.x - r.x) * 127 + r.w / 2) / r.w.max(1)),
             Drag::Macro(k, x, y, v) => {
-                if let Some((_, p)) = self.macros[k] {
+                if let Some((_, p)) = self.macros()[k] {
                     let rate = per_pixel(p) * if e.command { 0.25 } else { 1.0 };
                     self.set_macro(k, v + ((e.x - x + y - e.y) as f32 * rate).round() as i32);
                 }
@@ -800,7 +806,7 @@ impl TelefemmeUi {
             Some(Hit::Param(p)) => (p, false),
             Some(Hit::StepParam(p) | Hit::Lock(p)) => (p, true),
             Some(Hit::Tile(crate::tile::TileHit::Knob(k))) => {
-                if let Some((_, p)) = self.macros[k] {
+                if let Some((_, p)) = self.macros()[k] {
                     let whole = self.take_scroll(px, per_pixel(p));
                     self.touch_macro(k);
                     self.nudge_macro(k, whole);
@@ -1335,7 +1341,8 @@ mod tests {
         // Todo lo que se ve, en todos los modos y con cualquier parámetro en
         // las perillas, está adentro y se toca.
         for page in 0..PARAMS.div_ceil(MACROS) {
-            ui.macros = std::array::from_fn(|k| ALL_PARAMS.get(page * MACROS + k).map(|&p| (if k % 2 == 0 { ui.track } else { 15 }, p)));
+            let track = ui.track;
+            ui.edit_pattern(|pat| pat.macros = std::array::from_fn(|k| ALL_PARAMS.get(page * MACROS + k).map(|&p| (if k % 2 == 0 { track } else { 15 }, p))));
             for mode in [crate::tile::Mode::Grid, crate::tile::Mode::Keys, crate::tile::Mode::Preset, crate::tile::Mode::Mute, crate::tile::Mode::Bank] {
                 ui.gui.tile.mode = mode;
                 ui.draw_tile_body(&mut c, body, &HOST);
@@ -1348,6 +1355,23 @@ mod tests {
                 assert!(ui.held.is_empty());
             }
         }
+    }
+
+    #[test]
+    fn the_pads_go_to_the_row_of_the_pattern_that_plays() {
+        use tele_ui::PadLight;
+        let (_rt, mut ui) = ui();
+        ui.select_pattern(7 * BANK + 9);
+        ui.surface_overview();
+        ui.surface_locate(8, 5);
+        let pads = ui.surface_pads(8, 5);
+        assert_eq!((ui.surface_window(8), pads[1].light), ((7, 8), PadLight::On));
+        // Debajo del último banco no hay nada, y apretar ahí no hace nada.
+        assert!(pads[8..].iter().all(|p| p.light == PadLight::Off));
+        ui.surface_pad(0, 3, 8, 5);
+        assert_eq!(ui.pattern_index(), 7 * BANK + 9);
+        ui.surface_scroll(-1, -1, 8, 5);
+        assert_eq!(ui.surface_window(8), (6, 0));
     }
 
     #[test]
@@ -1368,7 +1392,7 @@ mod tests {
         draw(&mut ui);
         let r = find(&ui, Hit::MenuItem(1));
         mouse(&mut ui, MouseKind::Down, r.cx(), r.y + 9, false);
-        assert_eq!((ui.macros[1], ui.macro_of(Param::Freq)), (Some((2, Param::Freq)), Some(1)));
+        assert_eq!((ui.macros()[1], ui.macro_of(Param::Freq)), (Some((2, Param::Freq)), Some(1)));
         // Con otra pista elegida (desde su botón), sigue moviendo la 3.
         ui.set_param(2, Param::Freq, 50);
         ui.draw_tile_body(&mut c, body, &HOST);
@@ -1387,13 +1411,20 @@ mod tests {
         ui.select_track(2);
         let snap = ui.undo_snapshot().unwrap();
         ui.assign_macro(4, Some((2, Param::Freq)));
-        assert_eq!((ui.macros[1], ui.macro_of(Param::Freq)), (None, Some(4)));
+        assert_eq!((ui.macros()[1], ui.macro_of(Param::Freq)), (None, Some(4)));
         assert!(ui.undo_changed(&*snap));
         ui.undo_restore(snap);
         assert_eq!(ui.macro_of(Param::Freq), Some(1));
+        // Son de cada pattern, y cambiar suelta la perilla agarrada.
+        ui.gui.drag = Some(Drag::Macro(1, 0, 0, 50));
+        ui.select_pattern(1);
+        assert!(ui.macro_of(Param::Freq).is_none() && ui.gui.drag.is_none() && ui.surface_knob(1).is_none());
+        ui.assign_macro(1, Some((0, Param::Reso)));
+        ui.select_pattern(0);
+        assert_eq!(ui.macros()[1], Some((2, Param::Freq)));
         ui.open_menu(MenuKind::Macro(Param::Freq), Rect::default());
         key(&mut ui, KeyCode::Enter);
-        assert_eq!(ui.macros, [None; MACROS]);
+        assert_eq!(*ui.macros(), [None; MACROS]);
     }
 
     #[test]

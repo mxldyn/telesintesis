@@ -25,9 +25,9 @@ s mixer-envio --channel 1 --keys "tab tab"
 s mixer-master --mouse "down:1380,562 up:1380,562"
 
 # La patchera (la primera es la portada del sitio)
-s patchera vst.teleproj --keys "S-tab" --mouse "down:151,93 move:300,400 up:318,784 down:197,93 move:300,400 up:394,784 down:243,93 move:300,400 up:470,784 down:289,93 move:300,400 up:546,784 down:643,93 move:900,200 up:1317,93 move:1000,420"
+s patchera vst.teleproj --keys "S-tab" --mouse "down:151,151 move:300,400 up:318,784 down:197,151 move:300,400 up:394,784 down:243,151 move:300,400 up:470,784 down:289,151 move:300,400 up:546,784 down:643,93 move:900,200 up:1317,93 move:1000,420"
 s patchera-vacia vst.teleproj --keys "S-tab"
-s patchera-arrastrando vst.teleproj --keys "S-tab" --mouse "down:151,93 move:300,300 move:420,560"
-s patchera-pista vst.teleproj --keys "S-tab" --mouse "down:151,93 move:300,400 up:318,784 move:318,784"
+s patchera-arrastrando vst.teleproj --keys "S-tab" --mouse "down:151,151 move:300,300 move:420,560"
+s patchera-pista vst.teleproj --keys "S-tab" --mouse "down:151,151 move:300,400 up:318,784 move:318,784"
 s patchera-midi vst.teleproj --keys "S-tab" --mouse "down:643,93 move:900,200 up:1317,93 move:1317,93"
 s patchera-directa vst.teleproj --keys "S-tab" --mouse "down:242,848 move:300,760 up:103,686 move:242,848"

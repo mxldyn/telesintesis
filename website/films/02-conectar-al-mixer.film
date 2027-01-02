@@ -12,11 +12,11 @@ wait 3.5
 step 2
 say Tomá la salida T5, donde está el bajo… || Grab the T5 output, where the bass is…
 cam 404 250 1.8 1.2
-move 335,93 0.8
+move 335,151 0.8
 wait 1.2
 cam 728 450 1 1.6
 say …y llevala hasta la entrada del canal 02 || …and take it to the channel 02 input
-drag 335,93 420,330 330,600 241,783 2.8
+drag 335,151 420,330 330,600 241,783 2.8
 wait 2.5
 say Ahora el bajo tiene su propio canal || Now the bass has its own channel
 step 3

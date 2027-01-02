@@ -38,9 +38,9 @@ wait 0.3
 # La parte de atrás: tres cables.
 key esc
 key S-tab
-drag 870,93 700,420 318,784 0.9
-drag 916,93 760,420 394,784 0.8
-drag 962,93 820,420 470,784 0.8
+drag 870,151 700,420 318,784 0.9
+drag 916,151 760,420 394,784 0.8
+drag 962,151 820,420 470,784 0.8
 wait 0.2
 
 # El mixer, con cada pista en su canal.

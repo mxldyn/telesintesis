@@ -28,7 +28,8 @@ pub(crate) struct TelefemmeFile {
     /// El canal MIDI de cada pista, de 1 a 16 (0 = ninguno). Vacío: cada una el de su número.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<u8>,
-    /// A qué está asignada cada perilla de la miniatura.
+    /// Las perillas de la miniatura, de cuando (hasta la 0.1.3) valían para
+    /// todos los patterns. Ya no se escribe.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub macros: Vec<MacroFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -58,6 +59,9 @@ pub(crate) struct PatternFile {
     pub change: u8,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sends: ParamMap,
+    /// A qué está asignada cada perilla de la miniatura.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub macros: Vec<MacroFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tracks: Vec<TrackFile>,
 }
@@ -168,7 +172,7 @@ fn track_file(i: usize, t: &Track) -> TrackFile {
     }
 }
 
-pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; TRACKS], channels: &Channels, macros: &Macros) -> TelefemmeFile {
+pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; TRACKS], channels: &Channels) -> TelefemmeFile {
     let fresh = crate::presets::default_pattern();
     let blank = (Track::default(), Pattern::default());
     TelefemmeFile {
@@ -176,7 +180,7 @@ pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; 
         current: if current == 0 { 0 } else { current as u8 + 1 },
         mutes: (0..TRACKS).filter(|&t| mutes[t]).map(|t| t as u8 + 1).collect(),
         channels: if *channels == default_channels() { Vec::new() } else { channels.to_vec() },
-        macros: macros.iter().enumerate().filter_map(|(k, m)| m.map(|(track, p)| MacroFile { knob: k as u8 + 1, track: track as u8 + 1, param: p.key().into() })).collect(),
+        macros: Vec::new(),
         patterns: patterns
             .iter()
             .enumerate()
@@ -189,6 +193,7 @@ pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; 
                 per_track: p.per_track,
                 change: p.change,
                 sends: ALL_SENDS.into_iter().filter(|s| p.sends[*s as usize] != s.default_value()).map(|s| (s.key().to_string(), p.sends[s as usize])).collect(),
+                macros: p.macros.iter().enumerate().filter_map(|(k, m)| m.map(|(track, p)| MacroFile { knob: k as u8 + 1, track: track as u8 + 1, param: p.key().into() })).collect(),
                 tracks: p.tracks.iter().enumerate().filter(|(_, t)| ***t != blank.0).map(|(i, t)| track_file(i, t)).collect(),
             })
             .collect(),
@@ -201,8 +206,19 @@ pub(crate) struct Loaded {
     pub patterns: Vec<Arc<Pattern>>,
     pub mutes: [bool; TRACKS],
     pub channels: Channels,
-    pub macros: Macros,
     pub warnings: Vec<String>,
+}
+
+fn read_macros(list: &[MacroFile], warnings: &mut Vec<String>) -> Result<Macros, String> {
+    let mut macros: Macros = [None; MACROS];
+    for m in list {
+        let (knob, track) = (index(m.knob, MACROS, "perilla")?, index(m.track, TRACKS, "pista")?);
+        match Param::from_key(&m.param) {
+            Some(p) => macros[knob] = Some((track, p)),
+            None => warnings.push(format!("parámetro desconocido: {}", m.param)),
+        }
+    }
+    Ok(macros)
 }
 
 pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
@@ -211,6 +227,13 @@ pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
     }
     let mut warnings = Vec::new();
     let mut patterns = crate::presets::blank_patterns();
+    // Las que valían para todos van a cada pattern con algo y al elegido; los
+    // vacíos quedan libres, para no escribir los 128.
+    let shared = read_macros(&f.macros, &mut warnings)?;
+    if shared != [None; MACROS] {
+        let current = (f.current as usize).saturating_sub(1).min(PATTERNS - 1);
+        patterns[current] = Arc::new(Pattern { macros: shared, ..crate::presets::default_pattern() });
+    }
     for pf in &f.patterns {
         let mut p = Pattern { name: Name::new(&pf.name), per_track: pf.per_track, change: pf.change.min(CHANGES.len() as u8 - 1), ..Pattern::default() };
         p.length = pf.length.unwrap_or(p.length).min(STEPS as u8);
@@ -221,6 +244,7 @@ pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
                 None => warnings.push(format!("parámetro desconocido: {k}")),
             }
         }
+        p.macros = if pf.macros.is_empty() { shared } else { read_macros(&pf.macros, &mut warnings)? };
         if f.format < 3 {
             crate::old::resend(&mut p.sends);
         }
@@ -248,15 +272,7 @@ pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
     for (to, &c) in channels.iter_mut().zip(&f.channels) {
         *to = c.min(CHANNELS);
     }
-    let mut macros: Macros = [None; MACROS];
-    for m in &f.macros {
-        let (knob, track) = (index(m.knob, MACROS, "perilla")?, index(m.track, TRACKS, "pista")?);
-        match Param::from_key(&m.param) {
-            Some(p) => macros[knob] = Some((track, p)),
-            None => warnings.push(format!("parámetro desconocido: {}", m.param)),
-        }
-    }
-    Ok(Loaded { patterns, mutes, channels, macros, warnings })
+    Ok(Loaded { patterns, mutes, channels, warnings })
 }
 
 #[cfg(test)]
@@ -278,24 +294,35 @@ mod tests {
         t.trigs[3] = Trig { kind: TrigKind::Lock, ..Trig::default() };
         p.tracks[15] = Arc::new(t);
         p.tracks[2] = Arc::new(Track::default());
+        (p.macros[0], p.macros[7]) = (Some((15, Param::Freq)), Some((0, Param::LevA)));
         patterns[127] = Arc::new(p);
         let mut mutes = [false; TRACKS];
         mutes[11] = true;
         let mut channels = default_channels();
         (channels[0], channels[3]) = (11, 0);
-        let mut macros: Macros = [None; MACROS];
-        (macros[0], macros[7]) = (Some((15, Param::Freq)), Some((0, Param::LevA)));
-        let text = toml::to_string(&to_file(&patterns, 127, &mutes, &channels, &macros)).unwrap();
+        let text = toml::to_string(&to_file(&patterns, 127, &mutes, &channels)).unwrap();
         let file: TelefemmeFile = toml::from_str(&text).unwrap();
         assert_eq!(file.current, 128);
         let l = from_file(&file).unwrap();
-        assert!(l.patterns == patterns && l.mutes == mutes && l.channels == channels && l.macros == macros && l.warnings.is_empty(), "{text}");
+        assert!(l.patterns == patterns && l.mutes == mutes && l.channels == channels && l.warnings.is_empty(), "{text}");
+    }
+
+    #[test]
+    fn the_knobs_that_were_for_every_pattern_go_to_the_ones_in_use() {
+        let old = "format = 3\ncurrent = 5\nmacros = [{ knob = 2, track = 3, param = \"freq\" }]\n[[patterns]]\npattern = 1\nname = \"a\"\n";
+        let l = from_file(&toml::from_str(old).unwrap()).unwrap();
+        let mut want: Macros = [None; MACROS];
+        want[1] = Some((2, Param::Freq));
+        assert_eq!((l.patterns[0].macros, l.patterns[4].macros, l.patterns[1].macros), (want, want, [None; MACROS]));
+        let again = to_file(&l.patterns, 4, &l.mutes, &l.channels);
+        assert!(again.macros.is_empty() && again.patterns.len() == 2);
+        assert!(from_file(&again).unwrap().patterns == l.patterns);
     }
 
     #[test]
     fn a_new_machine_writes_almost_nothing() {
         let patterns = crate::presets::blank_patterns();
-        assert_eq!(toml::to_string(&to_file(&patterns, 0, &[false; TRACKS], &default_channels(), &[None; MACROS])).unwrap().trim(), "format = 3");
+        assert_eq!(toml::to_string(&to_file(&patterns, 0, &[false; TRACKS], &default_channels())).unwrap().trim(), "format = 3");
     }
 
     #[test]

@@ -82,6 +82,8 @@ pub struct App {
     routes_sent: Box<midimenu::RouteMatrix>,
     /// Las pistas que cada máquina tiene apartadas en el motor.
     splits_sent: [u32; tele_engine::MACHINE_SLOTS],
+    /// El lugar de la máquina de cada bus, como se le mandó al motor.
+    buses_sent: [Option<u8>; tele_core::BUSES],
     /// Menú MIDI de una máquina, si está abierto.
     midi_menu: Option<midimenu::MidiMenu>,
     /// Los puertos MIDI de entrada conectados, como se vieron la última vez
@@ -284,6 +286,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ports: ports::Ports::new(midi_outputs, midi_tx),
         routes_sent: Box::new([[false; tele_engine::MAX_NODES]; tele_engine::MAX_NODES]),
         splits_sent: [0; tele_engine::MACHINE_SLOTS],
+        buses_sent: [None; tele_core::BUSES],
         midi_menu: None,
         midi_ports_seen: Vec::new(),
         faults_seen: vec![0; plugins.len()],
@@ -506,7 +509,9 @@ impl tele_gfx::Screen for WindowScreen {
         let inputs = self.app.engine.in_channels;
         for m in self.app.machines.iter_mut() {
             m.input_channels(inputs);
+            m.input_machines(&self.app.setup.buses);
         }
+        self.app.push_buses();
         self.app.midi_sources_tick();
         if self.app.loading.is_none() {
             self.app.patch_follow_interfaces();

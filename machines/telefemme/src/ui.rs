@@ -34,7 +34,6 @@ struct UndoSnap {
     patterns: Vec<Arc<Pattern>>,
     mutes: [bool; TRACKS],
     channels: Channels,
-    macros: Macros,
 }
 
 pub struct TelefemmeUi {
@@ -45,8 +44,6 @@ pub struct TelefemmeUi {
     pub(crate) mutes: [bool; TRACKS],
     /// El canal MIDI que toca cada pista, en todos los patterns (0 = ninguno).
     pub(crate) channels: Channels,
-    /// A qué está asignada cada perilla de la miniatura, en todos los patterns.
-    pub(crate) macros: Macros,
     pub(crate) track: usize,
     /// El pattern a la vista: el que suena.
     pattern: usize,
@@ -92,7 +89,6 @@ impl TelefemmeUi {
             patterns: presets::blank_patterns(),
             mutes: [false; TRACKS],
             channels: default_channels(),
-            macros: [None; MACROS],
             track: 0,
             pattern: 0,
             seen: 0,
@@ -156,7 +152,7 @@ impl TelefemmeUi {
         let now = self.shared.pattern.load(Ordering::Relaxed);
         if now != self.seen {
             self.seen = now;
-            self.pattern = (now.max(0) as usize).min(PATTERNS - 1);
+            self.show_pattern((now.max(0) as usize).min(PATTERNS - 1));
         }
     }
 
@@ -276,30 +272,46 @@ impl TelefemmeUi {
 
     // ---------- las perillas de la miniatura ----------
 
+    /// A qué está asignada cada una, en el pattern a la vista.
+    pub(crate) fn macros(&self) -> &Macros {
+        &self.pat().macros
+    }
+
     /// Asigna una perilla (`None` = la libera). Un parámetro va en una sola:
     /// la que lo tenía lo suelta.
     pub(crate) fn assign_macro(&mut self, knob: usize, to: Option<(usize, Param)>) {
-        for m in &mut self.macros {
-            if to.is_some() && *m == to {
-                *m = None;
+        self.edit_pattern(|p| {
+            for m in &mut p.macros {
+                if to.is_some() && *m == to {
+                    *m = None;
+                }
             }
+            p.macros[knob] = to;
+        });
+    }
+
+    /// Cambia el pattern a la vista. Una perilla de la miniatura agarrada se
+    /// suelta: en el nuevo puede mover otra cosa.
+    fn show_pattern(&mut self, id: usize) {
+        if id != self.pattern && matches!(self.gui.drag, Some(crate::gui::Drag::Macro(..))) {
+            self.gui.drag = None;
         }
-        self.macros[knob] = to;
+        self.pattern = id;
     }
 
     /// Qué perilla de la miniatura mueve ese parámetro de la pista elegida.
     pub(crate) fn macro_of(&self, p: Param) -> Option<usize> {
-        self.macros.iter().position(|m| *m == Some((self.track, p)))
+        self.macros().iter().position(|m| *m == Some((self.track, p)))
     }
 
     pub(crate) fn set_macro(&mut self, knob: usize, v: i32) {
-        if let Some((track, p)) = self.macros[knob] {
+        if let Some((track, p)) = self.macros()[knob] {
             self.set_value_on(track, p, v);
         }
     }
 
     pub(crate) fn nudge_macro(&mut self, knob: usize, by: i32) {
-        if let Some((track, p)) = self.macros[knob] {
+        if let Some((track, p)) = self.macros()[knob] {
             self.nudge_on(track, p, by);
         }
     }
@@ -478,7 +490,7 @@ impl TelefemmeUi {
         self.send(Cmd::SelectPattern(id));
         // Parada no hay nada que esperar: se ve ya.
         if !self.gui.playing {
-            self.pattern = id;
+            self.show_pattern(id);
         }
     }
 
@@ -753,7 +765,8 @@ impl MachineUi for TelefemmeUi {
 
     // Una superficie de control: los patterns en la grilla, un banco por fila.
     fn surface_pads(&self, cols: usize, rows: usize) -> Vec<SurfacePad> {
-        let (bank0, col0) = self.surface_window(cols, rows);
+        self.gui.surface_seen.set(Some((cols, rows, std::time::Instant::now())));
+        let (bank0, col0) = self.surface_window(cols);
         let mut pads = vec![SurfacePad::default(); cols * rows];
         for (row, bank) in (bank0..PATTERNS / BANK).take(rows).enumerate() {
             for (col, n) in (col0..BANK).take(cols).enumerate() {
@@ -773,17 +786,17 @@ impl MachineUi for TelefemmeUi {
         pads
     }
 
-    fn surface_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
-        let (bank0, col0) = self.surface_window(cols, rows);
+    fn surface_pad(&mut self, col: usize, row: usize, cols: usize, _rows: usize) {
+        let (bank0, col0) = self.surface_window(cols);
         if col0 + col < BANK {
             self.select_pattern((bank0 + row) * BANK + col0 + col);
         }
     }
 
-    fn surface_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
-        let (bank, col) = self.surface_window(cols, rows);
+    fn surface_scroll(&mut self, dx: i32, dy: i32, cols: usize, _rows: usize) {
+        let (bank, col) = self.surface_window(cols);
         let step = |at: usize, by: i32, max: usize| (at as i32 + by).clamp(0, max as i32) as usize;
-        self.gui.surface_at = (step(bank, dy, (PATTERNS / BANK).saturating_sub(rows)), step(col, dx * cols as i32, BANK.saturating_sub(cols)));
+        self.gui.surface_at = (step(bank, dy, PATTERNS / BANK - 1), step(col, dx * cols as i32, BANK.saturating_sub(cols)));
     }
 
     fn surface_steps(&self, cols: usize, rows: usize) -> Vec<SurfacePad> {
@@ -832,6 +845,11 @@ impl MachineUi for TelefemmeUi {
         self.patterns_open()
     }
 
+    fn surface_locate(&mut self, cols: usize, _rows: usize) {
+        self.gui.surface_at = (self.pattern / BANK, self.pattern % BANK / cols.max(1) * cols);
+        self.gui.cursor = self.pattern;
+    }
+
     fn surface_step(&mut self, by: i32) -> bool {
         self.select_track((self.track as i32 + by).rem_euclid(TRACKS as i32) as usize);
         true
@@ -861,12 +879,12 @@ impl MachineUi for TelefemmeUi {
     }
 
     fn surface_knob(&self, k: usize) -> Option<u8> {
-        let (track, p) = self.macros.get(k).copied().flatten()?;
+        let (track, p) = self.macros().get(k).copied().flatten()?;
         Some((self.value_on(track, p) as u32 * 127 / p.max().max(1) as u32) as u8)
     }
 
     fn set_surface_knob(&mut self, k: usize, position: u8) {
-        if let Some((_, p)) = self.macros.get(k).copied().flatten() {
+        if let Some((_, p)) = self.macros().get(k).copied().flatten() {
             self.set_macro(k, (position as i32 * p.max() as i32 + 63) / 127);
         }
     }
@@ -878,12 +896,12 @@ impl MachineUi for TelefemmeUi {
     }
 
     fn undo_snapshot(&self) -> Option<Box<dyn std::any::Any>> {
-        Some(Box::new(UndoSnap { patterns: self.patterns.clone(), mutes: self.mutes, channels: self.channels, macros: self.macros }))
+        Some(Box::new(UndoSnap { patterns: self.patterns.clone(), mutes: self.mutes, channels: self.channels }))
     }
 
     fn undo_changed(&self, snapshot: &dyn std::any::Any) -> bool {
         let Some(s) = snapshot.downcast_ref::<UndoSnap>() else { return false };
-        self.mutes != s.mutes || self.channels != s.channels || self.macros != s.macros || self.patterns.iter().zip(&s.patterns).any(|(a, b)| !Arc::ptr_eq(a, b))
+        self.mutes != s.mutes || self.channels != s.channels || self.patterns.iter().zip(&s.patterns).any(|(a, b)| !Arc::ptr_eq(a, b))
     }
 
     fn undo_cost(&self, snapshot: &dyn std::any::Any) -> usize {
@@ -895,7 +913,6 @@ impl MachineUi for TelefemmeUi {
 
     fn undo_restore(&mut self, snapshot: Box<dyn std::any::Any>) {
         let Ok(s) = snapshot.downcast::<UndoSnap>() else { return };
-        self.macros = s.macros;
         for (id, p) in s.patterns.into_iter().enumerate() {
             if !Arc::ptr_eq(&p, &self.patterns[id]) {
                 self.put_pattern(id, p);
@@ -912,7 +929,7 @@ impl MachineUi for TelefemmeUi {
     }
 
     fn save(&self, _base_dir: &Path) -> toml::Table {
-        toml::Table::try_from(file::to_file(&self.patterns, self.pattern, &self.mutes, &self.channels, &self.macros)).unwrap_or_default()
+        toml::Table::try_from(file::to_file(&self.patterns, self.pattern, &self.mutes, &self.channels)).unwrap_or_default()
     }
 
     fn load(&mut self, table: &toml::Table, _base_dir: &Path) -> Result<(), String> {
@@ -937,7 +954,6 @@ impl MachineUi for TelefemmeUi {
         for (t, channel) in loaded.channels.into_iter().enumerate() {
             self.set_channel(t, channel as i32);
         }
-        self.macros = loaded.macros;
         self.select_pattern(current.min(PATTERNS - 1));
         if !loaded.warnings.is_empty() {
             self.message = loaded.warnings.join(" · ");

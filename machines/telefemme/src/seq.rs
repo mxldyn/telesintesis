@@ -862,6 +862,19 @@ impl TelefemmeUi {
                 self.zone(r, Hit::PatternCell(p));
             }
         }
+        // Lo que una superficie conectada tiene en sus pads: un marco
+        // alrededor de esos patterns.
+        if let Some((w, h, when)) = self.gui.surface_seen.get()
+            && when.elapsed() < std::time::Duration::from_secs(1)
+        {
+            let (bank, col) = self.surface_window(w);
+            let (x, y) = (g.x + g.w * col as i32 / cols, g.y + g.h * bank as i32 / rows);
+            let (right, bottom) = (g.x + g.w * ((col + w) as i32).min(cols) / cols, g.y + g.h * ((bank + h) as i32).min(rows) / rows);
+            let r = Rect { x: x - 3, y: y - 3, w: right - x + 2, h: bottom - y + 2 };
+            skin::round_frame(c, r, 4, tok::ink());
+            skin::round_frame(c, Rect { x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 }, 3, tok::ink());
+            c.text_small(r.x + r.w - 26, r.y - 9, "pads", tok::ink());
+        }
     }
 
     /// Lo último que sonó en la pista, para la pantalla de la miniatura.

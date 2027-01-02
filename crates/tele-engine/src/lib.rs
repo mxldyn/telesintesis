@@ -24,7 +24,7 @@ use std::error::Error;
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
-use tele_core::{AudioIn, Machine, MidiBuffer, MidiMsg, ProcessContext, Transport};
+use tele_core::{AudioIn, BUSES, Machine, MidiBuffer, MidiMsg, ProcessContext, Transport};
 
 /// Tamaño máximo del bloque interno; los buffers de cpal se parten en trozos.
 pub const MAX_BLOCK: usize = 512;
@@ -128,6 +128,9 @@ pub enum EngineCmd {
     /// (bit `k` = la salida `k`): dejan de sonar por su salida principal y
     /// quedan como fuente del mixer ([`Layout::sub_source`]).
     Split { slot: usize, mask: u32 },
+    /// Qué máquina (su lugar) trae el bus `bus` a las que escuchan a otras
+    /// (ver [`AudioIn::buses`]); `None` = ninguna.
+    Bus { bus: usize, slot: Option<u8> },
 }
 
 /// Cómo se numeran fuentes, destinos y canales del mixer.
@@ -848,6 +851,9 @@ pub struct Rt {
     machine_audio: Vec<Stereo>,
     /// Qué salidas propias tiene apartadas cada máquina.
     splits: Vec<u32>,
+    /// Qué máquina trae cada bus, y su audio de este bloque (ver [`EngineCmd::Bus`]).
+    buses: [Option<usize>; BUSES],
+    bus_audio: Vec<Stereo>,
     /// Escucha previa de las máquinas: se suma a un par físico.
     cue: Box<Stereo>,
     cue_out: usize,
@@ -932,6 +938,8 @@ impl Rt {
             mixer,
             machine_audio: vec![[[0.0; MAX_BLOCK]; 2]; n * (1 + SUB_OUTS)],
             splits: vec![0; n],
+            buses: [None; BUSES],
+            bus_audio: vec![[[0.0; MAX_BLOCK]; 2]; BUSES],
             cue: Box::new([[0.0; MAX_BLOCK]; 2]),
             cue_out: 0,
             cue_level: 1.0,
@@ -1040,6 +1048,11 @@ impl Rt {
                     }
                     self.splits[slot] = mask;
                     m.split(mask);
+                }
+            }
+            EngineCmd::Bus { bus, slot } => {
+                if let Some(b) = self.buses.get_mut(bus) {
+                    *b = slot.map(usize::from).filter(|&s| s < self.layout.machines);
                 }
             }
             EngineCmd::Route { src, dst, on } => {
@@ -1285,7 +1298,14 @@ impl Rt {
         self.read_audio_input(frames);
 
         let layout = self.layout;
-        for (i, m) in self.machines.iter_mut().enumerate() {
+        // Primero las que no escuchan a otras: así las que sí las oyen en
+        // este mismo bloque. Entre dos que escuchan puede haber uno de retardo.
+        let n = self.machines.len();
+        for (i, second) in (0..n).map(|i| (i, false)).chain((0..n).map(|i| (i, true))) {
+            let m = &mut self.machines[i];
+            if m.listens() != second {
+                continue;
+            }
             // MIDI de entrada de esta máquina, ordenado por frame.
             let inbuf = &mut self.inbuf;
             inbuf.clear();
@@ -1312,8 +1332,26 @@ impl Rt {
 
             let out = &mut self.machine_out[i];
             out.clear();
+            // Lo que traen los buses. El de ella misma, no: se realimentaría.
+            let here = |bus: Option<usize>| second && bus.is_some_and(|s| s != i);
+            for (buf, slot) in self.bus_audio.iter_mut().zip(self.buses) {
+                if let Some(s) = slot
+                    && here(slot)
+                {
+                    for (to, from) in buf.iter_mut().zip(&self.machine_audio[s]) {
+                        to[..frames].copy_from_slice(&from[..frames]);
+                    }
+                }
+            }
+            let mut buses: [[&[f32]; 2]; BUSES] = [[&[], &[]]; BUSES];
+            for (bus, (buf, slot)) in buses.iter_mut().zip(self.bus_audio.iter().zip(self.buses)) {
+                if here(slot) {
+                    *bus = [&buf[0][..frames], &buf[1][..frames]];
+                }
+            }
             let [buf_l, buf_r] = &mut self.machine_audio[i];
-            let audio_in = if self.audio_rx.is_some() { AudioIn { data: &self.in_scratch[..frames * self.in_channels], channels: self.in_channels } } else { AudioIn::NONE };
+            let (data, channels) = if self.audio_rx.is_some() { (&self.in_scratch[..frames * self.in_channels], self.in_channels) } else { (&[][..], 0) };
+            let audio_in = AudioIn { data, channels, buses: &buses };
             let mut ctx = ProcessContext {
                 audio_in,
                 transport: &self.machine_transport[i],
@@ -1494,6 +1532,59 @@ mod tests {
         rt.mixer.clear_peaks();
         assert_eq!(peaks(&mut rt), (0.5, 0.0));
         assert_eq!((layout.sub_source(2, 0), layout.sub_source(0, SUB_OUTS)), (Source::None, Source::None));
+    }
+
+    #[test]
+    fn a_machine_that_listens_hears_another_in_the_same_block_whatever_their_places() {
+        /// Suena a un nivel que cambia en cada bloque.
+        struct Count(f32);
+        impl Machine for Count {
+            fn name(&self) -> &str {
+                "count"
+            }
+            fn prepare(&mut self, _: f32, _: usize) {}
+            fn process(&mut self, ctx: &mut ProcessContext) {
+                self.0 += 0.001;
+                ctx.out_l.fill(self.0);
+                ctx.out_r.fill(-self.0);
+            }
+        }
+        /// Repite el bus 3.
+        struct Ear;
+        impl Machine for Ear {
+            fn name(&self) -> &str {
+                "ear"
+            }
+            fn prepare(&mut self, _: f32, _: usize) {}
+            fn listens(&self) -> bool {
+                true
+            }
+            fn process(&mut self, ctx: &mut ProcessContext) {
+                for i in 0..ctx.out_l.len() {
+                    ctx.out_l[i] = ctx.audio_in.sample(tele_core::BUS_CHANNEL + 6, i);
+                    ctx.out_r[i] = ctx.audio_in.sample(tele_core::BUS_CHANNEL + 7, i);
+                }
+            }
+        }
+        let layout = Layout { machines: 2, ext_in: 0, ext_out: 0, audio_in: 0 };
+        let machines: [Vec<Box<dyn Machine>>; 2] = [vec![Box::new(Ear), Box::new(Count(0.0))], vec![Box::new(Count(0.0)), Box::new(Ear)]];
+        for (ear, machines) in machines.into_iter().enumerate() {
+            let cfg = EngineConfig { tempo: 120.0, machines, midi_in: vec![], midi_out: None, midi_out_ports: 0, audio_inputs: vec![] };
+            let mut rt = Rt::new(cfg, layout, 48_000.0, None, 0);
+            let heard = |rt: &mut Rt| {
+                rt.process_block(64, Instant::now());
+                (rt.machine_audio[ear][0][63], rt.machine_audio[ear][1][63], rt.machine_audio[1 - ear][0][63])
+            };
+            assert_eq!(heard(&mut rt).0, 0.0, "sin bus no oye nada");
+            rt.apply(EngineCmd::Bus { bus: 3, slot: Some(1 - ear as u8) });
+            for _ in 0..3 {
+                let (l, r, now) = heard(&mut rt);
+                assert!(now > 0.0 && (l, r) == (now, -now), "{l} {r} {now}");
+            }
+            // A ella misma no se oye.
+            rt.apply(EngineCmd::Bus { bus: 3, slot: Some(ear as u8) });
+            assert_eq!(heard(&mut rt).0, 0.0);
+        }
     }
 
     #[test]

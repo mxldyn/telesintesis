@@ -70,11 +70,14 @@ If you plug a track into a channel of its own, that track **stops playing throug
 
 ### Audio into a track
 
-Below the outputs, `AUDIO IN` has an input per track. Run a cable from an input pair of your interface to `T7`, for example, and what you have plugged in there is mixed into track 7, with its effects.
+Above the outputs, `AUDIO IN` has an input per track. Run a cable from an input pair of your interface to `T7`, for example, and what you have plugged in there is mixed into track 7, with its effects.
 
 It's the same as choosing the inputs with the track's `I INPUT` button: what you change in one place shows in the other. And like everything in a track's sound, it belongs to the **part** in use, which is written next to `AUDIO IN`.
 
-- Only inputs of the interface can go here, not other machines.
+**Another machine** can go in too: take the `OUT` of a telefemme to `T3` and it goes through track 3, with its effects, its scenes and recording. The track's `INP` knob sets how much comes in.
+
+- The machine keeps sounding through its mixer channel. To hear it only through the track, pull that cable.
+- Two teletracks cannot listen to each other: they would feed back.
 - A cable brings both sides of the pair, in stereo. For just one, in mono, use the button.
 
 ## MIDI: IN, OUT and THRU

@@ -2104,7 +2104,7 @@ impl TeletrackUi {
         if matches!(button, Button::Input | Button::Quant) {
             let open = self.gui.wave_menu.take().is_some_and(|m| m.button() == button);
             if !open {
-                self.gui.wave_menu = Some(if button == Button::Input { WaveMenu::Input(self.track_inputs(self.track).0 as usize) } else { WaveMenu::Quant(self.quant_now() as usize) });
+                self.gui.wave_menu = Some(if button == Button::Input { WaveMenu::Input((self.track_inputs(self.track).0 as usize).min(self.input_last())) } else { WaveMenu::Quant(self.quant_now() as usize) });
             }
             return;
         }
@@ -4573,6 +4573,7 @@ impl TeletrackUi {
             (0, _) => "I INPUT".to_string(),
             (crate::MIDI_IN_ALL, _) if midi => "I IN ALL".to_string(),
             (l, _) if midi => format!("I IN CH {l}"),
+            _ if self.machine_input(self.track).is_some() => format!("I IN {:.14}", self.machine_input(self.track).unwrap_or_default().to_uppercase()),
             (l, 0) => format!("I IN {l}"),
             (l, r) => format!("I IN {l}+{r}"),
         };
@@ -4608,8 +4609,9 @@ impl TeletrackUi {
         let title = format!("{} {}", t(if midi { "tt.midi_input_title" } else { "tt.input_title" }), track_label(self.track));
         let title = if midi { title } else { format!("{title} · {}", tele_ui::MachineUi::audio_ins_of(self)) };
         // Las de audio son los mismos cables de la patchera: lo dice abajo.
-        let more = if midi || n == 0 { 0 } else { 16 };
-        let hint = if midi { t("tt.midi_input_hint") } else if n == 0 { t("tt.no_inputs") } else { t("tt.input_hint") };
+        let more = if midi { 0 } else { 16 };
+        let other = self.machine_input(self.track).map(|m| format!("{} {}", t("tt.input_machine"), m.to_uppercase()));
+        let hint = if let Some(from) = &other { from.as_str() } else if midi { t("tt.midi_input_hint") } else if n == 0 { t("tt.no_inputs") } else { t("tt.input_hint") };
         let w = w.max(text_w(hint) + 20);
         let r = popup(c, self.gui.wave_chips[3], w, 30 + rows * (ch + gap) - gap + 30 + more, &title);
         self.gui.hits.push((r, Hit::Popup));
@@ -7796,6 +7798,14 @@ pub(crate) mod tests {
         MachineUi::set_audio_in(&mut ui, 8, 3, 4);
         assert_eq!((ui.track_inputs(6), ui.track_inputs(8)), ((1, 2), midi));
         assert_eq!(MachineUi::audio_ins_of(&ui), "PART 1");
+        // Otra máquina por el segundo bus: tiene su nombre, y elegir una
+        // entrada de la interfaz la reemplaza entera.
+        MachineUi::input_machines(&mut ui, &["vst".into(), "telefemme".into()]);
+        let bus = tele_core::BUS_CHANNEL as u8 + 3;
+        MachineUi::set_audio_in(&mut ui, 6, bus, bus + 1);
+        assert_eq!((ui.track_inputs(6), ui.machine_input(6)), ((bus, bus + 1), Some("telefemme")));
+        ui.pick_input(2);
+        assert_eq!((ui.track_inputs(6), ui.machine_input(6)), ((2, 0), None));
     }
 
     #[test]

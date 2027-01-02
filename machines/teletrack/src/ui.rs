@@ -196,6 +196,8 @@ pub struct TeletrackUi {
     pub(crate) macros: crate::file::PartMacros,
     /// Canales de entrada de la interfaz de audio abierta (0 = ninguna).
     pub(crate) input_channels: usize,
+    /// De qué máquina es cada bus (ver [`tele_core::BUSES`]).
+    pub(crate) input_machines: Vec<String>,
     /// La espera (`QUANT_*`) con que graba cada pista: cuándo empieza y
     /// termina una toma. Se guarda con el proyecto.
     pub(crate) rec_quant: [u8; ALL_TRACKS],
@@ -250,6 +252,7 @@ impl TeletrackUi {
             macros: Default::default(),
             solos: [false; ALL_TRACKS],
             input_channels: 0,
+            input_machines: Vec::new(),
             rec_quant: [QUANT_DIRECT; ALL_TRACKS],
             take: None,
             host_playing: false,
@@ -400,7 +403,8 @@ impl TeletrackUi {
     /// suena en mono y con dos en estéreo (la primera a la izquierda). Una
     /// tercera reemplaza a la más vieja.
     pub fn toggle_input(&mut self, track: usize, channel: u8) {
-        let (l, r) = self.track_inputs(track);
+        // La de otra máquina no se mezcla con las de la interfaz: se va.
+        let (l, r) = if self.machine_input(track).is_some() { (0, 0) } else { self.track_inputs(track) };
         let (l, r) = match channel {
             c if c == l => (r, 0),
             c if c == r => (l, 0),
@@ -418,8 +422,19 @@ impl TeletrackUi {
             self.set_part_param(part, track, Param::InL, left.min(crate::MIDI_IN_ALL));
             return;
         }
-        self.set_part_param(part, track, Param::InL, left.min(MAX_INPUTS));
-        self.set_part_param(part, track, Param::InR, right.min(MAX_INPUTS));
+        self.set_part_param(part, track, Param::InL, left.min(LAST_INPUT));
+        self.set_part_param(part, track, Param::InR, right.min(LAST_INPUT));
+    }
+
+    /// La máquina que entra en la pista, si lo que entra es otra máquina
+    /// («—» si ya no está).
+    pub(crate) fn machine_input(&self, track: usize) -> Option<&str> {
+        let l = self.track_inputs(track).0;
+        if is_midi(track) {
+            return None;
+        }
+        let bus = l.checked_sub(MAX_INPUTS + 1)? as usize / 2;
+        Some(self.input_machines.get(bus).map_or("—", String::as_str))
     }
 
     /// Si la pista MIDI reenvía en vivo por su canal lo que le llega.
@@ -457,9 +472,11 @@ impl TeletrackUi {
 
     /// El primer banco y la primera columna de patterns que muestra una
     /// grilla de pads de ese tamaño, sin salirse de lo que hay.
-    pub(crate) fn surface_window(&self, cols: usize, rows: usize) -> (usize, usize) {
+    /// Desde qué banco y pattern muestran los pads. El último banco puede
+    /// quedar primero, con las filas que siguen apagadas.
+    pub(crate) fn surface_window(&self, cols: usize) -> (usize, usize) {
         let (bank, col) = self.gui.surface_at;
-        (bank.min(self.song.banks.saturating_sub(rows)), col.min(PATTERNS.saturating_sub(cols)))
+        (bank.min(self.song.banks.saturating_sub(1)), col.min(PATTERNS.saturating_sub(cols)))
     }
 
     /// Pide pasar a un pattern (banco × 16 + número): ya mismo si está
@@ -2128,7 +2145,7 @@ impl MachineUi for TeletrackUi {
     fn surface_pads(&self, cols: usize, rows: usize) -> Vec<tele_ui::SurfacePad> {
         use tele_ui::{PadLight, SurfacePad};
         self.gui.surface_seen.set(Some((cols, rows, Instant::now())));
-        let (bank0, col0) = self.surface_window(cols, rows);
+        let (bank0, col0) = self.surface_window(cols);
         let (current, queued) = (self.pattern_index(), self.shared.queued.load(Ordering::Relaxed));
         let mut pads = vec![SurfacePad::default(); cols * rows];
         for (row, bank) in (bank0..self.song.banks).take(rows).enumerate() {
@@ -2150,8 +2167,8 @@ impl MachineUi for TeletrackUi {
         pads
     }
 
-    fn surface_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
-        let (bank0, col0) = self.surface_window(cols, rows);
+    fn surface_pad(&mut self, col: usize, row: usize, cols: usize, _rows: usize) {
+        let (bank0, col0) = self.surface_window(cols);
         let (bank, n) = (bank0 + row, col0 + col);
         if bank < self.song.banks && n < PATTERNS {
             self.select_pattern(bank * PATTERNS + n);
@@ -2190,6 +2207,15 @@ impl MachineUi for TeletrackUi {
         self.gui.view == crate::gui::View::Patterns
     }
 
+    fn surface_locate(&mut self, cols: usize, _rows: usize) {
+        let now = self.pattern_index();
+        let bank = now / PATTERNS;
+        self.gui.surface_at = (bank, now % PATTERNS / cols.max(1) * cols);
+        self.gui.patterns.cursor = now;
+        // En la ventana, con un banco de más arriba a la vista.
+        self.gui.patterns.scroll = bank.saturating_sub(1);
+    }
+
     fn surface_step(&mut self, by: i32) -> bool {
         // Por las dieciséis: las de audio y, después, las MIDI; da la vuelta.
         self.select_track((self.track as i32 + by).rem_euclid(ALL_TRACKS as i32) as usize);
@@ -2208,12 +2234,12 @@ impl MachineUi for TeletrackUi {
         self.stop_track(self.track);
     }
 
-    fn surface_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
+    fn surface_scroll(&mut self, dx: i32, dy: i32, cols: usize, _rows: usize) {
         // De costado, también la página de slices de los botones de disparo.
         self.scroll_slices(dx, cols);
-        let (bank0, col0) = self.surface_window(cols, rows);
+        let (bank0, col0) = self.surface_window(cols);
         let step = |at: usize, d: i32, by: usize, max: usize| (at as i32 + d * by as i32).clamp(0, max as i32) as usize;
-        self.gui.surface_at = (step(bank0, dy, 1, self.song.banks.saturating_sub(rows)), step(col0, dx, cols, PATTERNS.saturating_sub(cols)));
+        self.gui.surface_at = (step(bank0, dy, 1, self.song.banks.saturating_sub(1)), step(col0, dx, cols, PATTERNS.saturating_sub(cols)));
         let (bank, col) = self.gui.surface_at;
         let first = self.gui.surface_slices * cols;
         self.message = format!("pads · bank {} · {}-{} · slices {}-{}", crate::file::bank_label(bank), col + 1, (col + cols).min(PATTERNS), first + 1, first + cols);
@@ -2258,6 +2284,12 @@ impl MachineUi for TeletrackUi {
         self.input_channels = channels;
         // El host llama acá en cada cuadro: los VST hacen lo suyo.
         self.vst_tick();
+    }
+
+    fn input_machines(&mut self, names: &[String]) {
+        if self.input_machines != names {
+            self.input_machines = names.to_vec();
+        }
     }
 
     fn audio_ins(&self) -> Vec<(u8, u8)> {

@@ -328,7 +328,7 @@ pub struct Home {
     /// Lo agarrado en el lienzo: una miniatura que se mueve, o el fondo.
     grab: Option<Grab>,
     /// Hay que correr el lienzo hasta que se vea la miniatura del foco.
-    reveal: bool,
+    pub(crate) reveal: bool,
     /// Último foco en el lienzo, para volver desde el mixer con esc.
     last_tile: Focus,
     /// Lo que sale de cada canal (y del principal): izquierda, derecha.

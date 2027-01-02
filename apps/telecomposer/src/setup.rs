@@ -428,6 +428,11 @@ pub struct Setup {
     /// nombre: se guardan hasta que vuelvan.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub parked: BTreeMap<String, Parked>,
+    /// Las máquinas que le entran a una pista de otra, cada una por su bus
+    /// (el lugar en la lista). La pista guarda el número: por eso una que se
+    /// saca conserva el suyo.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub buses: Vec<String>,
 }
 
 /// Los cables de una interfaz de audio que no está: vuelven con ella.
@@ -483,7 +488,7 @@ impl Setup {
                 }
             }
         }
-        Self { tempo: 120.0, master: None, machines: None, external, routes, mixer: BTreeMap::new(), channels: Vec::new(), main: default_main(), clock: BTreeMap::new(), tiles: BTreeMap::new(), cables: BTreeMap::new(), patch_in: String::new(), patch_out: String::new(), parked: BTreeMap::new() }
+        Self { tempo: 120.0, master: None, machines: None, external, routes, mixer: BTreeMap::new(), channels: Vec::new(), main: default_main(), clock: BTreeMap::new(), tiles: BTreeMap::new(), cables: BTreeMap::new(), patch_in: String::new(), patch_out: String::new(), parked: BTreeMap::new(), buses: Vec::new() }
     }
 
     /// Deja `channels` con los 16 canales en orden. Un proyecto sin canales

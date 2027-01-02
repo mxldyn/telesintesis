@@ -388,7 +388,7 @@ pub(crate) fn load(table: &toml::Table) -> Result<Loaded, String> {
     }
     let blank = Arc::new(crate::presets::default_pattern());
     patterns.resize(PATTERNS, blank);
-    Ok(Loaded { patterns, mutes, channels: default_channels(), macros: [None; MACROS], warnings: Vec::new() })
+    Ok(Loaded { patterns, mutes, channels: default_channels(), warnings: Vec::new() })
 }
 
 #[cfg(test)]

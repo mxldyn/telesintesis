@@ -38,23 +38,40 @@ impl Transport {
     }
 }
 
-/// Lo que entra por la interfaz de audio en el bloque: todos sus canales,
-/// intercalados (`channels` muestras por frame).
+/// Cuántas máquinas le pueden entrar a otra a la vez, cada una por un bus
+/// estéreo.
+pub const BUSES: usize = 16;
+/// El primer canal (desde 0) de los buses: van detrás de todos los que puede
+/// tener una interfaz, dos por bus.
+pub const BUS_CHANNEL: usize = 64;
+
+/// El audio que le entra a una máquina en el bloque: todos los canales de la
+/// interfaz, intercalados (`channels` muestras por frame), y lo que suena en
+/// otras máquinas, por los buses.
 #[derive(Clone, Copy, Debug)]
 pub struct AudioIn<'a> {
     pub data: &'a [f32],
     pub channels: usize,
+    /// Izquierda y derecha de cada bus; los que no traen nada, vacíos.
+    pub buses: &'a [[&'a [f32]; 2]],
 }
 
 impl AudioIn<'_> {
     /// Sin interfaz de entrada.
-    pub const NONE: AudioIn<'static> = AudioIn { data: &[], channels: 0 };
+    pub const NONE: AudioIn<'static> = AudioIn { data: &[], channels: 0, buses: &[] };
+
+    /// Si el canal `channel` (desde 0) está: uno de la interfaz, o de un bus.
+    #[inline]
+    pub fn has(&self, channel: usize) -> bool {
+        channel < self.channels || (BUS_CHANNEL..BUS_CHANNEL + 2 * self.buses.len()).contains(&channel)
+    }
 
     /// La muestra del canal `channel` (desde 0) en el frame `frame`; 0 si no está.
     #[inline]
     pub fn sample(&self, channel: usize, frame: usize) -> f32 {
         if channel >= self.channels {
-            return 0.0;
+            let Some(k) = channel.checked_sub(BUS_CHANNEL) else { return 0.0 };
+            return self.buses.get(k / 2).and_then(|b| b[k % 2].get(frame)).copied().unwrap_or(0.0);
         }
         self.data.get(frame * self.channels + channel).copied().unwrap_or(0.0)
     }
@@ -86,7 +103,12 @@ pub trait Machine: Send {
     fn name(&self) -> &str;
     /// Se llama antes del primer `process`, fuera del hilo de audio.
     fn prepare(&mut self, sample_rate: f32, max_block: usize);
-    fn process(&mut self, ctx: &mut ProcessContext);
+/// Si le puede entrar el audio de otras máquinas: se procesa después que
+    /// las que no, para oírlas en el mismo bloque.
+    fn listens(&self) -> bool {
+        false
+    }
+        fn process(&mut self, ctx: &mut ProcessContext);
     /// Suma en `l`/`r` lo que la máquina manda a la salida de escucha (CUE)
     /// en este bloque. Se llama después de `process`, en el hilo de audio.
     fn render_cue(&mut self, _l: &mut [f32], _r: &mut [f32]) {}

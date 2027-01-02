@@ -2054,13 +2054,14 @@ impl TeletrackRt {
             for v in track.voices.iter_mut() {
                 v.render(bl, br);
             }
-            // La entrada de la interfaz elegida (InL, y en estéreo InR) se
+            // La entrada elegida (InL, y en estéreo InR), de la interfaz o de
+            // otra máquina, se
             // mezcla con la pista antes de sus efectos: INP de potencia
             // constante, para que el nivel no caiga a mitad de camino.
             let (in_l, in_r) = (v(Param::InL) as usize, v(Param::InR) as usize);
-            let channels = ctx.audio_in.channels;
-            if in_l > 0 && in_l <= channels {
-                let (a, b) = (in_l - 1, if in_r > 0 && in_r <= channels { in_r - 1 } else { in_l - 1 });
+            let there = |c: usize| c > 0 && ctx.audio_in.has(c - 1);
+            if there(in_l) {
+                let (a, b) = (in_l - 1, if there(in_r) { in_r - 1 } else { in_l - 1 });
                 let angle = smooth(Param::InMx) / 127.0 * std::f32::consts::FRAC_PI_2;
                 let goal = [angle.cos(), angle.sin()];
                 // El nivel de lo que entra (antes de INP), para el medidor de la ficha.
@@ -2232,6 +2233,10 @@ impl TeletrackRt {
 }
 
 impl Machine for TeletrackRt {
+    fn listens(&self) -> bool {
+        true
+    }
+
     fn name(&self) -> &str {
         "teletrack"
     }
@@ -2473,7 +2478,7 @@ mod tests {
             for block in 0..8 {
                 let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: true, beat: block as f64 * 256.0 * per_frame, beats_per_frame: per_frame };
                 let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
-                let audio_in = tele_core::AudioIn { data: &[], channels: 0 };
+                let audio_in = tele_core::AudioIn { data: &[], channels: 0, buses: &[] };
                 rt.process(&mut ProcessContext { audio_in, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
                 peaks[0] = l.iter().fold(peaks[0], |p, x| p.max(x.abs()));
                 for out in 0..2 {
@@ -2514,7 +2519,7 @@ mod tests {
             while out.len() < frames {
                 let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: true, beat, beats_per_frame: per_frame };
                 let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
-                let audio_in = tele_core::AudioIn { data: &[], channels: 0 };
+                let audio_in = tele_core::AudioIn { data: &[], channels: 0, buses: &[] };
                 rt.process(&mut ProcessContext { audio_in, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
                 out.extend(l);
                 beat += 256.0 * per_frame;
@@ -2567,6 +2572,32 @@ mod tests {
     }
 
     #[test]
+    fn another_machine_comes_into_a_track_by_its_bus_even_without_an_interface() {
+        use crate::model::*;
+        let (mut rt, mut ui) = crate::new(Arc::new(teleplug::Registry::default()));
+        rt.prepare(48_000.0, 256);
+        let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: false, beat: 0.0, beats_per_frame: 0.0 };
+        let (left, right) = ([0.25; 256], [-0.1; 256]);
+        let buses: [[&[f32]; 2]; 2] = [[&[], &[]], [&left, &right]];
+        let part = ui.part_index();
+        ui.set_part_param(part, 2, Param::InMx, 127);
+        let mut run = |bus: u8, ui: &mut crate::ui::TeletrackUi| {
+            let first = tele_core::BUS_CHANNEL as u8 + 2 * bus + 1;
+            ui.set_inputs(2, first, first + 1);
+            let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+            for _ in 0..40 {
+                let audio_in = tele_core::AudioIn { data: &[], channels: 0, buses: &buses };
+                rt.process(&mut ProcessContext { audio_in, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut MidiBuffer::default() });
+            }
+            (l[255], r[255])
+        };
+        let (l, r) = run(1, &mut ui);
+        assert!((l - 0.25).abs() < 1e-3 && (r + 0.1).abs() < 1e-3, "{l} {r}");
+        // Uno que no trae nada, y uno que no hay: silencio.
+        assert!(run(0, &mut ui).0.abs() < 1e-3 && run(5, &mut ui).0.abs() < 1e-3);
+    }
+
+    #[test]
     fn the_chosen_interface_input_is_mixed_into_the_track_with_inp() {
         use crate::model::*;
         let (mut rt, mut ui) = crate::new(Arc::new(teleplug::Registry::default()));
@@ -2578,7 +2609,7 @@ mod tests {
         let mut run = |rt: &mut Box<dyn tele_core::Machine>, blocks: usize| {
             let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
             for _ in 0..blocks {
-                let audio_in = tele_core::AudioIn { data: &input, channels: 4 };
+                let audio_in = tele_core::AudioIn { data: &input, channels: 4, buses: &[] };
                 rt.process(&mut ProcessContext { audio_in, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
             }
             (l[255], r[255])
@@ -2770,7 +2801,7 @@ mod tests {
             for _ in 0..blocks {
                 let input: Vec<f32> = (0..256).flat_map(|i| { let x = (n + i) as f32 / 100_000.0; [x, -x] }).collect();
                 n += 256;
-                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn { data: &input, channels: 2 }, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
+                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn { data: &input, channels: 2, buses: &[] }, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
             }
         };
         // Sin entrada elegida no graba, y dice por qué.
@@ -2805,7 +2836,7 @@ mod tests {
             let silence = vec![0.0; 512];
             let mut peak = 0.0f32;
             for _ in 0..4 {
-                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn { data: &silence, channels: 2 }, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
+                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn { data: &silence, channels: 2, buses: &[] }, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
                 peak = l.iter().fold(peak, |p, x| p.max(x.abs()));
             }
             peak
@@ -2854,7 +2885,7 @@ mod tests {
             while (frame as f64) * bpf < until_beat {
                 let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: true, beat: frame as f64 * bpf, beats_per_frame: bpf };
                 let input: Vec<f32> = (0..256).map(|i| (frame + i) as f32 / 1000.0).collect();
-                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn { data: &input, channels: 1 }, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
+                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn { data: &input, channels: 1, buses: &[] }, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
                 frame += 256;
             }
         };
@@ -2889,7 +2920,7 @@ mod tests {
             let silence = vec![0.0; 256];
             for _ in 0..800 {
                 let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: true, beat: frame as f64 * bpf, beats_per_frame: bpf };
-                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn { data: &silence, channels: 1 }, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
+                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn { data: &silence, channels: 1, buses: &[] }, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut midi });
                 frame += 256;
                 peak = l.iter().fold(peak, |p, x| p.max(x.abs()));
             }

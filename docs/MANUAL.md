@@ -468,8 +468,9 @@ una perilla de la miniatura o las vuelven a su valor de fábrica (con un paso to
 - **Las ocho perillas de la miniatura** (`a`…`h`) mueven lo que les asignes de cualquier pista, y siguen ahí al elegir otra. En la
   ventana, doble clic en una perilla abre la lista de las ocho: un clic en una fila la asigna (en la que ya la tiene, la suelta) y la
   última vuelve el parámetro a su valor inicial. La asignada lleva su letra al lado; en la miniatura muestra el nombre, el valor y el
-  número de su pista. Un parámetro va en una sola, y valen para todos los patterns. Con un paso tomado, las de la pista elegida
-  escriben en él, y el doble clic en la ventana saca el lock. Se guardan con el proyecto (`macros`).
+  número de su pista. Un parámetro va en una sola. Son de cada pattern: al cambiar de pattern cambian, y al copiarlo van con él. Con un paso tomado, las de la pista elegida
+  escriben en él, y el doble clic en la ventana saca el lock. Se guardan con el pattern (`macros`); las de un proyecto de la 0.1.3, que valían para todos, pasan a los patterns con
+  algo y al elegido.
 
 Los proyectos hechos con la telefemme anterior se abren y se convierten; el sonido puede cambiar un poco. Los guardados hasta la versión 0.1.1 también se convierten: las escalas son ahora las de un Digitone, y los números de muchas perillas (tiempos, niveles, filtro, overdrive, efectos) cambian para que el sonido siga lo más parecido posible.
 
@@ -654,10 +655,13 @@ de cinco contactos, de MIDI.
 - **teletrack** tiene una salida por pista de audio (`T1`…`T8`) además de `MAIN`. Una pista enchufada a un
   canal **deja de sonar por `MAIN`**: sale sólo por su canal, con su volumen, pan y efectos de pista, para
   no oírse dos veces. Al desenchufarla vuelve a `MAIN`.
-- **Entradas de teletrack** (`AUDIO IN`, `T1`…`T8`, debajo de las salidas): lo que se mezcla en cada pista de audio. Sólo les llegan
-  entradas de la interfaz. Son las mismas del botón `I INPUT` de la pista, y como él valen para la **part** de ahora, que se lee
+- **Entradas de teletrack** (`AUDIO IN`, `T1`…`T8`, arriba de las salidas): lo que se mezcla en cada pista de audio. Les llegan entradas
+  de la interfaz, o la salida de otra máquina: una telefemme enchufada a `T3` pasa por la pista 3, con sus efectos, y `INP` dice
+  cuánto entra. Sigue sonando también por su canal del mixer, si tiene: para oírla sólo por la pista, sacale ese cable. Una
+  pista suelta (`T1`…`T8`) de otra teletrack no entra, ni dos teletracks que se escuchen en ronda: se realimentarían.
+  Son las mismas del botón `I INPUT` de la pista, y como él valen para la **part** de ahora, que se lee
   al lado (`PART 1`): con otra, se ven los cables de esa otra. Un cable lleva el par entero, en estéreo; para tomar un solo lado
-  (mono) está el botón, y la patchera lo muestra igual y lo dice abajo.
+  (mono) está el botón (que dice qué máquina entra, pero sólo elige las de la interfaz), y la patchera lo muestra igual y lo dice abajo.
 - **Salidas del mixer**: `MAIN` va siempre a un par de salidas de la interfaz (se lo cambia llevando su ficha
   a otro par). Un canal sin cable en su salida va al principal; enchufado a un par de la interfaz sale
   directo por ahí, sin pasar por el principal. Al par del principal no se enchufan canales.
@@ -710,19 +714,20 @@ Del composer, siempre:
 - **DEVICE ← →** (1 y 2): la máquina anterior y la siguiente en la pantalla principal, en el orden en que se ven (por filas, de izquierda a derecha). Dentro del detalle de una teletrack recorren sus pistas: las ocho de audio y después las ocho MIDI, dando la vuelta; en el de una telefemme, sus dieciséis (en las otras máquinas, pasan a la máquina de al lado). Con la vista PATTERNS abierta, pasan a la vista PATTERNS de la teletrack de al lado (las máquinas que no tienen esa vista se saltean).
 - **DETAIL VIEW** (8): la vista siguiente del mixer, como `Tab`.
 - **CLIP/DEV. VIEW** (7): entra al detalle de la máquina elegida, o sale. Encendido = adentro.
-- **SESSION**: va a la vista PATTERNS de la teletrack elegida (entra a la máquina si hace falta). Otra vez, vuelve a su vista principal. Encendido = se ve PATTERNS.
+- **SESSION**: va a la vista PATTERNS de la teletrack o telefemme elegida (entra a la máquina si hace falta), con los pads desde la fila del pattern que suena: el recuadro blanco `pads` los marca en la pantalla. Otra vez, vuelve a su vista principal. Encendido = se ve PATTERNS.
 - **PLAY**: play / stop.
 - **La perilla TEMPO**: el tempo general, de a 1 bpm; con **SHIFT** apretado, de a 0,1.
 - **NUDGE −** y **NUDGE +**: como las teclas `nudge −` `nudge +` de la ventanita del tempo: mientras se
   aprietan, el transporte corre un 3 % más lento o más rápido (con **SHIFT**, un 1 %).
-- **TRACK SELECTION 1-8**: elige un canal del mixer para las perillas (el mismo botón otra vez lo suelta). Con un canal elegido, las perillas 1, 2 y 3 son los graves, medios y agudos de su ecualizador, la 4 el pan, y la 5 y la 6 los envíos A y B (el ecualizador y el pan se pegan al centro). Las dos filas de perillas hacen lo mismo.
+- **TRACK SELECTION 1-8**: elige ese canal del mixer y la máquina que entra por él (con un detalle abierto, pasa al de ella). Encendido = el canal elegido. En un canal sin máquina elige sólo el canal. Si la máquina se elige de otro modo, el canal pasa a ser el de ella.
+- **Las ocho perillas de arriba** (una sobre cada canal): el canal elegido. 1, 2 y 3 son los graves, medios y agudos de su ecualizador, la 4 el pan, y la 5 y la 6 los envíos A y B (el ecualizador y el pan se pegan al centro). La 7 y la 8 no hacen nada.
 
 De la máquina elegida (la que se ve o, en la pantalla principal, la del foco; con el foco en el mixer, la última que lo tuvo). Con una teletrack:
 
 - **Los pads**: los patterns, una fila por banco (arriba el primero) y ocho por fila. Apretar uno pasa a ese pattern, como `Enter` en la grilla (si suena, según su regla de cambio). Cada pad lleva el color de su pattern: a media luz los que tienen algo, encendido el elegido, latiendo el que suena y parpadeando el que está en cola. Las flechas de **BANK SELECT** corren la grilla: ← → entre los patterns 1-8 y 9-16, ↑ ↓ de a un banco.
 - **Los pads, con el detalle abierto** (teletrack o telefemme): la secuencia de la pista elegida, sea de audio o MIDI. Las cuatro filas de arriba son 32 pasos: encendidos los que tienen trig (azul en las pistas de audio, violeta en las MIDI, rosa en telefemme), amarillos los que sólo tienen p-locks, apagados los vacíos, y en verde el que va sonando. Apretar uno lo enciende o lo apaga. La fila de abajo son los tramos de 32 pasos: blanco fuerte el que se ve, latiendo el que suena; apretar uno (o las flechas ↑ ↓ de **BANK SELECT**) lleva a él y deja de seguir lo que suena (`f` vuelve a seguirlo). **DEVICE ← →** cambian de pista. Con la vista PATTERNS (**SESSION**), y desde la pantalla principal, los pads son los patterns.
 - **CLIP STOP 1-8**: disparan los slices 1-8 del sample de la pista elegida (sin slices, el 1 toca el sample entero). Encendidos donde hay un slice; parpadea el que suena. Las flechas ← → de BANK SELECT pasan a los slices 9-16 y a los que sigan (las mismas flechas corren los patterns de la grilla). **STOP ALL CLIPS** detiene lo que suena en esa pista.
-- **Las perillas** (sin un canal elegido con TRACK SELECTION): las ocho de DEVICE CONTROL y las ocho de arriba mueven las ocho perillas de la miniatura (las dos filas hacen lo mismo); el anillo muestra el valor, y queda apagado en las que no tienen nada asignado.
+- **Las ocho perillas de DEVICE CONTROL** (a la derecha): las ocho de la miniatura; el anillo muestra el valor, y queda apagado en las que no tienen nada asignado.
 - **El deslizador A-B**: el crossfader.
 
 Con una telefemme, los pads y las perillas hacen lo mismo con sus patterns y las ocho perillas asignadas de su miniatura; **CLIP STOP 1-8** tocan las notas de la escala desde la octava elegida, y en su detalle las flechas ← → de BANK SELECT la cambian. **STOP ALL CLIPS** calla todo.

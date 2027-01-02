@@ -70,6 +70,7 @@ impl App {
             return;
         }
         self.push_splits();
+        self.push_buses();
         let c = &self.setup.channels[ch];
         let source = self.source_of(&c.input);
         let (output, sends) = (parse_dest(&c.output), [parse_dest(&c.send_a_to), parse_dest(&c.send_b_to)]);
@@ -94,6 +95,19 @@ impl App {
             if self.splits_sent[slot] != mask {
                 self.splits_sent[slot] = mask;
                 self.engine.send(EngineCmd::Split { slot, mask });
+            }
+        }
+    }
+
+    /// Le dice al motor qué máquina trae cada bus (sólo lo que cambió: una
+    /// que se saca, vuelve o cambia de lugar).
+    pub(crate) fn push_buses(&mut self) {
+        for bus in 0..tele_core::BUSES {
+            let name = self.setup.buses.get(bus);
+            let slot = name.and_then(|n| self.instances.iter().find(|i| i.id == *n)).map(|i| i.slot as u8);
+            if self.buses_sent[bus] != slot {
+                self.buses_sent[bus] = slot;
+                self.engine.send(EngineCmd::Bus { bus, slot });
             }
         }
     }

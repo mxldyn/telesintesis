@@ -14,13 +14,15 @@
 //! - DETAIL VIEW (8): la vista siguiente del mixer, como Tab;
 //! - CLIP/DEV. VIEW (7): entra al detalle de la máquina elegida, o sale;
 //! - SESSION: la vista de conjunto de la máquina elegida (teletrack:
-//!   PATTERNS), entrando a ella si hace falta; otra vez, vuelve;
+//!   PATTERNS), entrando a ella si hace falta, con los pads desde la fila
+//!   de lo que suena; otra vez, vuelve;
 //! - PLAY: play / stop; la perilla TEMPO: el tempo, de a 1 bpm (con SHIFT,
 //!   de a 0,1); NUDGE − y +: mientras se aprietan, el transporte corre un
 //!   poco más lento o más rápido (con SHIFT, menos);
-//! - TRACK SELECTION 1-8: elige un canal del mixer para las perillas (otra
-//!   vez el mismo lo suelta): 1, 2 y 3 son los graves, medios y agudos de su
-//!   ecualizador; 4 el pan; 5 y 6 los envíos A y B.
+//! - TRACK SELECTION 1-8: elige ese canal del mixer y la máquina que entra
+//!   por él;
+//! - las ocho perillas de arriba: el canal elegido. 1, 2 y 3 son los graves,
+//!   medios y agudos de su ecualizador; 4 el pan; 5 y 6 los envíos A y B.
 //!
 //! De la máquina elegida (lo que ella saque a una superficie; teletrack:
 //! sus patterns, sus ocho perillas y su crossfader):
@@ -117,6 +119,14 @@ fn pad_light(pad: SurfacePad) -> (u8, u8, u8) {
     }
 }
 
+/// El canal elegido: el que se apretó, mientras la máquina siga siendo la de
+/// ese momento, o el primero por el que entra ella (`sources`: la máquina de
+/// cada canal).
+fn chosen_channel(picked: Option<(usize, Option<usize>)>, machine: Option<usize>, sources: &[Option<usize>]) -> Option<usize> {
+    let held = picked.filter(|&(_, with)| with == machine).map(|(ch, _)| ch);
+    held.or_else(|| machine.and_then(|_| sources.iter().position(|&s| s == machine)))
+}
+
 /// Las luces que el aparato tiene que tener.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Lights {
@@ -134,8 +144,9 @@ pub(crate) struct Apc {
     /// Lo que el aparato ya tiene.
     keys: HashMap<[u8; 2], u8>,
     pads: Vec<Option<(u8, u8, u8)>>,
-    /// El canal del mixer que mueven las perillas, si se eligió uno.
-    strip: Option<usize>,
+    /// El último canal elegido con TRACK SELECTION, y la máquina que quedó
+    /// elegida: vale hasta que se elija otra.
+    picked: Option<(usize, Option<usize>)>,
     /// SHIFT está apretado.
     shift: bool,
     /// El último tempo que se pidió con la perilla, y cuándo: girándola
@@ -208,6 +219,33 @@ impl App {
         self.view == View::Machine && m.is_some_and(|m| !m.surface_overview_on() && !m.surface_steps(COLS, ROWS).is_empty())
     }
 
+    /// La máquina que entra por un canal del mixer, entera o una pista suya.
+    fn apc_source(&self, channel: usize) -> Option<usize> {
+        let input = self.setup.channels[channel].input.as_str();
+        let name = crate::setup::track_of(input).map_or(input, |(machine, _)| machine);
+        self.instances.iter().position(|i| i.id == name)
+    }
+
+    /// El canal de las perillas de arriba.
+    fn apc_channel(&self) -> Option<usize> {
+        let sources: Vec<_> = (0..CHANNELS).map(|ch| self.apc_source(ch)).collect();
+        chosen_channel(self.apc.picked, self.apc_machine(), &sources)
+    }
+
+    /// TRACK SELECTION: ese canal y, si le entra una, su máquina.
+    fn apc_select(&mut self, channel: usize) {
+        if let Some(i) = self.apc_source(channel) {
+            self.focus = i;
+            self.home.focus = Focus::Machine(i);
+            self.home.reveal = true;
+            // Con un detalle abierto se pasa al de ella, si tiene.
+            if self.view == View::Machine && !self.machines[i].has_detail() {
+                self.view = View::Home;
+            }
+        }
+        self.apc.picked = Some((channel, self.apc_machine()));
+    }
+
     /// Un mensaje del aparato.
     pub(crate) fn apc_input(&mut self, msg: MidiMsg) {
         let [_, number, value] = msg.data;
@@ -228,7 +266,7 @@ impl App {
             // Cada botón es una acción aparte para deshacer.
             self.history_input(true);
             match number {
-                TRACK_SELECT if channel < CHANNELS.min(COLS) => self.apc.strip = (self.apc.strip != Some(channel)).then_some(channel),
+                TRACK_SELECT if channel < CHANNELS.min(COLS) => self.apc_select(channel),
                 CLIP_STOP if channel < COLS => {
                     if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
                         m.surface_trigger(channel, COLS);
@@ -250,6 +288,7 @@ impl App {
                             for i in self.machines_from(self.focus, by) {
                                 let m = &mut self.machines[i];
                                 if m.surface_overview_on() || m.surface_overview() {
+                                    m.surface_locate(COLS, ROWS);
                                     self.focus = i;
                                     break;
                                 }
@@ -290,6 +329,9 @@ impl App {
                         && let Some(m) = self.machines.get_mut(i)
                         && ((!inside && m.surface_overview_on()) || m.surface_overview())
                     {
+                        if m.surface_overview_on() {
+                            m.surface_locate(COLS, ROWS);
+                        }
                         self.focus = i;
                         self.view = View::Machine;
                     }
@@ -339,18 +381,19 @@ impl App {
                     self.apc.tempo = Some((tempo, std::time::Instant::now()));
                     self.engine.send(tele_engine::EngineCmd::SetTempo(tempo));
                 }
-                cc if (DEVICE_KNOB..DEVICE_KNOB + KNOBS as u8).contains(&cc) || (TRACK_KNOB..TRACK_KNOB + KNOBS as u8).contains(&cc) => {
-                    let k = (cc & 0x07) as usize;
-                    if let Some(ch) = self.apc.strip {
-                        // El canal elegido: su ecualizador, su pan y sus envíos.
-                        if let Some(&knob) = STRIP.get(k) {
-                            // El ecualizador y el pan se pegan al centro.
-                            let value = if !matches!(knob, 1 | 2) && (value as i32 - 64).abs() <= 2 { 64 } else { value };
-                            *self.setup.channels[ch].knob_mut(knob) = value;
-                            self.push_levels(ch);
-                            self.apc.keys.insert([0xB0, cc], value);
-                        }
-                    } else if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
+                cc if (TRACK_KNOB..TRACK_KNOB + KNOBS as u8).contains(&cc) => {
+                    // El canal elegido: su ecualizador, su pan y sus envíos.
+                    if let (Some(ch), Some(&knob)) = (self.apc_channel(), STRIP.get((cc - TRACK_KNOB) as usize)) {
+                        // El ecualizador y el pan se pegan al centro.
+                        let value = if !matches!(knob, 1 | 2) && (value as i32 - 64).abs() <= 2 { 64 } else { value };
+                        *self.setup.channels[ch].knob_mut(knob) = value;
+                        self.push_levels(ch);
+                        self.apc.keys.insert([0xB0, cc], value);
+                    }
+                }
+                cc if (DEVICE_KNOB..DEVICE_KNOB + KNOBS as u8).contains(&cc) => {
+                    let k = (cc - DEVICE_KNOB) as usize;
+                    if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
                         m.set_surface_knob(k, value);
                         // La perilla que se movió ya está donde se la dejó:
                         // no se le manda de vuelta el valor redondeado.
@@ -379,8 +422,9 @@ impl App {
         button(0, CLIP_DEVICE_VIEW, self.view == View::Machine);
         button(0, DETAIL_VIEW, self.home.mix != MixView::Full);
         button(0, PLAY, self.engine.status().playing());
+        let selected = self.apc_channel();
         for ch in 0..CHANNELS.min(COLS) {
-            button(ch, TRACK_SELECT, self.apc.strip == Some(ch));
+            button(ch, TRACK_SELECT, selected == Some(ch));
         }
         let machine = self.apc_machine().and_then(|i| self.machines.get(i));
         button(0, SESSION, self.view == View::Machine && machine.is_some_and(|m| m.surface_overview_on()));
@@ -396,24 +440,22 @@ impl App {
             keys.push(([0x90 | i as u8, CLIP_STOP], value));
         }
         for k in 0..KNOBS {
-            // Con un canal elegido las perillas son las suyas; si no, las de la máquina.
-            let (at, style) = match self.apc.strip {
-                Some(ch) => {
-                    let knob = STRIP.get(k).copied();
-                    let c = &self.setup.channels[ch];
-                    let at = knob.map(|knob| match knob {
-                        0 => c.pan,
-                        1 => c.send_a,
-                        2 => c.send_b,
-                        4 => c.eq_low,
-                        5 => c.eq_mid,
-                        _ => c.eq_high,
-                    });
-                    (at, if matches!(knob, Some(1 | 2)) { RING_VOLUME } else { RING_PAN })
+            // A la derecha las de la máquina; arriba, el canal elegido.
+            let knob = STRIP.get(k).copied();
+            let strip = selected.zip(knob).map(|(ch, knob)| {
+                let c = &self.setup.channels[ch];
+                match knob {
+                    0 => c.pan,
+                    1 => c.send_a,
+                    2 => c.send_b,
+                    4 => c.eq_low,
+                    5 => c.eq_mid,
+                    _ => c.eq_high,
                 }
-                None => (machine.and_then(|m| m.surface_knob(k)), RING_VOLUME),
-            };
-            for (ring, knob) in [(DEVICE_RING, DEVICE_KNOB), (TRACK_RING, TRACK_KNOB)] {
+            });
+            let strip_style = if matches!(knob, Some(1 | 2)) { RING_VOLUME } else { RING_PAN };
+            let own = machine.and_then(|m| m.surface_knob(k));
+            for (ring, knob, at, style) in [(DEVICE_RING, DEVICE_KNOB, own, RING_VOLUME), (TRACK_RING, TRACK_KNOB, strip, strip_style)] {
                 keys.push(([0xB0, ring + k as u8], if at.is_some() { style } else { RING_OFF }));
                 if let Some(at) = at {
                     keys.push(([0xB0, knob + k as u8], at));
@@ -452,6 +494,19 @@ mod tests {
         assert_eq!((pad(1, PadLight::Dim), pad(1, PadLight::On)), ((6, 0, 0), (5, 0, 0)));
         assert_eq!((pad(0, PadLight::Playing), pad(6, PadLight::Queued)), ((38, PULSE, 36), (0, BLINK, 37)));
         assert_eq!(PALETTE.len(), tele_ui::PAD_COLORS.len());
+    }
+
+    #[test]
+    fn the_chosen_channel_is_the_pressed_one_until_another_machine_is_chosen() {
+        // La máquina 0 entra por los canales 1 y 3; la 1, por el 2; el 4, nada.
+        let sources = [Some(0), Some(1), Some(0), None];
+        assert_eq!(chosen_channel(None, Some(0), &sources), Some(0));
+        assert_eq!(chosen_channel(Some((2, Some(0))), Some(0), &sources), Some(2));
+        // Uno sin máquina se elige igual, y la máquina sigue siendo la que era.
+        assert_eq!(chosen_channel(Some((3, Some(0))), Some(0), &sources), Some(3));
+        // Elegida otra máquina de otro modo, lo que se apretó ya no cuenta.
+        assert_eq!(chosen_channel(Some((2, Some(0))), Some(1), &sources), Some(1));
+        assert_eq!((chosen_channel(None, None, &sources), chosen_channel(None, Some(7), &sources)), (None, None));
     }
 
     #[test]

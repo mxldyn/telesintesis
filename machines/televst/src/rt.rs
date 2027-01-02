@@ -132,7 +132,7 @@ mod tests {
         let midi = [ev(&[0xC2, 4]), ev(&[0xC3, 9]), ev(&[0x92, 60, 100])];
         let transport = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: false, beat: 0.0, beats_per_frame: 0.0 };
         let (mut l, mut r, mut out) = ([0.0; 16], [0.0; 16], MidiBuffer::default());
-        rt.process(&mut ProcessContext { transport: &transport, out_l: &mut l, out_r: &mut r, midi_in: &midi, midi_out: &mut out, audio_in: AudioIn { data: &[], channels: 0 } });
+        rt.process(&mut ProcessContext { transport: &transport, out_l: &mut l, out_r: &mut r, midi_in: &midi, midi_out: &mut out, audio_in: AudioIn { data: &[], channels: 0, buses: &[] } });
         assert_eq!(programs.pop(), Ok(4));
         assert!(programs.pop().is_err());
         assert_eq!(*seen.lock().unwrap(), vec![[0x92, 60, 100]]);

@@ -232,6 +232,9 @@ pub trait MachineUi {
     fn surface_overview_on(&self) -> bool {
         false
     }
+    /// Se llegó a esa vista desde la superficie: la grilla se corre a lo que
+    /// suena (su fila queda primera).
+    fn surface_locate(&mut self, _cols: usize, _rows: usize) {}
     /// Los botones «anterior» y «siguiente» de la superficie, con la máquina
     /// abierta: pasa a lo que haya al lado (teletrack: la pista anterior o la
     /// siguiente). `false` = no tiene: el host pasa a otra máquina.
@@ -267,9 +270,14 @@ pub trait MachineUi {
     /// Cuántos canales de entrada tiene la interfaz de audio abierta (0 =
     /// ninguna). El host lo avisa en cada cuadro.
     fn input_channels(&mut self, _channels: usize) {}
-    /// Las entradas de la interfaz que se mezclan en cada pista de audio, en
-    /// la part de ahora: (izquierda, derecha), desde 1; 0 = ninguna. Es lo que
-    /// la patchera muestra como cables. Vacío = la máquina no tiene.
+    /// De qué máquina es cada bus ([`tele_core::BUSES`]; los que no se usan,
+    /// vacíos o de menos). El host lo avisa en cada cuadro.
+    fn input_machines(&mut self, _names: &[String]) {}
+    /// Las entradas que se mezclan en cada pista de audio, en la part de
+    /// ahora: (izquierda, derecha), desde 1; 0 = ninguna. Desde
+    /// [`tele_core::BUS_CHANNEL`] son de otra máquina; las demás, de la
+    /// interfaz. Es lo que la patchera muestra como cables. Vacío = la
+    /// máquina no tiene.
     fn audio_ins(&self) -> Vec<(u8, u8)> {
         Vec::new()
     }

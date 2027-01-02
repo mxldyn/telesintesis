@@ -20,9 +20,9 @@ s tut-trigs nuevo.teleproj --machine 1 --mouse "key:l key:down key:right key:k k
 
 # Tutorial 2: conectarlo al mixer
 s tut-patchera --keys "S-tab"
-s tut-patch-arrastrar --keys "S-tab" --mouse "down:335,93 move:300,480"
-s tut-patch-pista --keys "S-tab" --mouse "down:335,93 move:300,480 up:241,783 move:241,783"
-s tut-patch-mixer --keys "S-tab" --mouse "down:335,93 move:300,480 up:241,783 key:esc"
+s tut-patch-arrastrar --keys "S-tab" --mouse "down:335,151 move:300,480"
+s tut-patch-pista --keys "S-tab" --mouse "down:335,151 move:300,480 up:241,783 move:241,783"
+s tut-patch-mixer --keys "S-tab" --mouse "down:335,151 move:300,480 up:241,783 key:esc"
 
 # Tutorial 3: duplicarlo
 s tut-duplicar --keys "M-d"

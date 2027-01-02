@@ -27,7 +27,7 @@ The eight knobs move whatever you choose, from any track:
 1. In the detail view, double-click the knob of the parameter you want at hand.
 2. In the list, pick one of the eight, from `a` to `h`.
 
-On the thumbnail it shows the name of the parameter and the number of its track, and it stays there when you choose another one. To let go of it, pick the same row again. The knobs of an APC40 move these same eight.
+On the thumbnail it shows the name of the parameter and the number of its track, and it stays there when you choose another one. To let go of it, pick the same row again. Each pattern has its own assignments: copy one and they go with it. The knobs of an APC40 move these same eight.
 
 ## The sound
 

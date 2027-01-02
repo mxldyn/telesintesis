@@ -67,7 +67,7 @@ impl TelefemmeUi {
     /// elegida, el dibujo de lo que mueve van a la pantalla.
     pub(crate) fn touch_macro(&mut self, k: usize) {
         self.gui.tile.touched = Some(k);
-        self.gui.param = self.macros[k].filter(|m| m.0 == self.track).map(|m| m.1);
+        self.gui.param = self.macros()[k].filter(|m| m.0 == self.track).map(|m| m.1);
     }
 
     pub(crate) fn draw_tile_body(&mut self, c: &mut Canvas, b: Rect, host: &HostView) {
@@ -179,7 +179,7 @@ impl TelefemmeUi {
     /// esquina, el número de la pista. Las libres, apagadas y con su letra.
     fn draw_tile_knob(&mut self, c: &mut Canvas, k: usize, cx: i32, cy: i32) {
         self.zone(Rect { x: cx - 20, y: cy - 28, w: 40, h: 54 }, Hit::Tile(TileHit::Knob(k)));
-        let Some((track, p)) = self.macros[k] else {
+        let Some((track, p)) = self.macros()[k] else {
             skin::knob(c, cx, cy, 14, 0.0, tok::edge(), tok::off());
             small_c(c, cx, cy - 28, &macro_name(k).to_string(), tok::off());
             return;
@@ -333,7 +333,7 @@ impl TelefemmeUi {
             format!("p-lock · {} {}", tele_ui::i18n::t("tf.step"), self.step + 1)
         } else {
             // Lo último que se movió, que puede ser de otra pista.
-            let knob = self.gui.tile.touched.and_then(|k| self.macros[k]).filter(|m| m.0 != self.track || self.gui.param == Some(m.1));
+            let knob = self.gui.tile.touched.and_then(|k| self.macros()[k]).filter(|m| m.0 != self.track || self.gui.param == Some(m.1));
             knob.or(self.gui.param.map(|p| (self.track, p))).map_or(String::new(), |(track, p)| format!("t{} {} {}", track + 1, p.full_label(), p.show(self.value_on(track, p))))
         };
         let voices = self.shared.voices.load(std::sync::atomic::Ordering::Relaxed);
@@ -351,7 +351,7 @@ impl TelefemmeUi {
         match hit {
             // Dos clics: a su valor de fábrica, o fuera el lock.
             TileHit::Knob(k) => {
-                let Some((track, p)) = self.macros[k] else {
+                let Some((track, p)) = self.macros()[k] else {
                     self.message = tele_ui::i18n::t("tf.macro_hint").into();
                     return;
                 };

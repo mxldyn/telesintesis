@@ -70,11 +70,14 @@ Si enchufás una pista a un canal propio, esa pista **deja de sonar por `MAIN`**
 
 ### Audio hacia una pista
 
-Debajo de las salidas, `AUDIO IN` tiene una entrada por pista. Tendé un cable de un par de entradas de tu interfaz a `T7`, por ejemplo, y lo que tengas enchufado ahí se mezcla en la pista 7, con sus efectos.
+Arriba de las salidas, `AUDIO IN` tiene una entrada por pista. Tendé un cable de un par de entradas de tu interfaz a `T7`, por ejemplo, y lo que tengas enchufado ahí se mezcla en la pista 7, con sus efectos.
 
 Es lo mismo que elegir las entradas con el botón `I INPUT` de la pista: lo que cambiás en un lado se ve en el otro. Y como todo el sonido de una pista, es de la **part** en uso, que se lee al lado de `AUDIO IN`.
 
-- Acá sólo llegan entradas de la interfaz, no otras máquinas.
+También puede entrar **otra máquina**: llevá el `OUT` de una telefemme a `T3` y pasa por la pista 3, con sus efectos, sus escenas y la grabación. La perilla `INP` de la pista dice cuánto entra.
+
+- La máquina sigue sonando por su canal del mixer. Para oírla sólo por la pista, sacale ese cable.
+- Dos teletracks no pueden escucharse entre sí: se realimentarían.
 - Un cable trae los dos lados del par, en estéreo. Para uno solo, en mono, está el botón.
 
 ## MIDI: IN, OUT y THRU

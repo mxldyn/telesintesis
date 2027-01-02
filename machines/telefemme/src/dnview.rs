@@ -192,6 +192,8 @@ impl TelefemmeUi {
         }
         for (id, p) in self.dn_places() {
             if *p != *self.patterns[id] {
+                // Las perillas asignadas del lugar se quedan: el Digitone no trae.
+                let p = std::sync::Arc::new(Pattern { macros: self.patterns[id].macros, ..(*p).clone() });
                 self.put_pattern(id, p);
             }
         }

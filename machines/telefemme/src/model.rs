@@ -635,6 +635,8 @@ pub struct Pattern {
     /// Índice en [`CHANGES`].
     pub change: u8,
     pub sends: [u8; SENDS],
+    /// A qué está asignada cada perilla de la miniatura.
+    pub macros: Macros,
     pub tracks: [Arc<Track>; TRACKS],
 }
 
@@ -648,6 +650,7 @@ impl Default for Pattern {
             per_track: false,
             change: 0,
             sends: ALL_SENDS.map(Send::default_value),
+            macros: [None; MACROS],
             tracks: std::array::from_fn(|_| Arc::clone(&track)),
         }
     }

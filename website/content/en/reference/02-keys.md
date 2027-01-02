@@ -440,8 +440,9 @@ a knob of the thumbnail or takes them back to their factory value (with a step h
 - **The thumbnail's eight knobs** (`a`…`h`) move whatever you assign to them from any track, and stay put when you choose another one. In
   the window, a double click on a knob opens the list of the eight: a click on a row assigns it (on the one that already has it, lets it
   go) and the last one takes the parameter back to its initial value. The assigned one carries its letter beside it; on the thumbnail it
-  shows the name, the value and the number of its track. A parameter goes on only one, and they apply to every pattern. With a step held,
-  those of the chosen track write to it, and the double click in the window removes the lock. They are saved with the project (`macros`).
+  shows the name, the value and the number of its track. A parameter goes on only one. They belong to each pattern: they change when it changes, and go with it when it is copied. With a step held,
+  those of the chosen track write to it, and the double click in the window removes the lock. They are saved with the pattern (`macros`); those of a 0.1.3
+  project, which applied to all, go to the patterns with something in them and to the chosen one.
 
 Projects made with the previous telefemme open and are converted; the sound may change slightly.
 

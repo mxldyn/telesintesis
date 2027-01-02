@@ -27,7 +27,7 @@ Las ocho perillas mueven lo que vos elijas, de cualquier pista:
 1. En el detalle, hacé doble clic en la perilla del parámetro que querés tener a mano.
 2. En la lista, elegí una de las ocho, de la `a` a la `h`.
 
-En la miniatura muestra el nombre del parámetro y el número de su pista, y sigue ahí aunque elijas otra. Para soltarla, elegí la misma fila otra vez. Las perillas de un APC40 mueven estas mismas ocho.
+En la miniatura muestra el nombre del parámetro y el número de su pista, y sigue ahí aunque elijas otra. Para soltarla, elegí la misma fila otra vez. Cada pattern tiene sus asignaciones: si copiás uno, van con él. Las perillas de un APC40 mueven estas mismas ocho.
 
 ## El sonido
 
