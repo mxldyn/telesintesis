@@ -878,6 +878,21 @@ impl MachineUi for TelefemmeUi {
         self.send(Cmd::Panic);
     }
 
+    fn surface_levels(&self) -> Vec<u8> {
+        self.pat().tracks.iter().map(|t| t.level).collect()
+    }
+
+    fn set_surface_level(&mut self, track: usize, level: u8) {
+        if track < TRACKS {
+            self.set_level(track, level as i32);
+            self.message = format!("t{} level {}", track + 1, level.min(127));
+        }
+    }
+
+    fn surface_levels_at(&mut self, first: usize, n: usize) {
+        self.message = format!("{} t{}-t{}", t("surface.levels"), first + 1, (first + n).min(TRACKS));
+    }
+
     fn surface_knob(&self, k: usize) -> Option<u8> {
         let (track, p) = self.macros().get(k).copied().flatten()?;
         Some((self.value_on(track, p) as u32 * 127 / p.max().max(1) as u32) as u8)

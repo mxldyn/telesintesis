@@ -259,6 +259,8 @@ impl App {
             self.engine.set_machine(slot, Box::new(Silent));
         }
         self.instances.clear();
+        // El candado del crossfader era de una máquina del proyecto que se va.
+        self.apc.unlock_fader();
         self.machines.clear();
         for (slot, id) in ids.iter().take(MACHINE_SLOTS).enumerate() {
             let (mut rt, mut ui) = create(kind_of(id), &self.plugins, &[])?;

@@ -533,6 +533,10 @@ impl MachineUi for VstUi {
         self.set_knob(k, position.min(127) as f32 / 127.0);
     }
 
+    fn surface_has_fader(&self) -> bool {
+        true
+    }
+
     fn surface_fader(&mut self, position: u8) -> bool {
         self.set_xfade(position as i32);
         true

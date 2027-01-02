@@ -264,6 +264,19 @@ pub trait MachineUi {
         None
     }
     fn set_surface_knob(&mut self, _k: usize, _position: u8) {}
+    /// El nivel (0..127) de cada pista, para las perillas de canal de la
+    /// superficie con el detalle abierto. Vacío = no tiene: siguen siendo del
+    /// mixer.
+    fn surface_levels(&self) -> Vec<u8> {
+        Vec::new()
+    }
+    fn set_surface_level(&mut self, _track: usize, _level: u8) {}
+    /// Esas perillas pasaron a las `n` pistas desde `first`: lo dice abajo.
+    fn surface_levels_at(&mut self, _first: usize, _n: usize) {}
+    /// Si tiene un crossfader para ese deslizador.
+    fn surface_has_fader(&self) -> bool {
+        false
+    }
     /// El deslizador A-B de la superficie (0..127). `false` = no lo usa.
     fn surface_fader(&mut self, _position: u8) -> bool {
         false

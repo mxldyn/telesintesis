@@ -11,6 +11,8 @@
 //! - DEVICE ← → (1 y 2): la máquina anterior y la siguiente; adentro de
 //!   una máquina, lo que ella tenga al lado (teletrack: sus pistas) o, en
 //!   su vista de conjunto, la de la máquina de al lado;
+//! - DEV. LOCK (6): ata el deslizador A-B al crossfader de la máquina
+//!   elegida, aunque después se pase a otra;
 //! - DETAIL VIEW (8): la vista siguiente del mixer, como Tab;
 //! - CLIP/DEV. VIEW (7): entra al detalle de la máquina elegida, o sale;
 //! - SESSION: la vista de conjunto de la máquina elegida (teletrack:
@@ -23,6 +25,8 @@
 //!   por él;
 //! - las ocho perillas de arriba: el canal elegido. 1, 2 y 3 son los graves,
 //!   medios y agudos de su ecualizador; 4 el pan; 5 y 6 los envíos A y B.
+//!   Adentro de una teletrack o una telefemme, el nivel de sus pistas: ← →
+//!   pasan de las 1-8 a las 9-16.
 //!
 //! De la máquina elegida (lo que ella saque a una superficie; teletrack:
 //! sus patterns, sus ocho perillas y su crossfader):
@@ -41,6 +45,7 @@ use crate::home::{CHANNELS, Focus, MASTER, MixView};
 use crate::{App, View};
 use std::collections::HashMap;
 use tele_engine::midi::{Controller, MidiMsg};
+use tele_ui::i18n::t;
 use tele_ui::{PadLight, SurfacePad};
 
 /// Cómo se llama su puerto MIDI.
@@ -61,6 +66,7 @@ const NUDGE_MINUS: u8 = 0x64;
 const NUDGE_PLUS: u8 = 0x65;
 const DEVICE_LEFT: u8 = 0x3A;
 const DEVICE_RIGHT: u8 = 0x3B;
+const DEVICE_LOCK: u8 = 0x3F;
 const CLIP_DEVICE_VIEW: u8 = 0x40;
 const DETAIL_VIEW: u8 = 0x41;
 const PLAY: u8 = 0x5B;
@@ -149,6 +155,11 @@ pub(crate) struct Apc {
     /// El último canal elegido con TRACK SELECTION, y la máquina que quedó
     /// elegida: vale hasta que se elija otra.
     picked: Option<(usize, Option<usize>)>,
+    /// La página de pistas (de a ocho) de las perillas de arriba, adentro de
+    /// una máquina.
+    page: usize,
+    /// DEV. LOCK: la máquina (por nombre) a la que quedó atado el A-B.
+    fader: Option<String>,
     /// SHIFT está apretado.
     shift: bool,
     /// El último tempo que se pidió con la perilla, y cuándo: girándola
@@ -160,6 +171,10 @@ impl Apc {
     /// Empieza a buscar el aparato.
     pub(crate) fn connect() -> Self {
         Self { dev: Some(Controller::open(PORT, mode(0x41), mode(0x40))), ..Self::default() }
+    }
+
+    pub(crate) fn unlock_fader(&mut self) {
+        self.fader = None;
     }
 }
 
@@ -248,6 +263,39 @@ impl App {
         self.apc.picked = Some((channel, self.apc_machine()));
     }
 
+    /// Los niveles de las pistas que mueven las perillas de arriba: sólo con el
+    /// detalle de una máquina que los tenga. Vacío = son del canal elegido.
+    fn apc_levels(&self) -> Vec<u8> {
+        if self.view != View::Machine {
+            return Vec::new();
+        }
+        self.machines.get(self.focus).map(|m| m.surface_levels()).unwrap_or_default()
+    }
+
+    /// La página de pistas a la vista en esas perillas.
+    fn apc_page(&self, levels: &[u8]) -> usize {
+        self.apc.page.min(levels.len().saturating_sub(1) / KNOBS)
+    }
+
+    /// La máquina a la que DEV. LOCK ató el deslizador A-B, si sigue estando.
+    fn apc_locked(&self) -> Option<usize> {
+        let id = self.apc.fader.as_ref()?;
+        self.instances.iter().position(|i| i.id == *id)
+    }
+
+    /// DEV. LOCK: ata el A-B al crossfader de la máquina elegida, aunque
+    /// después se pase a otra; otra vez, lo suelta. En una sin crossfader no
+    /// hace nada.
+    fn apc_lock(&mut self) {
+        if self.apc_locked().is_some() {
+            self.apc.unlock_fader();
+            self.message = t("apc.unlock").into();
+        } else if let Some(i) = self.apc_machine().filter(|&i| self.machines[i].surface_has_fader()) {
+            self.message = t("apc.lock").replace("{id}", &self.instances[i].id);
+            self.apc.fader = Some(self.instances[i].id.clone());
+        }
+    }
+
     /// A|B de un canal: el lado del crossfader de su máquina al que van las
     /// scenes de CLIP STOP. Si no era la elegida, la elige, y un lado que
     /// tuviera apretado sigue.
@@ -316,6 +364,7 @@ impl App {
                         self.home_step_machine(by);
                     }
                 }
+                DEVICE_LOCK => self.apc_lock(),
                 DETAIL_VIEW => self.next_mix_view(),
                 CLIP_DEVICE_VIEW => match (self.view, machine) {
                     (View::Machine, _) if self.windowed => {
@@ -359,7 +408,21 @@ impl App {
                         LEFT => (-1, 0),
                         _ => (1, 0),
                     };
+                    let levels = self.apc_levels();
+                    let pages = levels.len().div_ceil(KNOBS);
+                    let page = (self.apc_page(&levels) as i32 + dx).clamp(0, pages.saturating_sub(1) as i32) as usize;
                     if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
+                        // En el detalle, ← → son las páginas de pistas (y de
+                        // scenes, con A|B); con SHIFT, lo de los botones de
+                        // disparo.
+                        if steps && dx != 0 && pages > 0 && !self.apc.shift {
+                            self.apc.page = page;
+                            if m.surface_side().is_some() {
+                                m.surface_steps_scroll(dx, 0, COLS, ROWS);
+                            }
+                            m.surface_levels_at(page * KNOBS, KNOBS);
+                            return;
+                        }
                         if steps { m.surface_steps_scroll(dx, dy, COLS, ROWS) } else { m.surface_scroll(dx, dy, COLS, ROWS) }
                     }
                 }
@@ -384,7 +447,7 @@ impl App {
                     self.push_levels(MASTER);
                 }
                 CROSSFADER => {
-                    if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
+                    if let Some(m) = self.apc_locked().or(machine).and_then(|i| self.machines.get_mut(i)) {
                         m.surface_fader(value);
                     }
                 }
@@ -398,6 +461,15 @@ impl App {
                     self.engine.send(tele_engine::EngineCmd::SetTempo(tempo));
                 }
                 cc if (TRACK_KNOB..TRACK_KNOB + KNOBS as u8).contains(&cc) => {
+                    let levels = self.apc_levels();
+                    if !levels.is_empty() {
+                        let track = self.apc_page(&levels) * KNOBS + (cc - TRACK_KNOB) as usize;
+                        if let Some(m) = self.machines.get_mut(self.focus).filter(|_| track < levels.len()) {
+                            m.set_surface_level(track, value);
+                            self.apc.keys.insert([0xB0, cc], value);
+                        }
+                        return;
+                    }
                     // El canal elegido: su ecualizador, su pan y sus envíos.
                     if let (Some(ch), Some(&knob)) = (self.apc_channel(), STRIP.get((cc - TRACK_KNOB) as usize)) {
                         // El ecualizador y el pan se pegan al centro.
@@ -436,6 +508,7 @@ impl App {
         button(0, DEVICE_LEFT, several);
         button(0, DEVICE_RIGHT, several);
         button(0, CLIP_DEVICE_VIEW, self.view == View::Machine);
+        button(0, DEVICE_LOCK, self.apc_locked().is_some());
         button(0, DETAIL_VIEW, self.home.mix != MixView::Full);
         button(0, PLAY, self.engine.status().playing());
         let selected = self.apc_channel();
@@ -461,8 +534,11 @@ impl App {
             };
             keys.push(([0x90 | i as u8, CLIP_STOP], value));
         }
+        let levels = self.apc_levels();
+        let first = self.apc_page(&levels) * KNOBS;
         for k in 0..KNOBS {
-            // A la derecha las de la máquina; arriba, el canal elegido.
+            // A la derecha las de la máquina; arriba, sus pistas o, afuera del
+            // detalle, el canal elegido.
             let knob = STRIP.get(k).copied();
             let strip = selected.zip(knob).map(|(ch, knob)| {
                 let c = &self.setup.channels[ch];
@@ -475,7 +551,8 @@ impl App {
                     _ => c.eq_high,
                 }
             });
-            let strip_style = if matches!(knob, Some(1 | 2)) { RING_VOLUME } else { RING_PAN };
+            let strip = if levels.is_empty() { strip } else { levels.get(first + k).copied() };
+            let strip_style = if !levels.is_empty() || matches!(knob, Some(1 | 2)) { RING_VOLUME } else { RING_PAN };
             let own = machine.and_then(|m| m.surface_knob(k));
             for (ring, knob, at, style) in [(DEVICE_RING, DEVICE_KNOB, own, RING_VOLUME), (TRACK_RING, TRACK_KNOB, strip, strip_style)] {
                 keys.push(([0xB0, ring + k as u8], if at.is_some() { style } else { RING_OFF }));

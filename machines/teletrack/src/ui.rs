@@ -2287,6 +2287,25 @@ impl MachineUi for TeletrackUi {
         }
     }
 
+    fn surface_levels(&self) -> Vec<u8> {
+        (0..ALL_TRACKS).map(|t| self.level(t)).collect()
+    }
+
+    fn set_surface_level(&mut self, track: usize, level: u8) {
+        if track < ALL_TRACKS {
+            self.mix_level(track, level);
+        }
+    }
+
+    fn surface_levels_at(&mut self, first: usize, n: usize) {
+        let last = (first + n).min(ALL_TRACKS) - 1;
+        self.message = format!("{} {}-{}", tele_ui::i18n::t("surface.levels"), track_label(first), track_label(last));
+    }
+
+    fn surface_has_fader(&self) -> bool {
+        true
+    }
+
     fn surface_fader(&mut self, position: u8) -> bool {
         self.set_xfade(position as i32);
         true

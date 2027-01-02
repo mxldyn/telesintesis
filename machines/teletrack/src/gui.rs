@@ -4928,7 +4928,7 @@ impl TeletrackUi {
     }
 
     /// El nivel de una pista en la part: su VOL, o su VEL si es MIDI.
-    fn level(&self, track: usize) -> u8 {
+    pub(crate) fn level(&self, track: usize) -> u8 {
         self.part().tracks[track].params[level_param(track) as usize]
     }
 
@@ -4939,6 +4939,17 @@ impl TeletrackUi {
             self.set_param(track, p, value);
         }
         self.show_level(track);
+    }
+
+    /// El nivel desde una superficie: no elige la pista, así se mezclan varias
+    /// sin que cambie lo que se ve.
+    pub(crate) fn mix_level(&mut self, track: usize, value: u8) {
+        let p = level_param(track);
+        let value = p.clamp(value as i32);
+        if value != self.level(track) {
+            self.set_part_param(self.part_index(), track, p, value);
+        }
+        self.message = format!("{} {} {}", track_label(track), p.label(), self.level(track));
     }
 
     /// La pista cuyo nivel se toca pasa a ser la elegida y, si su perilla
@@ -10118,6 +10129,18 @@ mod tile_slice_tests {
         assert!(ui.playing_at(0).is_none());
         ui.surface_scroll(-1, 0, 8, 5);
         assert_eq!(ui.gui.surface_slices, 0);
+    }
+
+    #[test]
+    fn a_surface_mixes_the_sixteen_tracks_without_choosing_them() {
+        use tele_ui::MachineUi;
+        let (_, mut ui) = crate::new(Arc::new(teleplug::Registry::default()));
+        ui.set_surface_level(5, 40);
+        ui.set_surface_level(TRACKS + 1, 90);
+        let levels = ui.surface_levels();
+        assert_eq!((levels.len(), levels[5], levels[TRACKS + 1], ui.track), (ALL_TRACKS, 40, 90, 0));
+        let tracks = &ui.part().tracks;
+        assert_eq!((tracks[5].params[Param::Vol as usize], tracks[TRACKS + 1].params[Param::Vel as usize]), (40, 90));
     }
 
     #[test]

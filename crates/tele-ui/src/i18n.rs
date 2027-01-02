@@ -41,6 +41,8 @@ pub fn current() -> Lang {
 /// Clave → [inglés, español]. Ordenada por clave.
 const TABLE: &[(&str, [&str; 2])] = &[
     ("add_machine", ["add machine", "agregar máquina"]),
+    ("apc.lock", ["APC40: the A-B slider stays on {id}", "APC40: el deslizador A-B queda en {id}"]),
+    ("apc.unlock", ["APC40: the A-B slider follows the chosen machine", "APC40: el deslizador A-B sigue a la máquina elegida"]),
     ("back", ["esc back", "esc volver"]),
     (
         "ch.chain_hint",
@@ -322,6 +324,7 @@ const TABLE: &[(&str, [&str; 2])] = &[
     ("save.up", ["⌫  up", "⌫  subir"]),
     ("send", ["send", "envío"]),
     ("signal", ["signal path", "recorrido de la señal"]),
+    ("surface.levels", ["top knobs: level of", "perillas de arriba: nivel de"]),
     (
         "tempo.hint",
         ["enter set · esc cancel", "enter aplicar · esc cancelar"],
