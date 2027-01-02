@@ -16,7 +16,7 @@ Todo lo que el programa conecta solo cuando agregás una máquina está acá, a 
 
 De arriba abajo:
 
-- **Un panel por máquina**, con sus salidas de audio y sus tres jacks MIDI.
+- **Un panel por máquina**, con sus salidas de audio y sus tres jacks MIDI. Una teletrack tiene además las entradas de audio de sus pistas.
 - **Un panel por cada interfaz de audio** del sistema, con su nombre y sus pares de entradas y de salidas.
 - **`CLOCK`**, con su salida MIDI.
 - **Un panel por máquina externa**, si el proyecto tiene alguna.
@@ -67,6 +67,15 @@ El panel de una teletrack tiene una salida por pista de audio (`T1`…`T8`) adem
 Si enchufás una pista a un canal propio, esa pista **deja de sonar por `MAIN`**: sale sólo por su canal, con su volumen, su pan y sus efectos de pista. Así no se oye dos veces. Al desenchufarla, vuelve a `MAIN`.
 
 > **Idea:** sacá el bombo y el bajo a canales propios para ecualizarlos por separado, y dejá el resto de las pistas juntas por `MAIN`.
+
+### Audio hacia una pista
+
+Debajo de las salidas, `AUDIO IN` tiene una entrada por pista. Tendé un cable de un par de entradas de tu interfaz a `T7`, por ejemplo, y lo que tengas enchufado ahí se mezcla en la pista 7, con sus efectos.
+
+Es lo mismo que elegir las entradas con el botón `I INPUT` de la pista: lo que cambiás en un lado se ve en el otro. Y como todo el sonido de una pista, es de la **part** en uso, que se lee al lado de `AUDIO IN`.
+
+- Acá sólo llegan entradas de la interfaz, no otras máquinas.
+- Un cable trae los dos lados del par, en estéreo. Para uno solo, en mono, está el botón.
 
 ## MIDI: IN, OUT y THRU
 

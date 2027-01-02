@@ -17,7 +17,7 @@ use std::sync::atomic::Ordering;
 use tele_ui::i18n::t;
 use tele_ui::{HostView, MachineUi, PadLight, SurfacePad, TileIo};
 
-/// CC que mueven las ocho perillas de la página elegida.
+/// CC que mueven las ocho perillas de la miniatura.
 pub const CC_PARAMS: [u8; 8] = [70, 71, 72, 73, 74, 75, 76, 77];
 
 /// Lo copiado, para pegar.
@@ -34,6 +34,7 @@ struct UndoSnap {
     patterns: Vec<Arc<Pattern>>,
     mutes: [bool; TRACKS],
     channels: Channels,
+    macros: Macros,
 }
 
 pub struct TelefemmeUi {
@@ -44,6 +45,8 @@ pub struct TelefemmeUi {
     pub(crate) mutes: [bool; TRACKS],
     /// El canal MIDI que toca cada pista, en todos los patterns (0 = ninguno).
     pub(crate) channels: Channels,
+    /// A qué está asignada cada perilla de la miniatura, en todos los patterns.
+    pub(crate) macros: Macros,
     pub(crate) track: usize,
     /// El pattern a la vista: el que suena.
     pattern: usize,
@@ -89,6 +92,7 @@ impl TelefemmeUi {
             patterns: presets::blank_patterns(),
             mutes: [false; TRACKS],
             channels: default_channels(),
+            macros: [None; MACROS],
             track: 0,
             pattern: 0,
             seen: 0,
@@ -246,13 +250,58 @@ impl TelefemmeUi {
     }
 
     pub(crate) fn nudge(&mut self, p: Param, by: i32) {
+        self.nudge_on(self.track, p, by);
+    }
+
+    fn nudge_on(&mut self, track: usize, p: Param, by: i32) {
+        let now = self.value_on(track, p);
         // Un destino de LFO va por su lista, no por el número.
         if let Some(n) = (0..LFOS).find(|&n| p as usize == lfo(n, LFO_DEST)) {
             let list: Vec<u8> = lfo_dests(n).collect();
-            let at = list.iter().position(|&v| v == self.value(p)).unwrap_or(0) as i32;
-            return self.set_value(p, list[(at + by).clamp(0, list.len() as i32 - 1) as usize] as i32);
+            let at = list.iter().position(|&v| v == now).unwrap_or(0) as i32;
+            return self.set_value_on(track, p, list[(at + by).clamp(0, list.len() as i32 - 1) as usize] as i32);
         }
-        self.set_value(p, self.value(p) as i32 + by);
+        self.set_value_on(track, p, now as i32 + by);
+    }
+
+    /// Lo mismo de cualquier pista. El paso tomado es de la elegida: en las
+    /// demás, siempre el sonido.
+    pub(crate) fn value_on(&self, track: usize, p: Param) -> u8 {
+        if track == self.track { self.value(p) } else { self.pat().tracks[track].values[p as usize] }
+    }
+
+    fn set_value_on(&mut self, track: usize, p: Param, v: i32) {
+        if track == self.track { self.set_value(p, v) } else { self.set_param(track, p, p.clamp(v)) }
+    }
+
+    // ---------- las perillas de la miniatura ----------
+
+    /// Asigna una perilla (`None` = la libera). Un parámetro va en una sola:
+    /// la que lo tenía lo suelta.
+    pub(crate) fn assign_macro(&mut self, knob: usize, to: Option<(usize, Param)>) {
+        for m in &mut self.macros {
+            if to.is_some() && *m == to {
+                *m = None;
+            }
+        }
+        self.macros[knob] = to;
+    }
+
+    /// Qué perilla de la miniatura mueve ese parámetro de la pista elegida.
+    pub(crate) fn macro_of(&self, p: Param) -> Option<usize> {
+        self.macros.iter().position(|m| *m == Some((self.track, p)))
+    }
+
+    pub(crate) fn set_macro(&mut self, knob: usize, v: i32) {
+        if let Some((track, p)) = self.macros[knob] {
+            self.set_value_on(track, p, v);
+        }
+    }
+
+    pub(crate) fn nudge_macro(&mut self, knob: usize, by: i32) {
+        if let Some((track, p)) = self.macros[knob] {
+            self.nudge_on(track, p, by);
+        }
     }
 
     /// Doble clic: saca el lock del paso, o vuelve al valor de fábrica.
@@ -812,13 +861,13 @@ impl MachineUi for TelefemmeUi {
     }
 
     fn surface_knob(&self, k: usize) -> Option<u8> {
-        let p = self.tile_params().get(k).copied().flatten()?;
-        Some((self.value(p) as u32 * 127 / p.max().max(1) as u32) as u8)
+        let (track, p) = self.macros.get(k).copied().flatten()?;
+        Some((self.value_on(track, p) as u32 * 127 / p.max().max(1) as u32) as u8)
     }
 
     fn set_surface_knob(&mut self, k: usize, position: u8) {
-        if let Some(p) = self.tile_params().get(k).copied().flatten() {
-            self.set_value(p, (position as i32 * p.max() as i32 + 63) / 127);
+        if let Some((_, p)) = self.macros.get(k).copied().flatten() {
+            self.set_macro(k, (position as i32 * p.max() as i32 + 63) / 127);
         }
     }
 
@@ -829,12 +878,12 @@ impl MachineUi for TelefemmeUi {
     }
 
     fn undo_snapshot(&self) -> Option<Box<dyn std::any::Any>> {
-        Some(Box::new(UndoSnap { patterns: self.patterns.clone(), mutes: self.mutes, channels: self.channels }))
+        Some(Box::new(UndoSnap { patterns: self.patterns.clone(), mutes: self.mutes, channels: self.channels, macros: self.macros }))
     }
 
     fn undo_changed(&self, snapshot: &dyn std::any::Any) -> bool {
         let Some(s) = snapshot.downcast_ref::<UndoSnap>() else { return false };
-        self.mutes != s.mutes || self.channels != s.channels || self.patterns.iter().zip(&s.patterns).any(|(a, b)| !Arc::ptr_eq(a, b))
+        self.mutes != s.mutes || self.channels != s.channels || self.macros != s.macros || self.patterns.iter().zip(&s.patterns).any(|(a, b)| !Arc::ptr_eq(a, b))
     }
 
     fn undo_cost(&self, snapshot: &dyn std::any::Any) -> usize {
@@ -846,6 +895,7 @@ impl MachineUi for TelefemmeUi {
 
     fn undo_restore(&mut self, snapshot: Box<dyn std::any::Any>) {
         let Ok(s) = snapshot.downcast::<UndoSnap>() else { return };
+        self.macros = s.macros;
         for (id, p) in s.patterns.into_iter().enumerate() {
             if !Arc::ptr_eq(&p, &self.patterns[id]) {
                 self.put_pattern(id, p);
@@ -862,7 +912,7 @@ impl MachineUi for TelefemmeUi {
     }
 
     fn save(&self, _base_dir: &Path) -> toml::Table {
-        toml::Table::try_from(file::to_file(&self.patterns, self.pattern, &self.mutes, &self.channels)).unwrap_or_default()
+        toml::Table::try_from(file::to_file(&self.patterns, self.pattern, &self.mutes, &self.channels, &self.macros)).unwrap_or_default()
     }
 
     fn load(&mut self, table: &toml::Table, _base_dir: &Path) -> Result<(), String> {
@@ -887,6 +937,7 @@ impl MachineUi for TelefemmeUi {
         for (t, channel) in loaded.channels.into_iter().enumerate() {
             self.set_channel(t, channel as i32);
         }
+        self.macros = loaded.macros;
         self.select_pattern(current.min(PATTERNS - 1));
         if !loaded.warnings.is_empty() {
             self.message = loaded.warnings.join(" · ");

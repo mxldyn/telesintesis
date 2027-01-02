@@ -6,7 +6,7 @@ group: telefemme
 
 **telefemme** es un sintetizador FM de cuatro operadores con secuenciador: 16 pistas, 16 voces que se reparten entre todas y 128 patterns. Está inspirada en el Digitone II: pocos controles que dan mucho, y todo se puede p-lockear.
 
-![La miniatura de telefemme: la pantalla con el algoritmo, las ocho perillas de la página elegida y las dieciséis teclas.](/img/shots/telefemme-miniatura.png)
+![La miniatura de telefemme: la pantalla con el algoritmo, las ocho perillas, los botones de las dieciséis pistas y las dieciséis teclas.](/img/shots/telefemme-miniatura.png)
 
 ## Empezar
 
@@ -14,11 +14,20 @@ group: telefemme
 2. En la miniatura, las dieciséis teclas son los pasos: un clic prende uno.
 3. Apretá `espacio` para escuchar.
 
-Cada pista ya viene con un sonido: bajo, teclado, campana, pad, bombo, caja, hi-hat… Con **trk** las dieciséis teclas pasan a elegir la pista, y con **keys**, a tocarla.
+Cada pista ya viene con un sonido: bajo, teclado, campana, pad, bombo, caja, hi-hat… Los botones **1** a **16** eligen la pista, y con **keys** las dieciséis teclas la tocan.
 
 Para ver todo junto, abrila con doble clic en su pantalla.
 
 ![El detalle de telefemme: arriba las 16 pistas, en el medio el sonido completo y abajo la secuencia.](/img/shots/telefemme.png)
+
+## Las perillas de la miniatura
+
+Las ocho perillas mueven lo que vos elijas, de cualquier pista:
+
+1. En el detalle, hacé doble clic en la perilla del parámetro que querés tener a mano.
+2. En la lista, elegí una de las ocho, de la `a` a la `h`.
+
+En la miniatura muestra el nombre del parámetro y el número de su pista, y sigue ahí aunque elijas otra. Para soltarla, elegí la misma fila otra vez. Las perillas de un APC40 mueven estas mismas ocho.
 
 ## El sonido
 

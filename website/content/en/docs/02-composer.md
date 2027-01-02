@@ -22,7 +22,7 @@ The canvas is yours: arrange the machines however suits you.
 
 ![One thumbnail dragged over another: the last one touched stays on top.](/img/shots/en/composer-mover.png)
 
-The canvas doesn't end at the window. Take a thumbnail to the right or bottom edge and the canvas scrolls by itself and keeps going. Afterwards you move around it with the wheel (`Shift` + wheel for sideways) or by dragging the background; a thin bar on the edge tells you which part you're looking at.
+The canvas doesn't end at the window. Take a thumbnail to the right or bottom edge and the canvas scrolls by itself and keeps going. Afterwards you move around it with two fingers on the trackpad, in any direction, with the wheel (`Shift` + wheel for sideways) or by dragging the background. The bar on the edge tells you which part you're looking at, and you can drag it too.
 
 ## Focus and the arrow keys
 

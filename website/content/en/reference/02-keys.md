@@ -415,27 +415,33 @@ goes out through the CUE output: the physical pair and the level are chosen in t
 | `i` | import from a Digitone (see **Digitone: import projects and sounds**) |
 
 With the mouse: a click on a step adds or removes it and dragging paints; `⌘`-click only selects it; `⌥`-click auditions it;
-`Shift`-click adds a lock trig. Knobs are dragged (with `⌘`, finely), turn with the wheel, and a double click takes them back to
-their factory value (or removes the lock). The points of the envelopes, the filter and the algorithm can be dragged.
+`Shift`-click adds a lock trig. Knobs are dragged (with `⌘`, finely), turn with the wheel, and a double click assigns them to
+a knob of the thumbnail or takes them back to their factory value (with a step held, it removes the lock). The points of the envelopes, the filter and the algorithm can be dragged.
 
 - **Engine** (FM TONE): `c`, `a`, `b1` and `b2` are the ratios of the operators; A modulates with its envelope (ENV A) and
   group B with its own (ENV B). Eight algorithms; in the drawing, the filled boxes are what you hear at outputs X and Y, and the
   orange loop is the operator that feeds back. `harm` adds harmonics (negative, to C; positive, to A and B1), `dtun` detunes A
-  and B2, `mix x-y` blends the two outputs. `2/2` shows the offsets, the key tracking and the envelope delays. `lev` is how much an operator modulates, not how loud you hear it: in algorithms 7 and 8, the volume of A and B
+  and B2 (barely up to the middle; at 127, the ratio of A rises by 0.5 and that of B2 by 0.75), `mix x-y` blends the two outputs. `2/2` shows the offsets, the key tracking and the envelope delays. `lev` is how much an operator modulates, not how loud you hear it: in algorithms 7 and 8, the volume of A and B
   follows only their envelope.
 - **Filter**: `multi` (from low-pass to high-pass with `type`) or `lp4`, its envelope, and before or after it (`b-w pre` /
   `post`) a band set with `base` and `wdth`. **Amp**: `adsr` or `ahd`. **Fx**: overdrive, bits and sample rate.
 - **LFO**: three per track, to any parameter of the sound; `bpm` ties them to the tempo.
-- **Sends**: the machine's own delay, reverb and chorus, one of each for the whole pattern (`edit`). Each track sends its share.
+- **Sends**: the machine's own delay, reverb and chorus, one of each for the whole pattern (`edit`). Each track sends its share. In the
+  delay and the reverb, `lpf` counts from `hpf`, like `wdth` from `base`: if together they reach 127, the highs go through whole.
+  `fdbk` at 64 repeats just as loud; above that, the echoes grow.
 - **Patterns**: 128 (A01–H16), each with its 16 sounds, up to 128 steps, and length and speed per track
   (`per track`; `master` is how often they all start over). `change` says when the requested pattern comes in.
 - **Trigs**: up to eight notes per step, each with its velocity, length and microtiming; condition (FILL, PRE, NEI, 1ST, LST, A:B;
   another click inverts it), probability and retrig.
 - **Presets**: 26 from the factory. Your own are saved in `~/.telesintesis/telefemme.presets` and are there in every project.
-- **On the thumbnail**: the knobs show the chosen page (TRIG SYN FLTR AMP FX MOD; another click on the same one goes to its next
-  sheet) and the sixteen keys are the steps, or whatever PRESET, MUTE, KEYS, TRK, PTN and BANK choose. On the keyboard,
-  `a`…`k` and `z`…`,` are those sixteen, and `1`–`8` mute. On the `b1/b2` knob, up and down move B1 and
-  sideways, B2.
+- **On the thumbnail**: the buttons `1`…`16` choose the track (`⌘`-click mutes it, the wheel changes its level; the light goes out on
+  muted ones and is green while it sounds). The sixteen keys are the steps, or whatever PRESET, MUTE, KEYS, TRK, PTN and BANK choose.
+  On the keyboard, `a`…`k` and `z`…`,` are those sixteen, and `1`–`8` mute.
+- **The thumbnail's eight knobs** (`a`…`h`) move whatever you assign to them from any track, and stay put when you choose another one. In
+  the window, a double click on a knob opens the list of the eight: a click on a row assigns it (on the one that already has it, lets it
+  go) and the last one takes the parameter back to its initial value. The assigned one carries its letter beside it; on the thumbnail it
+  shows the name, the value and the number of its track. A parameter goes on only one, and they apply to every pattern. With a step held,
+  those of the chosen track write to it, and the double click in the window removes the lock. They are saved with the project (`macros`).
 
 Projects made with the previous telefemme open and are converted; the sound may change slightly.
 

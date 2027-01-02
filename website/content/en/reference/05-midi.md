@@ -2,7 +2,7 @@
 title: MIDI
 ---
 
-- **Controller**: CC 1 = crossfader; CC 70–77 = the first eight parameters of the current page.
+- **Controller**: CC 1 = crossfader; CC 70–77 = the first eight parameters of the current page (on a telefemme, the eight knobs of its thumbnail).
 - **teletrack receives** notes on channels 1–8: they trigger audio tracks 1–8
   (note relative to C4 as transposition, velocity as volume), except those forwarded by a MIDI track.
 - **THRU**: a MIDI track with an input channel chosen (`I INPUT`, in the keyboard bar) forwards live, on its

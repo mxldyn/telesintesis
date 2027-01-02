@@ -6,7 +6,7 @@
 
 use crate::file::{Loaded, index};
 use crate::model::*;
-use crate::sends::{chorus_hz, feedback, reverb_hp, reverb_lp, reverb_secs};
+use crate::sends::{chorus_hz, feedback, reverb_secs};
 use crate::synth::{
     AMP_ATTACK, AMP_DECAY, FILTER_ATTACK, FILTER_DECAY, OP_ATTACK, OP_DECAY, cutoff_hz, damping, delay_secs, detune, edge_hz, env_secs, fade_secs, hold_secs, level_b, modulation, time_of,
 };
@@ -200,11 +200,14 @@ pub(crate) fn resend(sends: &mut [u8; SENDS]) {
     let whole = |f: fn(u8) -> f32| move |v: f32| f(v as u8).ln();
     let mut set = |s: Send, v: u8| sends[s as usize] = v;
     set(Send::RevDec, least((range(Send::RevDec, 0.2, 10.0) * (1.0 - 0.5 * x(Send::RevDamp))).ln(), whole(reverb_secs)));
-    set(Send::RevHp, least(range(Send::RevHp, 20.0, 4_000.0).ln(), whole(reverb_hp)));
-    set(Send::RevLp, least(range(Send::RevLp, 500.0, 20_000.0).ln(), whole(reverb_lp)));
     set(Send::DelFdbk, least(x(Send::DelFdbk).min(0.98), |v| feedback(v as u8)));
-    set(Send::DelHp, least(range(Send::DelHp, 20.0, 4_000.0).ln(), |v| edge_hz(v).ln()));
-    set(Send::DelLp, least(range(Send::DelLp, 500.0, 20_000.0).ln(), |v| edge_hz(v).ln()));
+    // LP se cuenta desde HP.
+    for (hp, lp) in [(Send::DelHp, Send::DelLp), (Send::RevHp, Send::RevLp)] {
+        let at = |hz: f32| least(hz.ln(), |v| edge_hz(v).ln());
+        let low = at(range(hp, 20.0, 4_000.0));
+        set(hp, low);
+        set(lp, at(range(lp, 500.0, 20_000.0)).saturating_sub(low));
+    }
     set(Send::ChoSpd, least(range(Send::ChoSpd, 0.02, 10.0).ln(), whole(chorus_hz)));
     // El ping iba siempre de lado a lado.
     if old[Send::DelPing as usize] >= 64 {
@@ -385,7 +388,7 @@ pub(crate) fn load(table: &toml::Table) -> Result<Loaded, String> {
     }
     let blank = Arc::new(crate::presets::default_pattern());
     patterns.resize(PATTERNS, blank);
-    Ok(Loaded { patterns, mutes, channels: default_channels(), warnings: Vec::new() })
+    Ok(Loaded { patterns, mutes, channels: default_channels(), macros: [None; MACROS], warnings: Vec::new() })
 }
 
 #[cfg(test)]

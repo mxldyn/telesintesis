@@ -52,6 +52,8 @@ pub(crate) enum MenuKind {
     Ratio,
     /// El canal MIDI de la pista.
     Channel,
+    /// Qué perilla de la miniatura mueve un parámetro de la pista.
+    Macro(Param),
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -155,6 +157,8 @@ pub(crate) enum Drag {
     Send(Send, i32, i32, i32),
     Level(usize, Rect),
     LevelKnob(usize, i32, i32, i32),
+    /// Una perilla de la miniatura: cuál, desde dónde y desde qué valor.
+    Macro(usize, i32, i32, i32),
     /// Poner (o sacar) trigs en lo que se cruza.
     Paint(usize, bool, usize),
     Length(i32, i32),
@@ -332,6 +336,13 @@ impl TelefemmeUi {
                 .collect(),
             MenuKind::Ratio => tele_seq::cond_ratios().map(|(_, a, b)| format!("{a}:{b}")).collect(),
             MenuKind::Channel => (0..=CHANNELS).map(channel_label).collect(),
+            MenuKind::Macro(_) => (0..MACROS)
+                .map(|k| match self.macros[k] {
+                    Some((track, p)) => format!("{}  t{} {}", macro_name(k), track + 1, p.full_label()),
+                    None => format!("{}  {}", macro_name(k), t("tt.macro_free")),
+                })
+                .chain([t("tt.macro_reset").to_string()])
+                .collect(),
         }
     }
 
@@ -344,6 +355,8 @@ impl TelefemmeUi {
             MenuKind::Scale => 1 + (self.key as usize - 1) * tele_seq::SCALES.len() + self.scale as usize,
             MenuKind::Ratio => tele_seq::cond_ratios().position(|r| r.0 == self.step_value(Param::Cond)).unwrap_or(0),
             MenuKind::Channel => self.channels[self.track] as usize,
+            // La que ya lo tiene, o la primera libre.
+            MenuKind::Macro(p) => self.macro_of(p).or(self.macros.iter().position(Option::is_none)).unwrap_or(0),
         }
     }
 
@@ -369,6 +382,12 @@ impl TelefemmeUi {
                 }
             }
             MenuKind::Channel => self.set_channel(self.track, i as i32),
+            MenuKind::Macro(p) if i >= MACROS => self.reset_value(p),
+            MenuKind::Macro(p) => {
+                // En la que ya lo tiene, lo suelta.
+                let to = Some((self.track, p));
+                self.assign_macro(i, if self.macros[i] == to { None } else { to });
+            }
         }
     }
 
@@ -517,6 +536,12 @@ impl TelefemmeUi {
             }
             Drag::Send(s, x, y, v) => self.set_send(s, v + e.x - x + y - e.y),
             Drag::Level(track, r) => self.set_level(track, ((e.x - r.x) * 127 + r.w / 2) / r.w.max(1)),
+            Drag::Macro(k, x, y, v) => {
+                if let Some((_, p)) = self.macros[k] {
+                    let rate = per_pixel(p) * if e.command { 0.25 } else { 1.0 };
+                    self.set_macro(k, v + ((e.x - x + y - e.y) as f32 * rate).round() as i32);
+                }
+            }
             Drag::LevelKnob(track, x, y, v) => self.set_level(track, v + e.x - x + y - e.y),
             Drag::Paint(track, on, last) => {
                 if let Some(Hit::Step(of, step)) = self.gui.hit(e.x, e.y)
@@ -613,7 +638,13 @@ impl TelefemmeUi {
             Hit::PatternStep(by) => self.step_pattern(by),
             Hit::Patterns => self.toggle_patterns(),
             Hit::KeysMode => self.set_keys_mode(!self.gui.keys_mode),
-            Hit::Param(p) if twice => self.reset_value(p),
+            // Dos clics: sacan el lock del paso tomado o, sin él, abren la
+            // lista que lo asigna a una perilla de la miniatura.
+            Hit::Param(p) if twice && self.hold && p.lockable() => self.reset_value(p),
+            Hit::Param(p) if twice => {
+                self.gui.drag = None;
+                self.open_menu(MenuKind::Macro(p), Rect { x: e.x, y: e.y - 8, w: 0, h: 0 });
+            }
             Hit::Param(p) => self.grab(p, e, false),
             Hit::Point(across, up) => {
                 if twice {
@@ -739,7 +770,10 @@ impl TelefemmeUi {
                 self.nudge(p, d);
             }
             Some(Hit::SendKnob(s)) => self.set_send(s, self.pat().sends[s as usize] as i32 + d),
-            Some(Hit::Tile(crate::tile::TileHit::RatioB)) => self.nudge(if e.shift { Param::RatB2 } else { Param::RatB1 }, d),
+            Some(Hit::Tile(crate::tile::TileHit::Knob(k))) => {
+                self.touch_macro(k);
+                self.nudge_macro(k, d);
+            }
             Some(Hit::Open(MenuKind::Dest(n), _)) => self.nudge(ALL_PARAMS[lfo(n, LFO_DEST)], d),
             Some(Hit::Level(t, _) | Hit::Track(t)) => self.set_level(t, self.pat().tracks[t].level as i32 + d * if e.command { 1 } else { 3 }),
             Some(Hit::Open(MenuKind::Channel, _)) => self.set_channel(self.track, self.channels[self.track] as i32 + d),
@@ -765,6 +799,14 @@ impl TelefemmeUi {
         let (p, step) = match self.gui.hit(x, y) {
             Some(Hit::Param(p)) => (p, false),
             Some(Hit::StepParam(p) | Hit::Lock(p)) => (p, true),
+            Some(Hit::Tile(crate::tile::TileHit::Knob(k))) => {
+                if let Some((_, p)) = self.macros[k] {
+                    let whole = self.take_scroll(px, per_pixel(p));
+                    self.touch_macro(k);
+                    self.nudge_macro(k, whole);
+                }
+                return true;
+            }
             Some(Hit::SendKnob(s)) => {
                 let whole = self.take_scroll(px, 1.0);
                 self.set_send(s, self.pat().sends[s as usize] as i32 + whole);
@@ -1290,12 +1332,12 @@ mod tests {
         ui.gui.tile.mode = crate::tile::Mode::Ptn;
         tap(&mut ui, 'd');
         assert_eq!(ui.pattern_index(), 2);
-        // Todo lo que se ve, en todas las páginas y modos, está adentro y se toca.
-        for page in 0..6 {
+        // Todo lo que se ve, en todos los modos y con cualquier parámetro en
+        // las perillas, está adentro y se toca.
+        for page in 0..PARAMS.div_ceil(MACROS) {
+            ui.macros = std::array::from_fn(|k| ALL_PARAMS.get(page * MACROS + k).map(|&p| (if k % 2 == 0 { ui.track } else { 15 }, p)));
             for mode in [crate::tile::Mode::Grid, crate::tile::Mode::Keys, crate::tile::Mode::Preset, crate::tile::Mode::Mute, crate::tile::Mode::Bank] {
                 ui.gui.tile.mode = mode;
-                let e = MouseEvent { x: 0, y: 0, kind: MouseKind::Down, command: false, shift: false, alt: false };
-                ui.tile_hit(crate::tile::TileHit::Page(page), e, false);
                 ui.draw_tile_body(&mut c, body, &HOST);
                 for (r, hit) in ui.gui.hits.clone() {
                     assert!(r.x >= 0 && r.y >= 0 && r.x + r.w <= TILE.0 && r.y + r.h <= TILE.1, "{hit:?} {r:?}");
@@ -1306,6 +1348,52 @@ mod tests {
                 assert!(ui.held.is_empty());
             }
         }
+    }
+
+    #[test]
+    fn the_knobs_of_the_thumbnail_move_what_was_assigned_to_them_whatever_the_track() {
+        use crate::tile::TileHit;
+        let (_rt, mut ui) = ui();
+        let body = Rect { x: 1, y: 21, w: crate::TILE_SIZE.0 - 2, h: crate::TILE_SIZE.1 - 22 };
+        let mut c = Canvas::new(crate::TILE_SIZE.0 as usize, crate::TILE_SIZE.1 as usize);
+        let freq = |ui: &TelefemmeUi, t: usize| ui.pat().tracks[t].values[Param::Freq as usize];
+        // Dos clics en la perilla de la ventana abren la lista; la segunda es la b.
+        ui.select_track(2);
+        draw(&mut ui);
+        let r = find(&ui, Hit::Param(Param::Freq));
+        for _ in 0..2 {
+            mouse(&mut ui, MouseKind::Down, r.cx(), r.y + 20, false);
+            mouse(&mut ui, MouseKind::Up, r.cx(), r.y + 20, false);
+        }
+        draw(&mut ui);
+        let r = find(&ui, Hit::MenuItem(1));
+        mouse(&mut ui, MouseKind::Down, r.cx(), r.y + 9, false);
+        assert_eq!((ui.macros[1], ui.macro_of(Param::Freq)), (Some((2, Param::Freq)), Some(1)));
+        // Con otra pista elegida (desde su botón), sigue moviendo la 3.
+        ui.set_param(2, Param::Freq, 50);
+        ui.draw_tile_body(&mut c, body, &HOST);
+        let r = find(&ui, Hit::Track(9));
+        mouse(&mut ui, MouseKind::Down, r.cx(), r.y + 9, false);
+        assert_eq!(ui.track, 9);
+        let other = freq(&ui, 9);
+        let r = find(&ui, Hit::Tile(TileHit::Knob(1)));
+        mouse(&mut ui, MouseKind::Down, r.cx(), r.y + 20, false);
+        mouse(&mut ui, MouseKind::Move, r.cx() + 10, r.y + 20, false);
+        mouse(&mut ui, MouseKind::Up, r.cx() + 10, r.y + 20, false);
+        assert_eq!((freq(&ui, 2), freq(&ui, 9)), (60, other));
+        ui.set_surface_knob(1, 127);
+        assert_eq!((freq(&ui, 2), ui.surface_knob(1), ui.surface_knob(0)), (127, Some(127), None));
+        // Un parámetro va en una sola; en la que ya lo tiene, se suelta.
+        ui.select_track(2);
+        let snap = ui.undo_snapshot().unwrap();
+        ui.assign_macro(4, Some((2, Param::Freq)));
+        assert_eq!((ui.macros[1], ui.macro_of(Param::Freq)), (None, Some(4)));
+        assert!(ui.undo_changed(&*snap));
+        ui.undo_restore(snap);
+        assert_eq!(ui.macro_of(Param::Freq), Some(1));
+        ui.open_menu(MenuKind::Macro(Param::Freq), Rect::default());
+        key(&mut ui, KeyCode::Enter);
+        assert_eq!(ui.macros, [None; MACROS]);
     }
 
     #[test]

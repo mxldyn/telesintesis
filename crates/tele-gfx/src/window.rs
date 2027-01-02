@@ -87,6 +87,12 @@ pub trait Screen {
     fn scroll(&mut self, _x: i32, _y: i32, _px: f32) -> bool {
         false
     }
+    /// Lo mismo de costado (dos dedos en el trackpad, o la rueda que se
+    /// inclina), sin Shift; positivo = lo de la izquierda entra a la vista.
+    /// Lo que no se usa se descarta: con Shift llega como [`MouseKind::HWheel`].
+    fn swipe(&mut self, _x: i32, _y: i32, _px: f32) -> bool {
+        false
+    }
     /// Soltaron un archivo sobre la ventana.
     fn drop_file(&mut self, _path: &std::path::Path) {}
 }
@@ -233,6 +239,18 @@ impl<S: Screen> ApplicationHandler for Runner<S> {
                         self.next_frame = Instant::now();
                         return;
                     }
+                }
+                let sideways = match delta {
+                    MouseScrollDelta::PixelDelta(p) => {
+                        let (pw, ph) = self.window_size();
+                        (p.x as f32 / fit(pw, ph).2 as f32, p.y as f32 / fit(pw, ph).2 as f32)
+                    }
+                    MouseScrollDelta::LineDelta(x, y) => (x * 20.0, y * 20.0),
+                };
+                if !self.mods.shift_key() && sideways.0.abs() > sideways.1.abs() && self.screen.swipe(self.cursor.0, self.cursor.1, sideways.0) {
+                    (self.wheel, self.wheel_x) = (0.0, 0.0);
+                    self.next_frame = Instant::now();
+                    return;
                 }
                 let (x, y) = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x, y),

@@ -225,16 +225,21 @@ pub fn note_hz(note: f32) -> f32 {
     440.0 * 2f32.powf((note - 69.0) / 12.0)
 }
 
-/// Cuánto sube DTUN la relación de A y la de B2: casi nada hasta la mitad.
+/// Cuánto sube DTUN la relación de A y la de B2, medido en un Digitone: casi
+/// nada hasta la mitad, y desde 119 a saltos que terminan en intervalos justos
+/// (en 127, la relación de A sube 0,5 y la de B2, 0,75).
 pub fn detune(v: f32) -> (f32, f32) {
-    const AT: [(f32, f32, f32); 8] = [
-        (0.0, 0.0, 0.0), (8.0, 0.00022, 0.00022), (24.0, 0.00048, 0.00048), (40.0, 0.00104, 0.00103), (64.0, 0.00341, 0.0045), (80.0, 0.00745, 0.0128),
-        (96.0, 0.0163, 0.029), (127.0, 0.062, 0.11),
+    const AT: [(f32, f32, f32); 20] = [
+        (0.0, 0.0, 0.0), (8.0, 0.00022, 0.00022), (24.0, 0.00048, 0.00048), (40.0, 0.00104, 0.00103), (64.0, 0.0035, 0.0048), (80.0, 0.0075, 0.0128),
+        (96.0, 0.0161, 0.0351), (104.0, 0.0242, 0.0583), (110.0, 0.0324, 0.0852), (114.0, 0.0393, 0.1093), (117.0, 0.0452, 0.1322), (119.0, 0.05, 0.15),
+        (120.0, 0.075, 0.2), (121.0, 0.1, 0.25), (122.0, 0.125, 0.3), (123.0, 0.15, 0.4), (124.0, 0.25, 0.5), (125.0, 0.3, 0.6), (126.0, 0.4, 0.7),
+        (127.0, 0.5, 0.75),
     ];
-    let i = AT.iter().position(|p| p.0 >= v).unwrap_or(7).max(1);
+    let i = AT.iter().position(|p| p.0 >= v).unwrap_or(AT.len() - 1).max(1);
     let (a, b) = (AT[i - 1], AT[i]);
     let f = (v - a.0) / (b.0 - a.0);
-    let between = |a: f32, b: f32| if a > 0.0 { a * (b / a).powf(f) } else { b * f };
+    // Abajo crece en proporción; los saltos de arriba van derecho.
+    let between = |x: f32, y: f32| if x > 0.0 && a.0 < 119.0 { x * (y / x).powf(f) } else { x + (y - x) * f };
     (between(a.1, b.1), between(a.2, b.2))
 }
 
@@ -1420,6 +1425,16 @@ mod tests {
         assert!(!v.active);
         let jump = x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
         assert!(jump < 0.03, "salto de {jump}");
+    }
+
+    #[test]
+    fn detune_at_the_top_lands_on_just_intervals() {
+        assert_eq!(detune(0.0), (0.0, 0.0));
+        assert_eq!(detune(127.0), (0.5, 0.75));
+        let (a, b) = detune(126.5);
+        assert!((a - 0.45).abs() < 1e-3 && (b - 0.725).abs() < 1e-3);
+        let all: Vec<_> = (0..=127).map(|v| detune(v as f32)).collect();
+        assert!(all.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 < w[1].1));
     }
 
     #[test]

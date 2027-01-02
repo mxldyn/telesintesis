@@ -22,7 +22,7 @@ El lienzo es tuyo: acomodá las máquinas como te quede cómodo.
 
 ![Una miniatura arrastrada sobre otra: la última que se tocó queda encima.](/img/shots/composer-mover.png)
 
-El lienzo no termina en la ventana. Si llevás una miniatura contra el borde derecho o el de abajo, se corre solo y sigue. Después lo recorrés con la rueda (`Shift` + rueda, de costado) o arrastrando el fondo; una barrita fina en el borde te dice qué parte estás viendo.
+El lienzo no termina en la ventana. Si llevás una miniatura contra el borde derecho o el de abajo, se corre solo y sigue. Después lo recorrés con dos dedos en el trackpad, hacia cualquier lado, con la rueda (`Shift` + rueda, de costado) o arrastrando el fondo. La barra del borde te dice qué parte estás viendo, y también se arrastra.
 
 ## El foco y las flechas
 

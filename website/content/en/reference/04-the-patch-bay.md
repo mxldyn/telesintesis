@@ -19,6 +19,10 @@ five-pin ones are MIDI.
 - **teletrack** has one output per audio track (`T1`…`T8`) besides `MAIN`. A track plugged into a
   channel **stops sounding through `MAIN`**: it comes out only through its channel, with its track volume, pan and effects, so
   that it is not heard twice. When unplugged it returns to `MAIN`.
+- **teletrack's inputs** (`AUDIO IN`, `T1`…`T8`, below the outputs): what is mixed into each audio track. Only inputs of the
+  interface reach them. They are the same as in the track's `I INPUT` button and, like it, they belong to the current **part**,
+  which is shown next to them (`PART 1`): with another part, the cables are that part's. A cable carries the whole pair, in stereo; to take
+  only one side (mono) there is the button, and the patch bay shows it too and says so at the bottom.
 - **Mixer outputs**: `MAIN` always goes to a pair of interface outputs (it is changed by taking its plug
   to another pair). A channel with no cable in its output goes to the master; plugged into a pair of the interface it goes
   straight out through there, without passing through the master. Channels cannot be plugged into the master's pair.

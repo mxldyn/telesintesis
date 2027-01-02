@@ -33,12 +33,11 @@ pub(crate) fn reverb_secs(v: u8) -> f32 {
     if v >= 127 { 120.0 } else { 0.485 * (v as f32 * 0.0245).exp() }
 }
 
-pub(crate) fn reverb_hp(v: u8) -> f32 {
-    290.0 * ((v as f32 - 64.0) * 0.0796).exp()
-}
-
-pub(crate) fn reverb_lp(v: u8) -> f32 {
-    curve(&[105.0, 640.0, 3_950.0, 14_500.0, 53_000.0], v)
+/// Los dos polos de HP y LP en el delay y en la reverb, que son como BASE y
+/// WDTH: LP se cuenta desde HP, y los dos juntos en el tope no filtran nada.
+fn edges(hp: u8, lp: u8, sr: f32) -> (f32, f32) {
+    let (low, high) = (hp as f32, hp as f32 + lp as f32);
+    (pole(edge_hz(low), sr), if high >= 127.0 { 1.0 } else { pole(edge_hz(high), sr) })
 }
 
 fn chorus_hp(v: u8) -> f32 {
@@ -49,9 +48,9 @@ pub(crate) fn chorus_hz(v: u8) -> f32 {
     0.293 + 0.02193 * v as f32
 }
 
-/// Cuánto vuelve de cada eco: desde 74, más de lo que salió.
+/// Cuánto vuelve de cada eco: desde 64, más de lo que salió.
 pub(crate) fn feedback(v: u8) -> f32 {
-    v as f32 * 0.0135
+    v as f32 / 64.0
 }
 
 /// Una línea de retardo que se lee en cualquier punto.
@@ -141,6 +140,8 @@ impl Chorus {
 
 // ---------- delay ----------
 
+/// Los ecos salen algo más fuertes de lo que entraron.
+const ECHO: f32 = 1.25;
 /// El largo de la línea: una redonda a 30 BPM.
 const LONGEST: f32 = 8.0;
 
@@ -164,7 +165,7 @@ impl Delay {
         }
         let glide = pole(4.0, sr);
         let back = feedback(v(Send::DelFdbk));
-        let (hp, lp) = (pole(edge_hz(v(Send::DelHp) as f32), sr), pole(edge_hz(v(Send::DelLp) as f32), sr));
+        let (hp, lp) = edges(v(Send::DelHp), v(Send::DelLp), sr);
         let ping = v(Send::DelPing) >= 64;
         let width = (v(Send::DelWidth) as f32 - 64.0) / if v(Send::DelWidth) < 64 { 64.0 } else { 63.0 };
         // Con más del ciento por ciento el eco crece: que no pase de 2.
@@ -177,13 +178,13 @@ impl Delay {
                 // Un eco por línea: WDTH dice cuánto se van a los lados.
                 self.lines[0].write(hold((*l + *r) * 0.5 + b * back));
                 self.lines[1].write(hold(a * back));
-                *l = a * (1.0 - width) + b * (1.0 + width);
-                *r = a * (1.0 + width) + b * (1.0 - width);
+                *l = (a * (1.0 - width) + b * (1.0 + width)) * ECHO;
+                *r = (a * (1.0 + width) + b * (1.0 - width)) * ECHO;
             } else {
                 self.lines[0].write(hold(*l + a * back));
                 self.lines[1].write(hold(*r + b * back));
-                *l = a * (1.0 - width).min(1.0);
-                *r = b * (1.0 + width).min(1.0);
+                *l = a * (1.0 - width).min(1.0) * ECHO;
+                *r = b * (1.0 + width).min(1.0) * ECHO;
             }
         }
     }
@@ -257,7 +258,7 @@ impl Reverb {
 
     fn process(&mut self, sides: [Side; 2], v: impl Fn(Send) -> u8, sr: f32) {
         self.tune(&v, sr);
-        let (hp, lp) = (pole(reverb_hp(v(Send::RevHp)), sr), pole(reverb_lp(v(Send::RevLp)), sr));
+        let (hp, lp) = edges(v(Send::RevHp), v(Send::RevLp), sr);
         let pre = v(Send::RevPre) as f32 / 127.0;
         let target = 1.0 + 0.335 * pre * pre * sr;
         if self.time == 0.0 {
@@ -296,7 +297,7 @@ impl Reverb {
     }
 }
 
-const LEVEL: f32 = 0.056;
+const LEVEL: f32 = 0.076;
 /// Una cola larga junta más, pero no del todo.
 const LOUDER: f32 = 0.25;
 
@@ -451,11 +452,19 @@ mod tests {
     }
 
     #[test]
+    fn the_low_pass_of_an_effect_counts_from_its_high_pass() {
+        assert_eq!(edges(45, 20, SR), (pole(edge_hz(45.0), SR), pole(edge_hz(65.0), SR)));
+        // Juntos llegan al tope: queda abierto. El mismo LP solo, no.
+        assert_eq!(edges(45, 82, SR).1, 1.0);
+        assert!(edges(0, 82, SR).1 < 0.3);
+    }
+
+    #[test]
     fn echoes_keep_their_side_and_fall_with_the_feedback() {
         let e = echoes(&[], [0.5, 0.0]);
         assert!(e[0][0] > 1.0 && e[0][1] == 0.0, "{e:?}");
         let fall = (e[1][0] / e[0][0]).sqrt();
-        assert!((fall - 0.648).abs() < 0.05, "{fall}");
+        assert!((fall - 0.75).abs() < 0.01, "{fall}");
     }
 
     #[test]

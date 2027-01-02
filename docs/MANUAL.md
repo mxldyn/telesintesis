@@ -440,13 +440,13 @@ sale por la salida CUE: el par físico y el nivel se eligen en la [configuració
 | `i` | importar de un Digitone (ver **Digitone: importar proyectos y sonidos**) |
 
 Con el ratón: un clic en un paso lo pone o lo saca y arrastrar pinta; `⌘`clic sólo lo elige; `⌥`clic lo escucha;
-`Shift`-clic pone un lock trig. Las perillas se arrastran (con `⌘`, fino), giran con la rueda y dos clics las vuelven a su
-valor de fábrica (o sacan el lock). En las envolventes, el filtro y el algoritmo se arrastran sus puntos.
+`Shift`-clic pone un lock trig. Las perillas se arrastran (con `⌘`, fino), giran con la rueda y dos clics las asignan a
+una perilla de la miniatura o las vuelven a su valor de fábrica (con un paso tomado, sacan el lock). En las envolventes, el filtro y el algoritmo se arrastran sus puntos.
 
 - **Motor** (FM TONE): `c`, `a`, `b1` y `b2` son las relaciones de los operadores; A modula con su envolvente (ENV A) y el
   grupo B con la suya (ENV B). Ocho algoritmos; en el dibujo, lo lleno es lo que se oye por las salidas X e Y, y la vuelta
   naranja, el operador que se realimenta. `harm` les suma armónicos (negativo, a C; positivo, a A y B1), `dtun` desafina A
-  y B2, `mix x-y` cruza las dos salidas. `2/2` muestra los desplazamientos, el seguimiento de teclado y las demoras
+  y B2 (casi nada hasta la mitad; en 127, la relación de A sube 0,5 y la de B2, 0,75), `mix x-y` cruza las dos salidas. `2/2` muestra los desplazamientos, el seguimiento de teclado y las demoras
   de las envolventes. `lev` es cuánto modula un operador, no cuánto se oye: en los algoritmos 7 y 8, el volumen de A y B
   lo lleva sólo su envolvente.
 - **Filtro**: `multi` (de pasabajos a pasaaltos con `type`) o `lp4`, su envolvente, y antes o después (`b-w pre` / `post`)
@@ -454,16 +454,22 @@ valor de fábrica (o sacan el lock). En las envolventes, el filtro y el algoritm
 - **LFO**: tres por pista, a cualquier parámetro del sonido; `bpm` los ata al tempo. En `free` no empieza con la nota, y `fade` no lo toca.
 - **Voces** (debajo del teclado): `voices` es cuántas tiene la pista (`all`, las que haya): al tocar una de más se corta la más vieja.
   `unison` toca varias por nota, sin pasarse de ésas, y `spread` las desafina y las abre.
-- **Envíos**: delay, reverb y chorus de la máquina, uno de cada para todo el pattern (`editar`). Cada pista manda lo suyo.
+- **Envíos**: delay, reverb y chorus de la máquina, uno de cada para todo el pattern (`editar`). Cada pista manda lo suyo. En el
+  delay y en la reverb, `lpf` se cuenta desde `hpf`, como `wdth` desde `base`: si juntos llegan a 127, los agudos pasan enteros.
+  `fdbk` en 64 repite igual de fuerte; más arriba, los ecos crecen.
 - **Patterns**: 128 (A01–H16), cada uno con sus 16 sonidos, hasta 128 pasos y largo y velocidad por pista
   (`por pista`; `master` es cada cuánto vuelven todas a empezar). `cambio` dice cuándo entra el pattern pedido.
 - **Trigs**: hasta ocho notas por paso, cada una con su velocity, largo y microtiming; condición (FILL, PRE, NEI, 1ST, LST, A:B;
   otro clic la da vuelta), probabilidad y retrig.
 - **Presets**: 26 de fábrica. Los propios se guardan en `~/.telesintesis/telefemme.presets` y están en todos los proyectos.
-- **En la miniatura**: las perillas muestran la página elegida (TRIG SYN FLTR AMP FX MOD; otro clic en la misma pasa a su hoja
-  siguiente) y las dieciséis teclas son los pasos, o lo que elijan PRESET, MUTE, KEYS, TRK, PTN y BANK. En el teclado,
-  `a`…`k` y `z`…`,` son esas dieciséis, y `1`–`8` mutean. En la perilla `b1/b2`, arriba y abajo mueven B1 y a los
-  lados, B2.
+- **En la miniatura**: los botones `1`…`16` eligen la pista (`⌘`+clic la mutea, la rueda le cambia el nivel; la luz se apaga en las
+  muteadas y va en verde mientras suena). Las dieciséis teclas son los pasos, o lo que elijan PRESET, MUTE, KEYS, TRK, PTN y BANK.
+  En el teclado, `a`…`k` y `z`…`,` son esas dieciséis, y `1`–`8` mutean.
+- **Las ocho perillas de la miniatura** (`a`…`h`) mueven lo que les asignes de cualquier pista, y siguen ahí al elegir otra. En la
+  ventana, doble clic en una perilla abre la lista de las ocho: un clic en una fila la asigna (en la que ya la tiene, la suelta) y la
+  última vuelve el parámetro a su valor inicial. La asignada lleva su letra al lado; en la miniatura muestra el nombre, el valor y el
+  número de su pista. Un parámetro va en una sola, y valen para todos los patterns. Con un paso tomado, las de la pista elegida
+  escriben en él, y el doble clic en la ventana saca el lock. Se guardan con el proyecto (`macros`).
 
 Los proyectos hechos con la telefemme anterior se abren y se convierten; el sonido puede cambiar un poco. Los guardados hasta la versión 0.1.1 también se convierten: las escalas son ahora las de un Digitone, y los números de muchas perillas (tiempos, niveles, filtro, overdrive, efectos) cambian para que el sonido siga lo más parecido posible.
 
@@ -495,7 +501,7 @@ cuerpo que no sea un botón (soltar sin haber movido sigue siendo un clic: abre 
 pisarse (la última que se tocó queda encima) y el lugar de cada una se guarda con el proyecto (`[composer.tiles]`); una
 máquina nueva, o las de un proyecto de antes, van al primer lugar libre. El lienzo no termina en la ventana: llevando una
 miniatura contra el borde derecho o el de abajo se corre solo y sigue, y después se recorre con la rueda (`Shift` + rueda, de
-costado) o arrastrando el fondo; una barrita fina en el borde dice qué parte se está viendo. Las flechas van a la miniatura
+costado), con dos dedos en el trackpad hacia cualquier lado, o arrastrando el fondo; la barra del borde dice qué parte se está viendo, y también se arrastra (un clic fuera de ella lleva ahí). Las flechas van a la miniatura
 más cercana hacia ese lado y el lienzo se corre para mostrarla. El botón `+` no se mueve con el lienzo y va siempre encima:
 si una miniatura queda debajo, se la sigue pudiendo sacar de ahí corriendo el lienzo.
 
@@ -648,6 +654,10 @@ de cinco contactos, de MIDI.
 - **teletrack** tiene una salida por pista de audio (`T1`…`T8`) además de `MAIN`. Una pista enchufada a un
   canal **deja de sonar por `MAIN`**: sale sólo por su canal, con su volumen, pan y efectos de pista, para
   no oírse dos veces. Al desenchufarla vuelve a `MAIN`.
+- **Entradas de teletrack** (`AUDIO IN`, `T1`…`T8`, debajo de las salidas): lo que se mezcla en cada pista de audio. Sólo les llegan
+  entradas de la interfaz. Son las mismas del botón `I INPUT` de la pista, y como él valen para la **part** de ahora, que se lee
+  al lado (`PART 1`): con otra, se ven los cables de esa otra. Un cable lleva el par entero, en estéreo; para tomar un solo lado
+  (mono) está el botón, y la patchera lo muestra igual y lo dice abajo.
 - **Salidas del mixer**: `MAIN` va siempre a un par de salidas de la interfaz (se lo cambia llevando su ficha
   a otro par). Un canal sin cable en su salida va al principal; enchufado a un par de la interfaz sale
   directo por ahí, sin pasar por el principal. Al par del principal no se enchufan canales.
@@ -662,7 +672,7 @@ de cinco contactos, de MIDI.
 
 ## MIDI
 
-- **Controlador**: CC 1 = crossfader; CC 70–77 = los ocho primeros parámetros de la página actual.
+- **Controlador**: CC 1 = crossfader; CC 70–77 = los ocho primeros parámetros de la página actual (en una telefemme, las ocho perillas de su miniatura).
 - **teletrack recibe** notas en los canales 1–8: disparan las pistas de audio 1–8
   (nota relativa a C4 como transposición, velocity como volumen), salvo las que reenvía una pista MIDI.
 - **THRU**: una pista MIDI con un canal de entrada elegido (`I INPUT`, en la barra del teclado) reenvía en vivo por su
@@ -715,7 +725,7 @@ De la máquina elegida (la que se ve o, en la pantalla principal, la del foco; c
 - **Las perillas** (sin un canal elegido con TRACK SELECTION): las ocho de DEVICE CONTROL y las ocho de arriba mueven las ocho perillas de la miniatura (las dos filas hacen lo mismo); el anillo muestra el valor, y queda apagado en las que no tienen nada asignado.
 - **El deslizador A-B**: el crossfader.
 
-Con una telefemme, los pads y las perillas hacen lo mismo con sus patterns y la página a la vista en su miniatura; **CLIP STOP 1-8** tocan las notas de la escala desde la octava elegida, y en su detalle las flechas ← → de BANK SELECT la cambian. **STOP ALL CLIPS** calla todo.
+Con una telefemme, los pads y las perillas hacen lo mismo con sus patterns y las ocho perillas asignadas de su miniatura; **CLIP STOP 1-8** tocan las notas de la escala desde la octava elegida, y en su detalle las flechas ← → de BANK SELECT la cambian. **STOP ALL CLIPS** calla todo.
 
 El color de un pattern se elige en su ficha (vista PATTERNS, fila COLOR; con varios elegidos va a todos). Se guarda con el proyecto.
 

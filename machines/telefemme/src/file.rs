@@ -28,8 +28,19 @@ pub(crate) struct TelefemmeFile {
     /// El canal MIDI de cada pista, de 1 a 16 (0 = ninguno). Vacío: cada una el de su número.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<u8>,
+    /// A qué está asignada cada perilla de la miniatura.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub macros: Vec<MacroFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patterns: Vec<PatternFile>,
+}
+
+/// Una perilla de la miniatura (1..8), la pista (1..16) y el parámetro que mueve.
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub(crate) struct MacroFile {
+    pub knob: u8,
+    pub track: u8,
+    pub param: String,
 }
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
@@ -157,7 +168,7 @@ fn track_file(i: usize, t: &Track) -> TrackFile {
     }
 }
 
-pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; TRACKS], channels: &Channels) -> TelefemmeFile {
+pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; TRACKS], channels: &Channels, macros: &Macros) -> TelefemmeFile {
     let fresh = crate::presets::default_pattern();
     let blank = (Track::default(), Pattern::default());
     TelefemmeFile {
@@ -165,6 +176,7 @@ pub(crate) fn to_file(patterns: &[Arc<Pattern>], current: usize, mutes: &[bool; 
         current: if current == 0 { 0 } else { current as u8 + 1 },
         mutes: (0..TRACKS).filter(|&t| mutes[t]).map(|t| t as u8 + 1).collect(),
         channels: if *channels == default_channels() { Vec::new() } else { channels.to_vec() },
+        macros: macros.iter().enumerate().filter_map(|(k, m)| m.map(|(track, p)| MacroFile { knob: k as u8 + 1, track: track as u8 + 1, param: p.key().into() })).collect(),
         patterns: patterns
             .iter()
             .enumerate()
@@ -189,6 +201,7 @@ pub(crate) struct Loaded {
     pub patterns: Vec<Arc<Pattern>>,
     pub mutes: [bool; TRACKS],
     pub channels: Channels,
+    pub macros: Macros,
     pub warnings: Vec<String>,
 }
 
@@ -235,7 +248,15 @@ pub(crate) fn from_file(f: &TelefemmeFile) -> Result<Loaded, String> {
     for (to, &c) in channels.iter_mut().zip(&f.channels) {
         *to = c.min(CHANNELS);
     }
-    Ok(Loaded { patterns, mutes, channels, warnings })
+    let mut macros: Macros = [None; MACROS];
+    for m in &f.macros {
+        let (knob, track) = (index(m.knob, MACROS, "perilla")?, index(m.track, TRACKS, "pista")?);
+        match Param::from_key(&m.param) {
+            Some(p) => macros[knob] = Some((track, p)),
+            None => warnings.push(format!("parámetro desconocido: {}", m.param)),
+        }
+    }
+    Ok(Loaded { patterns, mutes, channels, macros, warnings })
 }
 
 #[cfg(test)]
@@ -262,17 +283,19 @@ mod tests {
         mutes[11] = true;
         let mut channels = default_channels();
         (channels[0], channels[3]) = (11, 0);
-        let text = toml::to_string(&to_file(&patterns, 127, &mutes, &channels)).unwrap();
+        let mut macros: Macros = [None; MACROS];
+        (macros[0], macros[7]) = (Some((15, Param::Freq)), Some((0, Param::LevA)));
+        let text = toml::to_string(&to_file(&patterns, 127, &mutes, &channels, &macros)).unwrap();
         let file: TelefemmeFile = toml::from_str(&text).unwrap();
         assert_eq!(file.current, 128);
         let l = from_file(&file).unwrap();
-        assert!(l.patterns == patterns && l.mutes == mutes && l.channels == channels && l.warnings.is_empty(), "{text}");
+        assert!(l.patterns == patterns && l.mutes == mutes && l.channels == channels && l.macros == macros && l.warnings.is_empty(), "{text}");
     }
 
     #[test]
     fn a_new_machine_writes_almost_nothing() {
         let patterns = crate::presets::blank_patterns();
-        assert_eq!(toml::to_string(&to_file(&patterns, 0, &[false; TRACKS], &default_channels())).unwrap().trim(), "format = 3");
+        assert_eq!(toml::to_string(&to_file(&patterns, 0, &[false; TRACKS], &default_channels(), &[None; MACROS])).unwrap().trim(), "format = 3");
     }
 
     #[test]

@@ -381,8 +381,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                 tele_gfx::Screen::frame(&mut screen, &mut canvas);
                 continue;
             }
-            let (kind, at) = step.split_once(':').ok_or("--mouse: down:x,y cmd:x,y shift:x,y scmd:x,y move:x,y up:x,y wheel:x,y swheel:x,y wheeldn:x,y hwheel:x,y hwheelback:x,y")?;
+            let (kind, at) = step.split_once(':').ok_or("--mouse: down:x,y cmd:x,y shift:x,y scmd:x,y move:x,y up:x,y wheel:x,y swheel:x,y wheeldn:x,y hwheel:x,y hwheelback:x,y swipe:x,y")?;
             let (x, y) = at.split_once(',').ok_or("--mouse: falta x,y")?;
+            // Dos dedos hacia la izquierda, 300 píxeles.
+            if kind == "swipe" {
+                tele_gfx::Screen::swipe(&mut screen, x.parse()?, y.parse()?, -300.0);
+                tele_gfx::Screen::frame(&mut screen, &mut canvas);
+                continue;
+            }
             let (command, shift) = (kind == "cmd" || kind == "scmd", kind == "shift" || kind == "swheel" || kind == "scmd");
             let kind = match kind {
                 "down" | "cmd" | "shift" | "scmd" => tele_gfx::MouseKind::Down,
@@ -648,6 +654,12 @@ impl tele_gfx::Screen for WindowScreen {
             }
             _ => false,
         }
+    }
+
+    fn swipe(&mut self, x: i32, y: i32, px: f32) -> bool {
+        let a = &self.app;
+        let busy = a.loading.is_some() || a.tempo_dialog.is_some() || a.config_sheet.is_some() || a.open_dialog.is_some() || a.save_dialog.is_some() || a.midi_menu.is_some();
+        !busy && self.app.view == View::Home && self.app.home_swipe(x, y, px)
     }
 
     fn drop_file(&mut self, path: &std::path::Path) {

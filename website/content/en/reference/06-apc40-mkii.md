@@ -26,6 +26,6 @@ For the chosen machine (the one on view or, on the main screen, the one with the
 - **The knobs** (with no channel chosen with TRACK SELECTION): the eight DEVICE CONTROL knobs and the eight at the top move the eight knobs of the thumbnail (both rows do the same thing); the ring shows the value, and stays unlit on those that have nothing assigned.
 - **The A-B slider**: the crossfader.
 
-With a telefemme, the pads and the knobs do the same with its patterns and the page on view in its thumbnail; **CLIP STOP 1-8** play the notes of the scale from the chosen octave, and in its detail the BANK SELECT ← → arrows change it. **STOP ALL CLIPS** silences everything.
+With a telefemme, the pads and the knobs do the same with its patterns and the eight assigned knobs of its thumbnail; **CLIP STOP 1-8** play the notes of the scale from the chosen octave, and in its detail the BANK SELECT ← → arrows change it. **STOP ALL CLIPS** silences everything.
 
 The colour of a pattern is chosen on its card (PATTERNS view, COLOR row; with several chosen it goes to all of them). It is saved with the project.

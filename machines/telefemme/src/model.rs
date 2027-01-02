@@ -678,6 +678,16 @@ pub fn default_patch() -> Values {
     ALL_PARAMS.map(Param::default_value)
 }
 
+/// Perillas de la miniatura, que se asignan a parámetros de las pistas.
+pub const MACROS: usize = 8;
+/// Qué mueve cada una: la pista y el parámetro.
+pub type Macros = [Option<(usize, Param)>; MACROS];
+
+/// La letra de una perilla de la miniatura: a…h.
+pub fn macro_name(knob: usize) -> char {
+    (b'a' + knob.min(MACROS - 1) as u8) as char
+}
+
 /// Canal MIDI que toca cada pista, de 1 a 16; 0 = ninguno. De fábrica, el de
 /// su número.
 pub type Channels = [u8; TRACKS];

@@ -6,7 +6,7 @@ group: telefemme
 
 **telefemme** is a four-operator FM synthesiser with a sequencer: 16 tracks, 16 voices shared among them and 128 patterns. It's inspired by the Digitone II: a few controls that go a long way, and everything can be p-locked.
 
-![The telefemme thumbnail: the screen with the algorithm, the eight knobs of the chosen page and the sixteen keys.](/img/shots/en/telefemme-miniatura.png)
+![The telefemme thumbnail: the screen with the algorithm, the eight knobs, the buttons of the sixteen tracks and the sixteen keys.](/img/shots/en/telefemme-miniatura.png)
 
 ## Getting started
 
@@ -14,11 +14,20 @@ group: telefemme
 2. On the thumbnail, the sixteen keys are the steps: a click turns one on.
 3. Press `space` to listen.
 
-Every track already comes with a sound: bass, keys, bell, pad, kick, snare, hat… With **trk** the sixteen keys choose the track, and with **keys** they play it.
+Every track already comes with a sound: bass, keys, bell, pad, kick, snare, hat… Buttons **1** to **16** choose the track, and with **keys** the sixteen keys play it.
 
 To see everything at once, open it with a double click on its screen.
 
 ![The telefemme detail view: the 16 tracks at the top, the whole sound in the middle and the sequence below.](/img/shots/en/telefemme.png)
+
+## The knobs on the thumbnail
+
+The eight knobs move whatever you choose, from any track:
+
+1. In the detail view, double-click the knob of the parameter you want at hand.
+2. In the list, pick one of the eight, from `a` to `h`.
+
+On the thumbnail it shows the name of the parameter and the number of its track, and it stays there when you choose another one. To let go of it, pick the same row again. The knobs of an APC40 move these same eight.
 
 ## The sound
 

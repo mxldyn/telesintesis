@@ -286,6 +286,19 @@ pub(crate) enum Drag {
     Knob { ch: usize, knob: usize, x: i32, y: i32, start: i32 },
 }
 
+/// Cuánto del borde del lienzo agarra su barra.
+const BAR_REACH: i32 = 9;
+
+/// Una barra del lienzo: dónde empieza su parte llena, cuánto mide, cuánto
+/// puede moverse y cuánto corre el lienzo en total.
+#[derive(Clone, Copy)]
+struct Bar {
+    at: i32,
+    len: i32,
+    travel: i32,
+    max: i32,
+}
+
 /// Lo que el ratón tiene agarrado en el lienzo de máquinas.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Grab {
@@ -295,6 +308,8 @@ enum Grab {
     Tile { i: usize, off: (i32, i32), from: (i32, i32), at: (i32, i32), moved: bool, open: bool },
     /// El fondo: corre el lienzo. Dónde lo tomaron y con qué scroll.
     Pan { from: (i32, i32), scroll: (i32, i32) },
+    /// La barra que dice qué parte del lienzo se ve: la de abajo o la del costado.
+    Bar { side: bool, from: i32, scroll: i32 },
 }
 
 pub struct Home {
@@ -306,6 +321,8 @@ pub struct Home {
     pub(crate) touched: Option<(usize, usize)>,
     /// Cuánto está corrido el lienzo de máquinas.
     pub(crate) scroll: (i32, i32),
+    /// Lo que falta para un píxel al deslizar de costado.
+    swipe: f32,
     /// La miniatura que va encima de las demás: la última que se tocó.
     top: Option<usize>,
     /// Lo agarrado en el lienzo: una miniatura que se mueve, o el fondo.
@@ -445,7 +462,7 @@ fn menu_rect(anchor: (i32, i32), size: (i32, i32)) -> Rect {
 impl Home {
     pub fn new(machines: usize) -> Self {
         let focus = if machines > 0 { Focus::Machine(0) } else { Focus::Plus };
-        Self { focus, mix: MixView::Full, touched: None, scroll: (0, 0), top: None, grab: None, reveal: false, last_tile: focus, meters: [[0.0; 2]; CHANNELS + 1], in_meters: [0.0; CHANNELS + 1], add_menu: None, add_level: AddLevel::Kinds, add_top: 0, confirm: None, tile_drag: None, header_click: None, drag: None, held: None, size: (1200, 800), menu: None }
+        Self { focus, mix: MixView::Full, touched: None, scroll: (0, 0), swipe: 0.0, top: None, grab: None, reveal: false, last_tile: focus, meters: [[0.0; 2]; CHANNELS + 1], in_meters: [0.0; CHANNELS + 1], add_menu: None, add_level: AddLevel::Kinds, add_top: 0, confirm: None, tile_drag: None, header_click: None, drag: None, held: None, size: (1200, 800), menu: None }
     }
 
     /// La miniatura `i` pasa encima de las demás y el lienzo se corre hasta
@@ -979,15 +996,14 @@ impl App {
             }
         }
         // Cuánto del lienzo se ve, si no entra todo.
-        let max = self.scroll_max(&lay);
-        let max = (max.0.max(sx), max.1.max(sy));
-        if max.0 > 0 {
-            let len = (v.w * v.w / (v.w + max.0)).max(24);
-            c.rect(v.x + (v.w - len) * sx / max.0, v.y + v.h - 3, len, 2, col::mid());
+        let [below, side] = self.bars(&lay);
+        let held = |k: bool| matches!(self.home.grab, Some(Grab::Bar { side, .. }) if side == k);
+        let ink = |k: bool| if held(k) { tok::ink() } else { col::mid() };
+        if let Some(b) = below {
+            c.rect(b.at, v.y + v.h - 5, b.len, 4, ink(false));
         }
-        if max.1 > 0 {
-            let len = (v.h * v.h / (v.h + max.1)).max(24);
-            c.rect(v.x + v.w - 3, v.y + (v.h - len) * sy / max.1, 2, len, col::mid());
+        if let Some(b) = side {
+            c.rect(v.x + v.w - 5, b.at, 4, b.len, ink(true));
         }
         // El + va en su esquina, encima de lo que haya.
         let full = self.machines.len() >= tele_engine::MACHINE_SLOTS;
@@ -1533,6 +1549,48 @@ impl App {
         }
     }
 
+    /// Dos dedos de costado: corren el lienzo, también sobre una miniatura
+    /// (ninguna los usa). `px` puede traer menos de un píxel.
+    pub fn home_swipe(&mut self, x: i32, y: i32, px: f32) -> bool {
+        if self.home.confirm.is_some() || self.home.add_menu.is_some() || self.home.menu.is_some() || self.home.grab.is_some() || self.home.tile_drag.is_some() {
+            return false;
+        }
+        if !self.layout().view.contains(x, y) {
+            return false;
+        }
+        // Lo que no llega a un píxel espera; al cambiar de sentido no cuenta.
+        let rest = if self.home.swipe * px < 0.0 { 0.0 } else { self.home.swipe } + px;
+        self.home.swipe = rest.fract();
+        let (sx, sy) = self.home.scroll;
+        self.scroll_to(sx - rest.trunc() as i32, sy);
+        true
+    }
+
+    /// Las barras del lienzo, cada una si hay algo que no entra: la de abajo
+    /// y la del costado.
+    fn bars(&self, lay: &Layout) -> [Option<Bar>; 2] {
+        let (v, (sx, sy)) = (lay.view, self.home.scroll);
+        let max = self.scroll_max(lay);
+        let bar = |at: i32, span: i32, now: i32, max: i32| {
+            let max = max.max(now);
+            (max > 0).then(|| {
+                let len = (span * span / (span + max)).max(24);
+                Bar { at: at + (span - len) * now / max, len, travel: span - len, max }
+            })
+        };
+        [bar(v.x, v.w, sx, max.0), bar(v.y, v.h, sy, max.1)]
+    }
+
+    /// Qué barra está bajo el ratón: se agarra de la franja entera del borde.
+    fn bar_at(&self, lay: &Layout, x: i32, y: i32) -> Option<(bool, Bar)> {
+        let v = lay.view;
+        if !v.contains(x, y) || lay.plus.contains(x, y) {
+            return None;
+        }
+        let [below, side] = self.bars(lay);
+        below.filter(|_| y >= v.y + v.h - BAR_REACH).map(|b| (false, b)).or(side.filter(|_| x >= v.x + v.w - BAR_REACH).map(|b| (true, b)))
+    }
+
     pub fn home_mouse(&mut self, e: MouseEvent) {
         self.settle_tiles();
         let lay = self.layout();
@@ -1608,9 +1666,32 @@ impl App {
                     }
                 }
                 (Grab::Pan { from, scroll }, MouseKind::Move) => self.scroll_to(scroll.0 - (e.x - from.0), scroll.1 - (e.y - from.1)),
-                (Grab::Pan { .. }, MouseKind::Up) => self.home.grab = None,
+                (Grab::Bar { side, from, scroll }, MouseKind::Move) => {
+                    if let Some(b) = self.bars(&lay)[side as usize] {
+                        let by = ((if side { e.y } else { e.x }) - from) * b.max / b.travel.max(1);
+                        let (sx, sy) = self.home.scroll;
+                        if side { self.scroll_to(sx, scroll + by) } else { self.scroll_to(scroll + by, sy) }
+                    }
+                }
+                (Grab::Pan { .. } | Grab::Bar { .. }, MouseKind::Up) => self.home.grab = None,
                 _ => {}
             }
+            return;
+        }
+        // La barra va encima de las miniaturas. Un clic fuera de su parte
+        // llena la lleva ahí, centrada en el puntero, y queda agarrada.
+        if e.kind == MouseKind::Down
+            && let Some((side, b)) = self.bar_at(&lay, e.x, e.y)
+        {
+            let p = if side { e.y } else { e.x };
+            if !(b.at..b.at + b.len).contains(&p) {
+                let start = if side { lay.view.y } else { lay.view.x };
+                let to = (p - b.len / 2 - start) * b.max / b.travel.max(1);
+                let (sx, sy) = self.home.scroll;
+                if side { self.scroll_to(sx, to) } else { self.scroll_to(to, sy) }
+            }
+            let now = if side { self.home.scroll.1 } else { self.home.scroll.0 };
+            self.home.grab = Some(Grab::Bar { side, from: p, scroll: now });
             return;
         }
         let hit = lay.focus_at(e.x, e.y, self.home.top);

@@ -1,5 +1,5 @@
 //! La miniatura: el frente de una máquina de verdad, con su pantalla, ocho
-//! perillas por página y dieciséis teclas. Sus zonas van en la misma lista que
+//! perillas que se asignan, las dieciséis pistas y dieciséis teclas. Sus zonas van en la misma lista que
 //! las de la ventana (nunca se ven las dos a la vez), así el ratón es uno solo.
 
 use crate::draw::{algo_diagram, pink};
@@ -26,28 +26,6 @@ const KEYS: [char; 16] = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'z', 'x', 'c',
 const NOTES_AT: [Option<u8>; 16] =
     [None, Some(1), Some(3), None, Some(6), Some(8), Some(10), None, Some(0), Some(2), Some(4), Some(5), Some(7), Some(9), Some(11), Some(12)];
 
-const PAGES: [&str; 6] = ["trig", "syn", "fltr", "amp", "fx", "mod"];
-
-/// Las perillas de cada página.
-type Knobs = [Option<Param>; 8];
-macro_rules! knobs {
-    ($($p:ident),*) => { [$(Some(Param::$p)),*] };
-}
-const TRIG: [Knobs; 3] = [
-    knobs![Note, Vel, Len, Prob, Cond, Vfad, LfoT, FltT],
-    knobs![Rtrg, Rate, Rlen, Port, Ptim, Play, Uni, Sprd],
-    [Some(Param::Oct), Some(Param::Velo), Some(Param::Vcs), None, None, None, None, None],
-];
-const SYN: [Knobs; 4] = [
-    knobs![Algo, RatC, RatA, RatB1, Harm, Dtun, Fdbk, Mix],
-    knobs![AtkA, DecA, EndA, LevA, AtkB, DecB, EndB, LevB],
-    knobs![DelA, TrgA, RstA, Phrt, DelB, TrgB, RstB, Tune],
-    knobs![OfsC, OfsA, OfsB1, OfsB2, KeyA, KeyB1, KeyB2, RatB2],
-];
-const FLTR: [Knobs; 2] = [knobs![Fatk, Fdec, Fsus, Frel, Freq, Reso, Type, Fenv], [Some(Param::Fdel), Some(Param::Fkey), Some(Param::Base), Some(Param::Wdth), Some(Param::Filt), Some(Param::Bwrt), Some(Param::Frst), None]];
-const AMP: [Knobs; 2] = [knobs![Atk, Hold, Dec, Sus, Rel, Mode, Pan, Vol], [Some(Param::Arst), None, None, None, None, None, None, None]];
-const FX: [Knobs; 1] = [knobs![Over, Bits, Srr, Odrt, SndD, SndR, SndC, Srrt]];
-
 /// Qué son las dieciséis teclas.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum Mode {
@@ -64,28 +42,19 @@ pub(crate) enum Mode {
 #[derive(Default)]
 pub(crate) struct Tile {
     pub mode: Mode,
-    /// La página de parámetros (en `PAGES`) y la hoja de cada una.
-    page: Option<usize>,
-    sheet: [usize; 6],
+    /// La última perilla tocada: la pantalla dice cuánto vale.
+    touched: Option<usize>,
     /// Por qué dieciséis presets va.
     presets: usize,
-}
-
-impl Tile {
-    /// De fábrica, la del motor.
-    fn page(&self) -> usize {
-        self.page.unwrap_or(1)
-    }
 }
 
 /// Lo que se toca en la miniatura y no está en la ventana.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum TileHit {
-    Page(usize),
+    /// Una de las ocho perillas.
+    Knob(usize),
     Mode(Mode),
     Key(usize),
-    /// Los dos operadores B en una perilla: a lo alto B1, a lo ancho B2.
-    RatioB,
     Run(bool),
     Restart,
     NextPage,
@@ -94,22 +63,11 @@ pub(crate) enum TileHit {
 }
 
 impl TelefemmeUi {
-    fn sheets(&self, page: usize) -> usize {
-        [TRIG.len(), SYN.len(), FLTR.len(), AMP.len(), FX.len(), LFOS][page]
-    }
-
-    /// Las perillas a la vista: también las de una superficie y los CC.
-    pub(crate) fn tile_params(&self) -> Knobs {
-        let page = self.gui.tile.page();
-        let n = self.gui.tile.sheet[page];
-        match page {
-            0 => TRIG[n],
-            1 => SYN[n],
-            2 => FLTR[n],
-            3 => AMP[n],
-            4 => FX[n],
-            _ => std::array::from_fn(|f| Some(ALL_PARAMS[lfo(n, f)])),
-        }
+    /// La perilla que se está moviendo: su valor y, si es de la pista
+    /// elegida, el dibujo de lo que mueve van a la pantalla.
+    pub(crate) fn touch_macro(&mut self, k: usize) {
+        self.gui.tile.touched = Some(k);
+        self.gui.param = self.macros[k].filter(|m| m.0 == self.track).map(|m| m.1);
     }
 
     pub(crate) fn draw_tile_body(&mut self, c: &mut Canvas, b: Rect, host: &HostView) {
@@ -132,20 +90,20 @@ impl TelefemmeUi {
         small_c(c, x + 21, y + 44, &level.to_string(), tok::ink());
         self.zone(Rect { x, y, w: 42, h: 58 }, Hit::Level(self.track, Rect { x, y, w: 0, h: 0 }));
         for (label, mode, dy, h) in [
-            ("preset", Mode::Preset, 90, 24),
-            ("mute", Mode::Mute, 118, 24),
-            ("keys", Mode::Keys, 148, 28),
-            ("trk", Mode::Trk, 180, 28),
-            ("ptn", Mode::Ptn, 212, 28),
-            ("bank", Mode::Bank, 244, 26),
+            ("preset", Mode::Preset, 110, 24),
+            ("mute", Mode::Mute, 138, 26),
+            ("keys", Mode::Keys, 170, 23),
+            ("trk", Mode::Trk, 196, 23),
+            ("ptn", Mode::Ptn, 221, 23),
+            ("bank", Mode::Bank, 247, 23),
         ] {
             self.tile_button(c, Rect { x, y: y + dy, w: 42, h }, label, self.gui.tile.mode == mode, TileHit::Mode(mode));
         }
 
         let sx = x + 47;
-        self.draw_tile_screen(c, Rect { x: sx, y, w: 150, h: 112 });
+        self.draw_tile_screen(c, Rect { x: sx, y, w: 150, h: 132 });
         // El transporte de la secuencia.
-        let (ty, th) = (y + 118, 24);
+        let (ty, th) = (y + 138, 26);
         for (i, (kind, on, color, hit)) in [
             (Transport::Rec, self.rec, tok::alert(), Hit::Rec),
             (Transport::Play, self.run, tok::go(), Hit::Tile(TileHit::Run(true))),
@@ -162,48 +120,30 @@ impl TelefemmeUi {
         for (dx, w, label, hit) in [(77, 15, "<", Hit::PatternStep(-1)), (93, 41, "retrig", Hit::Tile(TileHit::Restart)), (135, 15, ">", Hit::PatternStep(1))] {
             let r = Rect { x: sx + dx, y: ty, w, h: th };
             skin::key(c, r, false);
-            small_c(c, r.cx(), r.y + 6, label, tok::label());
+            small_c(c, r.cx(), r.y + 7, label, tok::label());
             self.zone(r, hit);
         }
 
-        // Las ocho perillas.
         let kx = sx + 154;
-        for (i, p) in self.tile_params().into_iter().enumerate() {
-            let (cx, cy) = (kx + 20 + (i as i32 % 4) * 40, y + 28 + (i as i32 / 4) * 58);
-            match p {
-                Some(Param::RatB1) if self.gui.tile.page() == 1 => {
-                    // Las dos relaciones en una perilla, sin los ceros que sobran.
-                    let short = |p: Param| {
-                        let s = p.show(self.value(p));
-                        s.trim_end_matches('0').trim_end_matches('.').trim_start_matches('0').to_string()
-                    };
-                    let both = format!("{}/{}", short(Param::RatB1), short(Param::RatB2));
-                    let locked = self.locked(Param::RatB2);
-                    self.knob_with(c, Param::RatB1, cx, cy, 14, "b1/b2", pink(), &both);
-                    if locked && !self.locked(Param::RatB1) {
-                        small_c(c, cx, cy + 16, &both, pink());
-                    }
-                    self.zone(Rect { x: cx - 20, y: cy - 28, w: 40, h: 58 }, Hit::Tile(TileHit::RatioB));
-                }
-                Some(p) => {
-                    // Una sola palabra, y de un destino, sólo su nombre: no
-                    // hay lugar para más.
-                    let label = p.label().split(' ').next().unwrap_or_default();
-                    // La fuente chica no tiene la raya.
-                    let v = p.show(self.value(p)).replace('—', "-");
-                    let short = if matches!(p.kind(), Kind::Dest) { v.rsplit(" · ").next().unwrap_or_default().split(' ').next().unwrap_or_default() } else { &v };
-                    self.knob_with(c, p, cx, cy, 14, label, pink(), short);
-                }
-                None => skin::knob(c, cx, cy, 14, 0.0, tok::edge(), tok::off()),
-            }
-        }
-        for (i, name) in PAGES.into_iter().enumerate() {
-            self.tile_button(c, Rect { x: kx + i as i32 * 27, y: ty, w: 26, h: th }, name, self.gui.tile.page() == i, TileHit::Page(i));
+        for k in 0..MACROS {
+            self.draw_tile_knob(c, k, kx + 20 + (k as i32 % 4) * 40, y + 28 + (k as i32 / 4) * 57);
         }
 
-        let ky = y + 148;
+        // Las dieciséis pistas, siempre a mano.
+        for i in 0..TRACKS {
+            let r = Rect { x: kx + (i as i32 % 8) * 20, y: y + 118 + (i as i32 / 8) * 24, w: 19, h: 22 };
+            let (on, muted) = (i == self.track, self.mutes[i]);
+            let dy = skin::key(c, r, on);
+            small_c(c, r.cx(), r.y + 7 + dy, &(i + 1).to_string(), if muted { tok::off() } else if on { tok::lit() } else { tok::label() });
+            // La luz: apagada si está muteada, y verde mientras suena.
+            let light = if muted { tok::groove() } else if self.track_sounding(i) { tok::go() } else { pink() };
+            c.rect(r.x + r.w - 6, r.y + 3 + dy, 3, 3, light);
+            self.zone(r, Hit::Track(i));
+        }
+
+        let ky = y + 170;
         for i in 0..16 {
-            let r = Rect { x: sx + (i as i32 % 8) * 33, y: ky + (i as i32 / 8) * 62, w: 32, h: 60 };
+            let r = Rect { x: sx + (i as i32 % 8) * 33, y: ky + (i as i32 / 8) * 51, w: 32, h: 49 };
             self.draw_tile_key(c, r, i);
         }
 
@@ -220,19 +160,52 @@ impl TelefemmeUi {
         let head = self.pos(self.track).map(|p| p as usize / PAGE);
         for i in 0..MAX_PAGES {
             let color = if head == Some(i) { tok::go() } else if i == self.gui.page { pink() } else if i < pages { tok::off() } else { tok::groove() };
-            let r = Rect { x: px + 1 + (i as i32 % 4) * 12, y: ky + 16 + (i as i32 / 4) * 9, w: 9, h: 5 };
+            let r = Rect { x: px + 1 + (i as i32 % 4) * 12, y: ky + 14 + (i as i32 / 4) * 8, w: 9, h: 5 };
             skin::led(c, r, Some(color));
             if i < pages {
                 self.zone(Rect { x: r.x - 1, y: r.y - 2, w: 11, h: 9 }, Hit::Page(i));
             }
         }
-        self.tile_button(c, Rect { x: px, y: ky + 36, w: 46, h: 24 }, "page", false, TileHit::NextPage);
-        self.tile_button(c, Rect { x: px, y: ky + 64, w: 22, h: 26 }, "-", false, TileHit::Turn(-1));
-        self.tile_button(c, Rect { x: px + 24, y: ky + 64, w: 22, h: 26 }, "+", false, TileHit::Turn(1));
-        let r = Rect { x: px, y: ky + 94, w: 46, h: 28 };
+        self.tile_button(c, Rect { x: px, y: ky + 32, w: 46, h: 20 }, "page", false, TileHit::NextPage);
+        self.tile_button(c, Rect { x: px, y: ky + 54, w: 22, h: 20 }, "-", false, TileHit::Turn(-1));
+        self.tile_button(c, Rect { x: px + 24, y: ky + 54, w: 22, h: 20 }, "+", false, TileHit::Turn(1));
+        let r = Rect { x: px, y: ky + 76, w: 46, h: 24 };
         let dy = skin::key(c, r, self.fill);
-        small_c(c, r.cx(), r.y + 8 + dy, "fill", if self.fill { tok::lit() } else { tok::label() });
+        small_c(c, r.cx(), r.y + 6 + dy, "fill", if self.fill { tok::lit() } else { tok::label() });
         self.zone(r, Hit::Fill);
+    }
+
+    /// Una de las ocho: el nombre de lo que mueve, cuánto vale y, en su
+    /// esquina, el número de la pista. Las libres, apagadas y con su letra.
+    fn draw_tile_knob(&mut self, c: &mut Canvas, k: usize, cx: i32, cy: i32) {
+        self.zone(Rect { x: cx - 20, y: cy - 28, w: 40, h: 54 }, Hit::Tile(TileHit::Knob(k)));
+        let Some((track, p)) = self.macros[k] else {
+            skin::knob(c, cx, cy, 14, 0.0, tok::edge(), tok::off());
+            small_c(c, cx, cy - 28, &macro_name(k).to_string(), tok::off());
+            return;
+        };
+        let v = self.value_on(track, p);
+        let steps = p.max() as usize + 1;
+        if crate::gui::per_pixel(p) < 1.0 {
+            skin::knob_steps(c, cx, cy, 14, v as usize, steps, pink(), tok::ink());
+        } else {
+            skin::knob(c, cx, cy, 14, v as f32 / p.max() as f32, pink(), tok::ink());
+        }
+        let held = matches!(self.gui.drag, Some(Drag::Macro(d, ..)) if d == k);
+        // Una sola palabra, y de un destino, sólo su nombre: no hay lugar para más.
+        let label = p.label().split(' ').next().unwrap_or_default();
+        small_c(c, cx, cy - 28, label, if held { tok::lit() } else { tok::label_dim() });
+        c.text_small(if track < 9 { cx - 20 } else { cx - 25 }, cy - 17, &(track + 1).to_string(), pink());
+        // La fuente chica no tiene la raya.
+        let shown = p.show(v).replace('—', "-");
+        let shown = if matches!(p.kind(), Kind::Dest) { shown.rsplit(" · ").next().unwrap_or_default().split(' ').next().unwrap_or_default() } else { &shown };
+        if track == self.track && self.locked(p) {
+            let w = small_w(shown) + 6;
+            c.rect(cx - w / 2, cy + 16, w, 13, pink());
+            small_c(c, cx, cy + 16, shown, skin::over(pink()));
+        } else {
+            small_c(c, cx, cy + 16, shown, tok::ink());
+        }
     }
 
     fn tile_button(&mut self, c: &mut Canvas, r: Rect, label: &str, on: bool, hit: TileHit) {
@@ -310,8 +283,8 @@ impl TelefemmeUi {
         if mode == Mode::Grid && i.is_multiple_of(4) {
             skin::pad_mark(c, r, state, ink);
         }
-        small_c(c, r.cx(), r.y + 14, &title, ink);
-        small_c(c, r.cx(), r.y + 34, &note, ink);
+        small_c(c, r.cx(), r.y + 9, &title, ink);
+        small_c(c, r.cx(), r.y + 28, &note, ink);
         if mode == Mode::Grid && self.step == self.gui.page * PAGE + i && self.hold {
             skin::round_frame(c, Rect { x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 }, 4, hue::sun());
         }
@@ -324,48 +297,44 @@ impl TelefemmeUi {
         let bar = Rect { x: s.x + 1, y: s.y + 1, w: s.w - 2, h: 18 };
         c.rect(bar.x, bar.y, bar.w, bar.h, pink());
         let ink = skin::over(pink());
-        let page = self.gui.tile.page();
-        let sheet = self.gui.tile.sheet[page];
         c.text_small(bar.x + 4, bar.y + 3, &pattern_name(self.pattern_index()), ink);
-        c.text_small(bar.x + 27, bar.y + 3, &format!("{} {}/{}", PAGES[page], sheet + 1, self.sheets(page)), ink);
         // El nombre, hasta donde entra.
-        let name: String = format!("t{} {}", self.track + 1, self.tr().name.as_str().to_lowercase()).chars().take(12).collect();
+        let name: String = format!("t{} {}", self.track + 1, self.tr().name.as_str().to_lowercase()).chars().take(19).collect();
         c.text_small(bar.x + bar.w - 4 - small_w(&name), bar.y + 3, &name, ink);
-        let inner = Rect { x: s.x + 8, y: s.y + 26, w: s.w - 16, h: 62 };
-        match (page, sheet) {
-            (1, 0) => {
-                let algo = self.value(Param::Algo) as usize;
-                algo_diagram(c, s.x + 12, s.y + 22, algo, 15, (23, 16), None);
-                self.draw_wave(c, Rect { x: s.x + 98, y: s.y + 34, w: 44, h: 44 });
-            }
-            (1, 1) => {
+        // El dibujo de lo último que se movió; si no, el algoritmo.
+        let inner = Rect { x: s.x + 8, y: s.y + 28, w: s.w - 16, h: 80 };
+        use crate::draw::EnvShape;
+        match self.gui.param {
+            Some(Param::AtkA | Param::DecA | Param::EndA | Param::LevA | Param::AtkB | Param::DecB | Param::EndB | Param::LevB) => {
                 let w = inner.w / 2 - 4;
                 for (i, e) in [[Param::AtkA, Param::DecA, Param::EndA, Param::LevA], [Param::AtkB, Param::DecB, Param::EndB, Param::LevB]].into_iter().enumerate() {
                     let r = Rect { x: inner.x + i as i32 * (w + 8), w, ..inner };
-                    self.draw_env(c, r, crate::draw::EnvShape { attack: e[0], decay: e[1], end: e[2], release: None, peak: Some(e[3]) });
+                    self.draw_env(c, r, EnvShape { attack: e[0], decay: e[1], end: e[2], release: None, peak: Some(e[3]) });
                 }
             }
-            (2, 0) => self.draw_env(c, inner, crate::draw::EnvShape { attack: Param::Fatk, decay: Param::Fdec, end: Param::Fsus, release: Some(Param::Frel), peak: None }),
-            (3, 0) if self.value(Param::Mode) != 0 => self.draw_ahd(c, inner),
-            (3, 0) => self.draw_env(c, inner, crate::draw::EnvShape { attack: Param::Atk, decay: Param::Dec, end: Param::Sus, release: Some(Param::Rel), peak: None }),
-            (5, n) => self.draw_lfo_wave(c, inner, n),
-            _ => {
-                // Lo que no tiene dibujo, como barras.
-                for (i, p) in self.tile_params().into_iter().enumerate() {
-                    let Some(p) = p else { continue };
-                    let x = inner.x + i as i32 * inner.w / 8;
-                    let h = inner.h * self.value(p) as i32 / p.max() as i32;
-                    c.rect(x, inner.y, inner.w / 8 - 4, inner.h, tok::groove());
-                    c.rect(x, inner.y + inner.h - h, inner.w / 8 - 4, h, pink());
-                }
+            Some(Param::Fatk | Param::Fdec | Param::Fsus | Param::Frel | Param::Fenv | Param::Fdel) => {
+                self.draw_env(c, inner, EnvShape { attack: Param::Fatk, decay: Param::Fdec, end: Param::Fsus, release: Some(Param::Frel), peak: None });
             }
+            Some(Param::Atk | Param::Hold | Param::Dec | Param::Sus | Param::Rel | Param::Mode) if self.value(Param::Mode) != 0 => self.draw_ahd(c, inner),
+            Some(Param::Atk | Param::Hold | Param::Dec | Param::Sus | Param::Rel | Param::Mode) => {
+                self.draw_env(c, inner, EnvShape { attack: Param::Atk, decay: Param::Dec, end: Param::Sus, release: Some(Param::Rel), peak: None });
+            }
+            p => match (0..LFOS).find(|&n| p.is_some_and(|p| (0..LFO_FIELDS).any(|f| lfo(n, f) == p as usize))) {
+                Some(n) => self.draw_lfo_wave(c, inner, n),
+                None => {
+                    algo_diagram(c, s.x + 12, s.y + 32, self.value(Param::Algo) as usize, 15, (23, 16), None);
+                    self.draw_wave(c, Rect { x: s.x + 98, y: s.y + 44, w: 44, h: 44 });
+                }
+            },
         }
         let line = if !self.message.is_empty() {
             self.message.clone()
         } else if self.hold {
             format!("p-lock · {} {}", tele_ui::i18n::t("tf.step"), self.step + 1)
         } else {
-            self.gui.param.map_or(String::new(), |p| format!("{}  {}", p.full_label(), p.show(self.value(p))))
+            // Lo último que se movió, que puede ser de otra pista.
+            let knob = self.gui.tile.touched.and_then(|k| self.macros[k]).filter(|m| m.0 != self.track || self.gui.param == Some(m.1));
+            knob.or(self.gui.param.map(|p| (self.track, p))).map_or(String::new(), |(track, p)| format!("t{} {} {}", track + 1, p.full_label(), p.show(self.value_on(track, p))))
         };
         let voices = self.shared.voices.load(std::sync::atomic::Ordering::Relaxed);
         if line.is_empty() && voices > 0 {
@@ -380,12 +349,20 @@ impl TelefemmeUi {
 
     pub(crate) fn tile_hit(&mut self, hit: TileHit, e: MouseEvent, twice: bool) {
         match hit {
-            // La página elegida otra vez: su hoja siguiente.
-            TileHit::Page(p) => {
-                if self.gui.tile.page() == p {
-                    self.gui.tile.sheet[p] = (self.gui.tile.sheet[p] + 1) % self.sheets(p);
+            // Dos clics: a su valor de fábrica, o fuera el lock.
+            TileHit::Knob(k) => {
+                let Some((track, p)) = self.macros[k] else {
+                    self.message = tele_ui::i18n::t("tf.macro_hint").into();
+                    return;
+                };
+                self.touch_macro(k);
+                if !twice {
+                    self.gui.drag = Some(Drag::Macro(k, e.x, e.y, self.value_on(track, p) as i32));
+                } else if track == self.track {
+                    self.reset_value(p);
+                } else {
+                    self.set_param(track, p, p.default_value());
                 }
-                self.gui.tile.page = Some(p);
             }
             TileHit::Mode(m) => {
                 if m == Mode::Preset {
@@ -395,16 +372,6 @@ impl TelefemmeUi {
                 self.gui.tile.mode = if self.gui.tile.mode == m { Mode::Grid } else { m };
             }
             TileHit::Key(i) => self.tile_press(i, Holder::Mouse, e.command, e.alt),
-            TileHit::RatioB if twice => {
-                self.reset_value(Param::RatB1);
-                self.reset_value(Param::RatB2);
-            }
-            TileHit::RatioB => {
-                let take = |p: Param| Some((p, self.value(p) as i32, crate::gui::per_pixel(p)));
-                let (across, up) = (take(Param::RatB2), take(Param::RatB1));
-                self.gui.param = Some(Param::RatB1);
-                self.gui.drag = Some(Drag::Values { x: e.x, y: e.y, across, up, step: false });
-            }
             TileHit::Run(on) => self.set_run(on),
             TileHit::Restart => self.restart(),
             TileHit::NextPage => {
@@ -467,6 +434,10 @@ impl TelefemmeUi {
         let busy = self.gui.drag.is_some() || !self.held.is_empty();
         if e.kind == MouseKind::Down {
             self.message.clear();
+            // Otra pista: la pantalla vuelve a su algoritmo.
+            if matches!(hit, Some(Hit::Track(_))) {
+                (self.gui.param, self.gui.tile.touched) = (None, None);
+            }
         }
         self.gui_mouse(e);
         match e.kind {

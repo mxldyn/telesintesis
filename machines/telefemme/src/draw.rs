@@ -181,6 +181,10 @@ impl TelefemmeUi {
         }
         small_c(c, cx, cy - r - 14, label, if chosen { tok::lit() } else { tok::label_dim() });
         self.figure(c, p, cx, cy + r + 2, value);
+        // La que también está en la miniatura lleva su letra.
+        if let Some(k) = self.macro_of(p) {
+            c.text_small(cx - r - 6, cy + r - 8, &macro_name(k).to_string(), pink());
+        }
         self.zone(Rect { x: cx - r - 6, y: cy - r - 14, w: 2 * r + 12, h: 2 * r + 30 }, Hit::Param(p));
     }
 
@@ -783,22 +787,29 @@ impl TelefemmeUi {
         let items = self.menu_items(m.kind);
         let rows = menu_rows(items.len());
         let cols = items.len().div_ceil(rows);
-        let cw = items.iter().map(|s| text_w(s)).max().unwrap_or(0) + 16;
+        // La de las perillas dice arriba qué se está asignando.
+        let title = match m.kind {
+            MenuKind::Macro(p) => t("tt.macro_pick").replace("{param}", &p.full_label()),
+            _ => String::new(),
+        };
+        let head = if title.is_empty() { 0 } else { 20 };
+        let cw = items.iter().chain([&title]).map(|s| text_w(s)).max().unwrap_or(0) + 16;
         let fit = ((w - 24) / cw).max(1) as usize;
         // La columna del cursor siempre a la vista, salvo que se haya corrido la lista.
         let last = cols.saturating_sub(fit);
         let scroll = m.scroll.min(last).max((m.cursor / rows + 1).saturating_sub(fit).min(if m.scroll > 0 { 0 } else { last }));
         let shown = cols.min(fit);
-        let (bw, bh) = (shown as i32 * cw + 8, rows as i32 * 18 + 8);
+        let (bw, bh) = (shown as i32 * cw + 8, head + rows as i32 * 18 + 8);
         let r = Rect { x: m.at.x.min(w - bw - 8).max(4), y: if m.at.y + 20 + bh < h - 4 { m.at.y + 20 } else { (h - bh - 8).max(4) }, w: bw, h: bh };
         skin::sheet(c, r);
         self.zone(r, Hit::Sheet);
+        c.text(r.x + 10, r.y + 4, &title, tok::ink());
         for (i, item) in items.iter().enumerate() {
             let (col, row) = (i / rows, (i % rows) as i32);
             if col < scroll || col >= scroll + shown {
                 continue;
             }
-            let z = Rect { x: r.x + 4 + (col - scroll) as i32 * cw, y: r.y + 4 + row * 18, w: cw, h: 18 };
+            let z = Rect { x: r.x + 4 + (col - scroll) as i32 * cw, y: r.y + 4 + head + row * 18, w: cw, h: 18 };
             let ink = skin::row(c, z, i == m.cursor);
             c.text(z.x + 6, z.y + 1, item, ink);
             self.zone(z, Hit::MenuItem(i));

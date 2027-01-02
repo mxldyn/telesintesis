@@ -4606,7 +4606,12 @@ impl TeletrackUi {
         let rows = count.div_ceil(INPUT_COLS) as i32;
         let w = (20 + cols * (cw + gap) - gap).max(380);
         let title = format!("{} {}", t(if midi { "tt.midi_input_title" } else { "tt.input_title" }), track_label(self.track));
-        let r = popup(c, self.gui.wave_chips[3], w, 30 + rows * (ch + gap) - gap + 30, &title);
+        let title = if midi { title } else { format!("{title} · {}", tele_ui::MachineUi::audio_ins_of(self)) };
+        // Las de audio son los mismos cables de la patchera: lo dice abajo.
+        let more = if midi || n == 0 { 0 } else { 16 };
+        let hint = if midi { t("tt.midi_input_hint") } else if n == 0 { t("tt.no_inputs") } else { t("tt.input_hint") };
+        let w = w.max(text_w(hint) + 20);
+        let r = popup(c, self.gui.wave_chips[3], w, 30 + rows * (ch + gap) - gap + 30 + more, &title);
         self.gui.hits.push((r, Hit::Popup));
         let (l, rr) = self.track_inputs(self.track);
         for i in 0..count {
@@ -4642,8 +4647,10 @@ impl TeletrackUi {
             skin::switch(c, key, on, midi_tint().0);
             self.gui.hits.push((Rect { x, y: key.y - 3, w: key.x + key.w - x, h: ch }, Hit::InputThru));
         }
-        let hint = if midi { t("tt.midi_input_hint") } else if n == 0 { t("tt.no_inputs") } else { t("tt.input_hint") };
-        text(c, r.x + 10, r.y + r.h - 22, hint, col::dim());
+        text(c, r.x + 10, r.y + r.h - 22 - more, hint, col::dim());
+        if more > 0 {
+            text(c, r.x + 10, r.y + r.h - 22, t("tt.input_patch"), col::dim());
+        }
     }
 
     fn draw_wave_menu(&mut self, c: &mut Canvas) {
@@ -7772,6 +7779,23 @@ pub(crate) mod tests {
         assert!(ui.solos[6] && !ui.silenced(6) && ui.silenced(0), "solo en una pista con sólo entrada");
         // INP está en la página AMP.
         assert!(AUDIO_PAGES[1].1.contains(&Param::InMx));
+    }
+
+    #[test]
+    fn the_patch_bay_and_the_input_button_are_the_same_inputs_of_the_part_of_now() {
+        use tele_ui::MachineUi;
+        let mut ui = tests::ui();
+        MachineUi::input_channels(&mut ui, 4);
+        ui.select_track(6);
+        ui.pick_input(3);
+        ui.pick_input(4);
+        assert_eq!((MachineUi::audio_ins(&ui).len(), MachineUi::audio_ins(&ui)[6]), (8, (3, 4)));
+        MachineUi::set_audio_in(&mut ui, 6, 1, 2);
+        // Una pista MIDI no tiene entrada de audio: no le cambia el canal.
+        let midi = ui.track_inputs(8);
+        MachineUi::set_audio_in(&mut ui, 8, 3, 4);
+        assert_eq!((ui.track_inputs(6), ui.track_inputs(8)), ((1, 2), midi));
+        assert_eq!(MachineUi::audio_ins_of(&ui), "PART 1");
     }
 
     #[test]

@@ -37,7 +37,7 @@ Todo sobre los cables, en [La patchera](/es/docs/patchera).
 - **Pistas MIDI (M1 a M8)**: mandan por su canal (`CHAN`) acordes de hasta 4 notas, con velocity, largo, arpegiador, dos CC y banco/programa.
 - **THRU**: una pista MIDI con un canal de entrada elegido reenvía en vivo por su `CHAN` las notas, controles y pitch bend que le llegan. Sirve para tocar un sinte externo con tu teclado sin grabar nada, incluso con el transporte detenido.
 
-Con un controlador genérico, el **CC 1** es el crossfader y los **CC 70 a 77** son los ocho primeros parámetros de la página actual. Si tenés un APC40 mkII, mirá [su página](/es/docs/apc40).
+Con un controlador genérico, el **CC 1** es el crossfader y los **CC 70 a 77** son los ocho primeros parámetros de la página actual (en una telefemme, las ocho perillas de su miniatura). Si tenés un APC40 mkII, mirá [su página](/es/docs/apc40).
 
 ## El reloj de cada máquina
 

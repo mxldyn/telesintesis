@@ -267,6 +267,17 @@ pub trait MachineUi {
     /// Cuántos canales de entrada tiene la interfaz de audio abierta (0 =
     /// ninguna). El host lo avisa en cada cuadro.
     fn input_channels(&mut self, _channels: usize) {}
+    /// Las entradas de la interfaz que se mezclan en cada pista de audio, en
+    /// la part de ahora: (izquierda, derecha), desde 1; 0 = ninguna. Es lo que
+    /// la patchera muestra como cables. Vacío = la máquina no tiene.
+    fn audio_ins(&self) -> Vec<(u8, u8)> {
+        Vec::new()
+    }
+    fn set_audio_in(&mut self, _track: usize, _left: u8, _right: u8) {}
+    /// Para qué parte de la máquina valen esas entradas (teletrack: «PART 2»).
+    fn audio_ins_of(&self) -> String {
+        String::new()
+    }
     /// Una foto barata del estado que se deshace (compartiendo lo que no
     /// cambió), para la historia de deshacer del host. `None` = esta máquina
     /// no se deshace.

@@ -16,7 +16,7 @@ Everything the program connects by itself when you add a machine is here, in pla
 
 From top to bottom:
 
-- **One panel per machine**, with its audio outputs and its three MIDI jacks.
+- **One panel per machine**, with its audio outputs and its three MIDI jacks. A teletrack also has the audio inputs of its tracks.
 - **One panel for each audio interface** on the system, with its name and its pairs of inputs and outputs.
 - **`CLOCK`**, with its MIDI output.
 - **One panel per external machine**, if the project has any.
@@ -67,6 +67,15 @@ A teletrack's panel has an output per audio track (`T1`…`T8`) as well as `MAIN
 If you plug a track into a channel of its own, that track **stops playing through `MAIN`**: it comes out only through its channel, with its track volume, pan and effects. That way you don't hear it twice. Unplug it and it returns to `MAIN`.
 
 > **Tip:** take the kick and the bass out to channels of their own to equalize them separately, and leave the rest of the tracks together on `MAIN`.
+
+### Audio into a track
+
+Below the outputs, `AUDIO IN` has an input per track. Run a cable from an input pair of your interface to `T7`, for example, and what you have plugged in there is mixed into track 7, with its effects.
+
+It's the same as choosing the inputs with the track's `I INPUT` button: what you change in one place shows in the other. And like everything in a track's sound, it belongs to the **part** in use, which is written next to `AUDIO IN`.
+
+- Only inputs of the interface can go here, not other machines.
+- A cable brings both sides of the pair, in stereo. For just one, in mono, use the button.
 
 ## MIDI: IN, OUT and THRU
 

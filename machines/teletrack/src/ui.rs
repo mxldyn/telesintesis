@@ -2260,6 +2260,20 @@ impl MachineUi for TeletrackUi {
         self.vst_tick();
     }
 
+    fn audio_ins(&self) -> Vec<(u8, u8)> {
+        (0..crate::model::TRACKS).map(|t| self.track_inputs(t)).collect()
+    }
+
+    fn set_audio_in(&mut self, track: usize, left: u8, right: u8) {
+        if track < crate::model::TRACKS {
+            self.set_inputs(track, left, right);
+        }
+    }
+
+    fn audio_ins_of(&self) -> String {
+        format!("PART {}", self.part_index() % crate::model::PARTS + 1)
+    }
+
     fn audio_ready(&mut self, sample_rate: f32, max_block: usize) {
         self.audio = Some((sample_rate, max_block));
         self.vst_rate(sample_rate);

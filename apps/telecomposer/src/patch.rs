@@ -5,7 +5,9 @@
 //! MIDI pueden llegar varios.
 //!
 //! No guarda nada propio: los cables de audio son la entrada de cada canal
-//! (`setup.channels[..].input`) y los de MIDI las rutas (`setup.routes`).
+//! (`setup.channels[..].input`), los que entran a una pista de teletrack son las
+//! entradas de esa pista en la part de ahora (las de su botón INPUT) y los de
+//! MIDI las rutas (`setup.routes`).
 //! Lo único suyo es el color de cada cable (`setup.cables`).
 
 use crate::home::{CHANNELS, MASTER, Rect, kind, short, text};
@@ -33,6 +35,8 @@ const PITCH_IO: i32 = 54;
 /// Alto de un panel y del mixer.
 const PANEL_H: i32 = 84;
 const MIXER_H: i32 = 150;
+/// Lo que suma la segunda fila de jacks de un panel (las entradas de las pistas).
+const ROW_H: i32 = 58;
 /// A cuánto de un jack lo agarra el ratón.
 const REACH: i32 = 15;
 /// El resorte del cable: qué tan rápido vuelve a su lugar y cuánto se frena.
@@ -48,6 +52,9 @@ pub(crate) enum Jack {
     AudioOut(String),
     /// La entrada de un canal del mixer.
     AudioIn(usize),
+    /// La entrada de una pista de audio de una máquina (pista desde 1): sólo
+    /// de la interfaz, que es lo que el motor le alcanza.
+    TrackIn(String, usize),
     /// Una salida MIDI: el origen de una ruta.
     MidiOut(String),
     /// Una entrada MIDI: el destino de una ruta.
@@ -76,7 +83,7 @@ impl Jack {
     fn class(&self) -> Option<u8> {
         match self {
             Jack::MidiOut(_) | Jack::MidiIn(_) => Some(0),
-            Jack::AudioOut(_) | Jack::AudioIn(_) => Some(1),
+            Jack::AudioOut(_) | Jack::AudioIn(_) | Jack::TrackIn(..) => Some(1),
             Jack::ChanOut(_) | Jack::DeviceOut(_) => Some(2),
             Jack::Idle(_) => None,
         }
@@ -94,6 +101,10 @@ impl Jack {
     /// Se puede tender un cable entre los dos: del mismo tipo, de una salida
     /// a una entrada, y no de una máquina a sí misma.
     fn fits(&self, other: &Jack) -> bool {
+        let direct = |j: &Jack| matches!(j, Jack::AudioOut(n) if setup::in_pair(n).is_some());
+        if (matches!(self, Jack::TrackIn(..)) && !direct(other)) || (matches!(other, Jack::TrackIn(..)) && !direct(self)) {
+            return false;
+        }
         self.class().is_some() && self.class() == other.class() && self.output() != other.output() && (!self.midi() || self.owner() != other.owner())
     }
 }
@@ -120,7 +131,7 @@ struct Panel {
     plate: bool,
     /// Leyendas de los grupos de jacks: dónde van (la altura, desde arriba
     /// del panel) y qué dicen.
-    groups: Vec<(i32, i32, &'static str)>,
+    groups: Vec<(i32, i32, String)>,
 }
 
 /// Todo lo que hay en la patchera, con su lugar.
@@ -227,10 +238,25 @@ fn cable_key(from: &Jack, to: &Jack) -> String {
             None => String::new(),
         },
         (Jack::AudioOut(a), Jack::AudioIn(ch)) => format!("a:{a}>ch {}", ch + 1),
+        (Jack::AudioOut(a), Jack::TrackIn(m, k)) => format!("t:{a}>{}", setup::track_out(m, *k)),
         (Jack::MidiOut(a), Jack::MidiIn(b)) => format!("m:{a}>{b}"),
         (Jack::ChanOut(ch), Jack::DeviceOut(k)) => format!("o:{}>out {}", if *ch == MASTER { "main".to_string() } else { format!("ch {}", ch + 1) }, k + 1),
         _ => String::new(),
     }
+}
+
+/// De qué pares de la interfaz (desde 1) son las entradas de una pista.
+fn pairs_of((l, r): (u8, u8)) -> Vec<usize> {
+    let mut pairs: Vec<usize> = [l, r].into_iter().filter(|&c| c > 0).map(|c| (c as usize).div_ceil(2)).collect();
+    pairs.dedup();
+    pairs
+}
+
+/// Las entradas que le quedan a una pista al sacarle el par `k`: si queda
+/// una sola, suena en mono.
+fn unplug_pair(ins: (u8, u8), k: usize) -> (u8, u8) {
+    let mut left = [ins.0, ins.1].into_iter().filter(|&c| c > 0 && (c as usize).div_ceil(2) != k);
+    (left.next().unwrap_or(0), left.next().unwrap_or(0))
 }
 
 /// Suma la ruta MIDI de `from` a `to`, sin sacar las que ya llegan a `to`.
@@ -452,23 +478,26 @@ impl App {
             rows.last_mut().expect("hay una fila").push(i);
             x += width(p) + GAP;
         }
-        let machine_rows = self.instances.len().div_ceil(2) as i32;
-        let stacked = machine_rows + rows.len() as i32;
+        // Las máquinas van de a dos por fila; la fila que tiene entradas de
+        // pista es más alta.
+        let ins: Vec<usize> = (0..self.instances.len()).map(|i| self.machines.get(i).map_or(0, |m| m.audio_ins().len())).collect();
+        let tall: Vec<i32> = ins.chunks(2).map(|row| if row.iter().any(|&n| n > 0) { ROW_H } else { 0 }).collect();
+        let stacked = (tall.len() + rows.len()) as i32;
         // Si no entra todo, los paneles se achican.
-        let ph = PANEL_H.min((bottom - top - MIXER_H - stacked * GAP) / stacked.max(1)).max(58);
+        let ph = PANEL_H.min((bottom - top - MIXER_H - stacked * GAP - tall.iter().sum::<i32>()) / stacked.max(1)).max(58);
 
         let mut panels = Vec::new();
         let mut spots = Vec::new();
         let half = (w - 2 * M - GAP) / 2;
         for (i, m) in self.instances.iter().enumerate() {
-            let r = Rect { x: M + (i as i32 % 2) * (half + GAP), y: top + (i as i32 / 2) * (ph + GAP), w: half, h: ph };
+            let r = Rect { x: M + (i as i32 % 2) * (half + GAP), y: top + (i as i32 / 2) * (ph + GAP) + tall[..i / 2].iter().sum::<i32>(), w: half, h: ph + if ins[i] > 0 { ROW_H } else { 0 } };
             let tracks = if crate::fleet::kind_of(&m.id) == "teletrack" { tele_engine::SUB_OUTS } else { 0 };
             let mut audio: Vec<(Jack, String)> = (1..=tracks).map(|k| (Jack::AudioOut(setup::track_out(&m.id, k)), format!("T{k}"))).collect();
             audio.push((Jack::AudioOut(m.id.clone()), if tracks > 0 { "MAIN".into() } else { "OUT".into() }));
             let midi = [(Jack::MidiIn(m.id.clone()), "IN"), (Jack::MidiOut(m.id.clone()), "OUT"), (Jack::MidiOut(setup::thru(&m.id)), "THRU")];
             let (x0, x1) = (r.x + PLATE, r.x + r.w - 12);
             let pitch = PITCH.min((x1 - x0 - 20) / (audio.len() + midi.len()) as i32);
-            let cy = r.y + r.h - 26;
+            let cy = r.y + ph - 26;
             let midi_x = x1 - midi.len() as i32 * pitch;
             for (k, (jack, label)) in audio.into_iter().enumerate() {
                 spots.push(Spot { jack, x: x0 + pitch / 2 + k as i32 * pitch, y: cy, label, over: String::new() });
@@ -476,7 +505,14 @@ impl App {
             for (k, (jack, label)) in midi.into_iter().enumerate() {
                 spots.push(Spot { jack, x: midi_x + pitch / 2 + k as i32 * pitch, y: cy, label: label.into(), over: String::new() });
             }
-            let groups = vec![(x0 + 4, 6, "AUDIO OUT"), (midi_x + 4, 6, "MIDI")];
+            let mut groups = vec![(x0 + 4, 6, "AUDIO OUT".to_string()), (midi_x + 4, 6, "MIDI".to_string())];
+            // Abajo de la salida de cada pista, su entrada.
+            for k in 1..=ins[i] {
+                spots.push(Spot { jack: Jack::TrackIn(m.id.clone(), k), x: x0 + pitch / 2 + (k as i32 - 1) * pitch, y: cy + ROW_H, label: format!("T{k}"), over: String::new() });
+            }
+            if ins[i] > 0 {
+                groups.push((x0 + 4, ph - 26 + ROW_H - 42, format!("AUDIO IN · {}", self.machines[i].audio_ins_of())));
+            }
             panels.push(Panel { r, title: short(&m.id, 12), color: kind(&m.id).2, plate: true, groups });
         }
 
@@ -507,7 +543,7 @@ impl App {
             spots.push(Spot { jack: Jack::ChanOut(ch), x, y: out_y, label: format!("{:02}", ch + 1), over: String::new() });
         }
         spots.push(Spot { jack: Jack::ChanOut(MASTER), x: x0 + pitch / 2 + CHANNELS as i32 * pitch, y: out_y, label: "MAIN".into(), over: String::new() });
-        panels.push(Panel { r: mixer, title: "MIXER".into(), color: tok::ink(), plate: true, groups: vec![(x0 + 4, 6, "CHANNEL INPUTS"), (x0 + 4, out_y - mixer.y - 42, "OUTPUTS")] });
+        panels.push(Panel { r: mixer, title: "MIXER".into(), color: tok::ink(), plate: true, groups: vec![(x0 + 4, 6, "CHANNEL INPUTS".into()), (x0 + 4, out_y - mixer.y - 42, "OUTPUTS".into())] });
         Bay { panels, spots, floor: (h - 28) as f32 }
     }
 
@@ -530,6 +566,10 @@ impl App {
     fn patch_cables(&self) -> Vec<(Jack, Jack)> {
         let audio = self.setup.channels.iter().enumerate().filter(|(_, c)| !c.input.is_empty()).map(|(ch, c)| (Jack::AudioOut(c.input.clone()), Jack::AudioIn(ch)));
         let midi = self.setup.routes.iter().map(|r| (Jack::MidiOut(r.from.clone()), Jack::MidiIn(r.to.clone())));
+        // Lo que entra a las pistas: un cable por par de la interfaz.
+        let tracks = self.instances.iter().zip(&self.machines).flat_map(|(i, m)| {
+            m.audio_ins().into_iter().enumerate().flat_map(move |(t, ins)| pairs_of(ins).into_iter().map(move |k| (Jack::AudioOut(format!("in {k}")), Jack::TrackIn(i.id.clone(), t + 1))))
+        });
         // Lo que sale del mixer: el principal, siempre, y los canales que
         // van directo a un par de la interfaz.
         let pair = |output: &str| match setup::parse_dest(output) {
@@ -538,7 +578,7 @@ impl App {
         };
         let outs = self.setup.channels.iter().enumerate().filter_map(|(ch, c)| Some((Jack::ChanOut(ch), Jack::DeviceOut(pair(&c.output)?))));
         let main = (Jack::ChanOut(MASTER), Jack::DeviceOut(self.main_pair() - 1));
-        let mut cables: Vec<(Jack, Jack)> = audio.chain(midi).chain(outs).chain([main]).collect();
+        let mut cables: Vec<(Jack, Jack)> = audio.chain(tracks).chain(midi).chain(outs).chain([main]).collect();
         // Los de las interfaces que no están: guardados hasta que vuelvan.
         for (device, park) in &self.setup.parked {
             cables.extend(park.ins.iter().filter(|c| c[1] >= 1).map(|&[k, ch]| (idle(device, true, k), Jack::AudioIn(ch - 1))));
@@ -565,7 +605,15 @@ impl App {
     /// Los colores de los cables que ya no están no se guardan.
     fn prune_colors(&mut self) {
         let keys: Vec<String> = self.patch_cables().iter().map(|(a, b)| cable_key(a, b)).collect();
-        self.setup.cables.retain(|k, _| keys.contains(k));
+        // Los de las pistas son de cada part: los de otra siguen guardados.
+        let ids: Vec<String> = self.instances.iter().map(|i| format!(">{}:", i.id)).collect();
+        self.setup.cables.retain(|k, _| keys.contains(k) || (k.starts_with("t:") && ids.iter().any(|i| k.contains(i.as_str()))));
+    }
+
+    /// Las entradas de la pista `track` (desde 1) de la máquina `id`, y su lugar.
+    fn track_ins(&self, id: &str, track: usize) -> Option<(usize, (u8, u8))> {
+        let i = self.instances.iter().position(|m| m.id == id)?;
+        Some((i, *self.machines.get(i)?.audio_ins().get(track.checked_sub(1)?)?))
     }
 
     /// Tiende un cable de `out` a `inp`. Una entrada de audio tiene lugar
@@ -589,6 +637,14 @@ impl App {
                 self.setup.cables.insert(cable_key(out, inp), color);
                 self.prune_colors();
                 self.push_routing(*ch);
+            }
+            (Jack::AudioOut(name), Jack::TrackIn(id, track)) => {
+                let (Some(k), Some((i, _))) = (setup::in_pair(name), self.track_ins(id, *track)) else { return };
+                // Si a la interfaz le falta la derecha del par, va en mono.
+                let (l, r) = (k as u8 * 2 - 1, if k * 2 <= self.engine.in_channels { k as u8 * 2 } else { 0 });
+                self.machines[i].set_audio_in(track - 1, l, r);
+                self.setup.cables.insert(cable_key(out, inp), color);
+                self.prune_colors();
             }
             (Jack::MidiOut(from), Jack::MidiIn(to)) => {
                 plug_midi(&mut self.setup.routes, from, to);
@@ -628,6 +684,12 @@ impl App {
             (Jack::AudioOut(_), Jack::AudioIn(ch)) => {
                 self.setup.channels[*ch].input.clear();
                 self.push_routing(*ch);
+            }
+            (Jack::AudioOut(name), Jack::TrackIn(id, track)) => {
+                if let (Some(k), Some((i, ins))) = (setup::in_pair(name), self.track_ins(id, *track)) {
+                    let (l, r) = unplug_pair(ins, k);
+                    self.machines[i].set_audio_in(track - 1, l, r);
+                }
             }
             (Jack::MidiOut(from), Jack::MidiIn(to)) => {
                 self.setup.routes.retain(|r| !(r.from == *from && r.to == *to));
@@ -719,6 +781,14 @@ impl App {
                 _ => short(n, 22),
             },
             Jack::AudioIn(ch) => format!("CH {:02} {}", ch + 1, self.channel_label(*ch, 12)).trim_end().to_string(),
+            Jack::TrackIn(m, k) => {
+                // De un par, una pista puede tomar un solo lado.
+                let side = match self.track_ins(m, *k) {
+                    Some((_, (l, 0))) if l > 0 => format!(" · {}", t(if l % 2 == 1 { "patch.left_only" } else { "patch.right_only" })),
+                    _ => String::new(),
+                };
+                format!("{} · track {k} in{side}", short(m, 16))
+            }
             Jack::MidiOut(n) => match setup::thru_of(n) {
                 Some(m) => format!("{} · midi thru", short(m, 16)),
                 None if n == setup::CLOCK => "MIDI CLOCK".into(),
@@ -899,6 +969,23 @@ mod tests {
         let (audio, ch) = (Jack::AudioOut("teletrack:3".into()), Jack::AudioIn(2));
         assert!(audio.fits(&ch) && !audio.fits(&other) && !audio.fits(&Jack::AudioOut("vst".into())) && !ch.fits(&Jack::AudioIn(3)));
         assert_eq!((cable_key(&audio, &ch).as_str(), cable_key(&out, &other).as_str()), ("a:teletrack:3>ch 3", "m:teletrack>vst"));
+    }
+
+    #[test]
+    fn a_track_input_takes_only_a_pair_of_the_interface() {
+        let (track, pair) = (Jack::TrackIn("teletrack-2".into(), 7), Jack::AudioOut("in 1".into()));
+        assert!(pair.fits(&track) && track.fits(&pair) && pair.fits(&Jack::AudioIn(0)));
+        for no in [Jack::AudioOut("teletrack".into()), Jack::AudioOut("teletrack:3".into()), Jack::AudioIn(0), Jack::MidiOut("vst".into()), Jack::ChanOut(1), track.clone()] {
+            assert!(!no.fits(&track) && !track.fits(&no), "{no:?}");
+        }
+        assert_eq!(cable_key(&pair, &track), "t:in 1>teletrack-2:7");
+    }
+
+    #[test]
+    fn the_cables_of_a_track_are_the_pairs_of_its_inputs() {
+        assert_eq!((pairs_of((0, 0)), pairs_of((1, 2)), pairs_of((4, 0)), pairs_of((2, 3))), (vec![], vec![1], vec![2], vec![1, 2]));
+        // Sacar un par deja lo del otro, en mono.
+        assert_eq!((unplug_pair((1, 2), 1), unplug_pair((2, 3), 1), unplug_pair((2, 3), 2), unplug_pair((1, 2), 2)), ((0, 0), (3, 0), (2, 0), (1, 2)));
     }
 
     #[test]
