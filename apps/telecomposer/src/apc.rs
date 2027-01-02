@@ -11,12 +11,13 @@
 //! - DEVICE ← → (1 y 2): la máquina anterior y la siguiente; adentro de
 //!   una máquina, lo que ella tenga al lado (teletrack: sus pistas) o, en
 //!   su vista de conjunto, la de la máquina de al lado;
-//! - DEV. ON/OFF (5): con el detalle de una teletrack, los pads pasan de la
-//!   secuencia a los slices, y al revés;
+//! - DEV. ON/OFF (5): con el detalle abierto, los pads son los mutes de las
+//!   dieciséis pistas de la máquina; otra vez, lo que eran;
 //! - DEV. LOCK (6): ata el deslizador A-B al crossfader de la máquina
 //!   elegida, aunque después se pase a otra;
 //! - DETAIL VIEW (8): la vista siguiente del mixer, como Tab;
-//! - CLIP/DEV. VIEW (7): entra al detalle de la máquina elegida, o sale;
+//! - CLIP/DEV. VIEW (7): con el detalle de una teletrack, los pads pasan de
+//!   la secuencia a los slices, y al revés; afuera, entra al detalle;
 //! - SESSION: la vista de conjunto de la máquina elegida (teletrack:
 //!   PATTERNS), entrando a ella si hace falta, con los pads desde la fila
 //!   de lo que suena; otra vez, vuelve;
@@ -24,7 +25,8 @@
 //!   de a 0,1); NUDGE − y +: mientras se aprietan, el transporte corre un
 //!   poco más lento o más rápido (con SHIFT, menos);
 //! - TRACK SELECTION 1-8: elige ese canal del mixer y la máquina que entra
-//!   por él;
+//!   por él; el que ya está encendido entra a su detalle, y otra vez vuelve
+//!   al composer;
 //! - las ocho perillas de arriba: el canal elegido. 1, 2 y 3 son los graves,
 //!   medios y agudos de su ecualizador; 4 el pan; 5 y 6 los envíos A y B.
 //!   Adentro de una teletrack o una telefemme, el nivel de sus pistas: ← →
@@ -252,8 +254,37 @@ impl App {
         chosen_channel(self.apc.picked, self.apc_machine(), &sources)
     }
 
-    /// TRACK SELECTION: ese canal y, si le entra una, su máquina.
+    /// Entra al detalle de la máquina elegida, o sale al composer.
+    fn apc_detail(&mut self) {
+        match (self.view, self.apc_machine()) {
+            (View::Machine, _) if self.windowed => {
+                self.home.focus = Focus::Machine(self.focus);
+                self.view = View::Home;
+            }
+            (View::Machine, _) => {}
+            // Las que no tienen pantalla propia no se abren.
+            (_, Some(i)) if self.machines[i].has_detail() => {
+                self.focus = i;
+                self.view = View::Machine;
+            }
+            _ => {}
+        }
+    }
+
+    /// TRACK SELECTION: ese canal y, si le entra una, su máquina. El que ya
+    /// está elegido entra al detalle de ella y, adentro, vuelve al composer.
     fn apc_select(&mut self, channel: usize) {
+        let source = self.apc_source(channel);
+        if source.is_some() && source == self.apc_machine() && self.apc_channel() == Some(channel) {
+            self.apc_detail();
+            self.apc.picked = Some((channel, self.apc_machine()));
+        } else {
+            self.apc_pick(channel);
+        }
+    }
+
+    /// Elige un canal y su máquina, sin entrar ni salir del detalle.
+    fn apc_pick(&mut self, channel: usize) {
         if let Some(i) = self.apc_source(channel) {
             self.focus = i;
             self.home.focus = Focus::Machine(i);
@@ -305,7 +336,7 @@ impl App {
     fn apc_side(&mut self, channel: usize) {
         let Some(i) = self.apc_source(channel) else { return };
         let same = self.apc_machine() == Some(i);
-        self.apc_select(channel);
+        self.apc_pick(channel);
         let m = &mut self.machines[i];
         if same || m.surface_side().is_none() {
             m.surface_next_side();
@@ -367,26 +398,15 @@ impl App {
                         self.home_step_machine(by);
                     }
                 }
-                DEVICE_ON => {
-                    if let Some(m) = machine.filter(|_| steps).and_then(|i| self.machines.get_mut(i)) {
-                        m.surface_next_mode();
+                key @ (DEVICE_ON | CLIP_DEVICE_VIEW) if steps => {
+                    if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
+                        if key == DEVICE_ON { m.surface_next_mutes() } else { m.surface_next_mode() }
                     }
                 }
                 DEVICE_LOCK => self.apc_lock(),
                 DETAIL_VIEW => self.next_mix_view(),
-                CLIP_DEVICE_VIEW => match (self.view, machine) {
-                    (View::Machine, _) if self.windowed => {
-                        self.home.focus = Focus::Machine(self.focus);
-                        self.view = View::Home;
-                    }
-                    (View::Machine, _) => {}
-                    // Las que no tienen pantalla propia no se abren.
-                    (_, Some(i)) if self.machines[i].has_detail() => {
-                        self.focus = i;
-                        self.view = View::Machine;
-                    }
-                    _ => {}
-                },
+                // Afuera entra al detalle; para salir, TRACK SELECTION.
+                CLIP_DEVICE_VIEW if self.view != View::Machine => self.apc_detail(),
                 ACTIVATOR if channel < CHANNELS.min(COLS) => {
                     let c = &mut self.setup.channels[channel];
                     c.mute = !c.mute;
@@ -515,9 +535,9 @@ impl App {
         let several = self.machines.len() > 1 || self.view == View::Machine;
         button(0, DEVICE_LEFT, several);
         button(0, DEVICE_RIGHT, several);
-        button(0, CLIP_DEVICE_VIEW, self.view == View::Machine);
-        let mode = self.apc_steps() && self.machines.get(self.focus).is_some_and(|m| m.surface_mode_on());
-        button(0, DEVICE_ON, mode);
+        let open = self.machines.get(self.focus).filter(|_| self.apc_steps());
+        button(0, CLIP_DEVICE_VIEW, open.is_some_and(|m| m.surface_mode_on()));
+        button(0, DEVICE_ON, open.is_some_and(|m| m.surface_mutes_on()));
         button(0, DEVICE_LOCK, self.apc_locked().is_some());
         button(0, DETAIL_VIEW, self.home.mix != MixView::Full);
         button(0, PLAY, self.engine.status().playing());

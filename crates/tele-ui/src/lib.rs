@@ -230,6 +230,13 @@ pub trait MachineUi {
     fn surface_mode_on(&self) -> bool {
         false
     }
+    /// El botón que hace de la grilla, con el detalle abierto, los mutes de
+    /// las pistas; otra vez, vuelve a lo que era. Sin pistas, nada.
+    fn surface_next_mutes(&mut self) {}
+    /// Si la grilla son los mutes.
+    fn surface_mutes_on(&self) -> bool {
+        false
+    }
     /// El botón de la superficie que lleva a la vista de conjunto de la
     /// máquina (teletrack: PATTERNS), o vuelve de ella. `false` = no tiene.
     fn surface_overview(&mut self) -> bool {

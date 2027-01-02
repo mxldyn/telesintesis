@@ -2238,11 +2238,23 @@ impl MachineUi for TeletrackUi {
     }
 
     fn surface_steps(&self, cols: usize, rows: usize) -> Vec<tele_ui::SurfacePad> {
-        if self.gui.pads_slices { self.slice_pads(cols, rows) } else { self.step_pads(cols, rows) }
+        if self.gui.pads_mutes {
+            // Azul las de audio y violeta las MIDI, como en la secuencia.
+            tele_ui::steps::mute_pads(cols, rows, ALL_TRACKS, |t| (if is_midi(t) { 8 } else { 7 }, self.silenced(t)))
+        } else if self.gui.pads_slices {
+            self.slice_pads(cols, rows)
+        } else {
+            self.step_pads(cols, rows)
+        }
     }
 
     fn surface_steps_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
-        if self.gui.pads_slices {
+        if self.gui.pads_mutes {
+            let track = row * cols + col;
+            if track < ALL_TRACKS {
+                self.toggle_mute(track);
+            }
+        } else if self.gui.pads_slices {
             self.press_slice_pad(col, row, cols, rows);
         } else {
             self.press_step_pad(col, row, cols, rows);
@@ -2250,12 +2262,23 @@ impl MachineUi for TeletrackUi {
     }
 
     fn surface_next_mode(&mut self) {
-        self.gui.pads_slices = !self.gui.pads_slices;
-        self.message = tele_ui::i18n::t(if self.gui.pads_slices { "tt.pads_slices" } else { "tt.pads_steps" }).into();
+        // Desde los mutes se va a los slices.
+        self.gui.pads_slices = self.gui.pads_mutes || !self.gui.pads_slices;
+        self.gui.pads_mutes = false;
+        self.say_pads();
+    }
+
+    fn surface_next_mutes(&mut self) {
+        self.gui.pads_mutes = !self.gui.pads_mutes;
+        self.say_pads();
+    }
+
+    fn surface_mutes_on(&self) -> bool {
+        self.gui.pads_mutes
     }
 
     fn surface_mode_on(&self) -> bool {
-        self.gui.pads_slices
+        self.gui.pads_slices && !self.gui.pads_mutes
     }
 
     fn surface_steps_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
@@ -2263,7 +2286,7 @@ impl MachineUi for TeletrackUi {
         if dx != 0 {
             self.scroll_triggers(dx, cols);
         }
-        if dy != 0 {
+        if dy != 0 && !self.gui.pads_mutes {
             if self.gui.pads_slices {
                 self.scroll_slice_pads(dy, cols, rows);
             } else {
@@ -2783,6 +2806,11 @@ impl TeletrackUi {
         self.arrange_fx(order);
         self.gui.fx_node = to;
         self.clamp_cursor();
+    }
+
+    /// Dice qué son los pads de la superficie.
+    fn say_pads(&mut self) {
+        self.message = tele_ui::i18n::t(if self.gui.pads_mutes { "tt.pads_mutes" } else if self.gui.pads_slices { "tt.pads_slices" } else { "tt.pads_steps" }).into();
     }
 
     /// Copia un pattern con su part: los samples, los efectos y las scenes

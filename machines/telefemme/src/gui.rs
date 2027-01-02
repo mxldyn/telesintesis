@@ -207,6 +207,8 @@ pub(crate) struct Gui {
     /// El pattern que se acaba de copiar o de pegar (`true`), para avisarlo
     /// en su celda.
     pub(crate) notice: Option<(usize, bool, Instant)>,
+    /// Los pads de la superficie son los mutes de las pistas.
+    pub(crate) pads_mutes: bool,
     pub surface_seen: std::cell::Cell<Option<(usize, usize, Instant)>>,
     /// Lo que un trackpad todavía no movió.
     pub rest: f32,
@@ -245,6 +247,7 @@ impl Default for Gui {
             takes: Vec::new(),
             surface_at: (0, 0),
             notice: None,
+            pads_mutes: false,
             surface_seen: Default::default(),
             rest: 0.0,
             wave: None,
@@ -1333,6 +1336,20 @@ mod tests {
         assert!(other.own.is_empty());
         std::fs::remove_file(&file).unwrap();
         std::fs::remove_dir(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_pads_can_mute_the_sixteen_tracks() {
+        let (_rt, mut ui) = ui();
+        ui.surface_next_mutes();
+        ui.surface_steps_pad(3, 1, 8, 5);
+        ui.surface_steps_pad(0, 4, 8, 5);
+        let pads = ui.surface_steps(8, 5);
+        assert!(ui.mutes[11] && ui.mutes.iter().filter(|m| **m).count() == 1);
+        assert_eq!([0, 11, 16].map(|i| (pads[i].color, pads[i].light)), [(10, PadLight::On), (1, PadLight::Dim), (0, PadLight::Off)]);
+        // Sin slices, el otro botón vuelve a la secuencia.
+        ui.surface_next_mode();
+        assert!(!ui.surface_mutes_on());
     }
 
     #[test]

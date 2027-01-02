@@ -746,6 +746,7 @@ const TABLE: &[(&str, [&str; 2])] = &[
     ("tt.ot.system", ["made for", "armado para"]),
     ("tt.ot.working_in", ["importing", "importando"]),
     ("tt.ot.working_out", ["exporting", "exportando"]),
+    ("tt.pads_mutes", ["pads: mutes of the 16 tracks", "pads: mutes de las 16 pistas"]),
     ("tt.pads_slices", ["pads: slices of the track; bottom row, the tracks", "pads: slices de la pista; la fila de abajo, las pistas"]),
     ("tt.pads_steps", ["pads: the sequence", "pads: la secuencia"]),
     ("tt.page_copied", ["copied page", "copiada la página"]),

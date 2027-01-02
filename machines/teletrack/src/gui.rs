@@ -998,6 +998,8 @@ pub struct Gui {
     /// Con el detalle abierto, los pads disparan slices en vez de mostrar la
     /// secuencia; y la página de slices que tienen.
     pub(crate) pads_slices: bool,
+    /// Los pads son los mutes de las dieciséis pistas, por encima de eso.
+    pub(crate) pads_mutes: bool,
     pads_page: usize,
     /// La página de scenes en esos botones, con A o B apretado.
     pub(crate) surface_scenes: usize,
@@ -1132,6 +1134,7 @@ impl Default for Gui {
             surface_at: (0, 0),
             surface_slices: 0,
             pads_slices: false,
+            pads_mutes: false,
             pads_page: 0,
             surface_scenes: 0,
             surface_step: 0,
@@ -10209,6 +10212,31 @@ mod tile_slice_tests {
         assert_eq!((levels.len(), levels[5], levels[TRACKS + 1], ui.track), (ALL_TRACKS, 40, 90, 0));
         let tracks = &ui.part().tracks;
         assert_eq!((tracks[5].params[Param::Vol as usize], tracks[TRACKS + 1].params[Param::Vel as usize]), (40, 90));
+    }
+
+    #[test]
+    fn the_pads_can_mute_the_sixteen_tracks() {
+        use tele_ui::{MachineUi, PadLight};
+        let (_rt, mut ui) = crate::new(Arc::new(teleplug::Registry::default()));
+        ui.surface_next_mode();
+        ui.surface_next_mutes();
+        assert_eq!((ui.surface_mode_on(), ui.surface_mutes_on()), (false, true));
+        // Las ocho de audio arriba y las ocho MIDI debajo; el resto, nada.
+        ui.surface_steps_pad(2, 0, 8, 5);
+        ui.surface_steps_pad(1, 1, 8, 5);
+        ui.surface_steps_pad(0, 2, 8, 5);
+        let pads = ui.surface_steps(8, 5);
+        assert_eq!((0..ALL_TRACKS).filter(|&t| ui.mutes[t]).collect::<Vec<_>>(), [2, 9]);
+        assert_eq!([0, 2, 8, 9, 16].map(|i| (pads[i].color, pads[i].light)), [(7, PadLight::On), (1, PadLight::Dim), (8, PadLight::On), (1, PadLight::Dim), (0, PadLight::Off)]);
+        ui.surface_steps_pad(2, 0, 8, 5);
+        assert!(!ui.mutes[2]);
+        // El mismo botón vuelve a lo que era; el otro lleva a los slices.
+        ui.surface_next_mutes();
+        assert!(ui.surface_mode_on());
+        ui.surface_next_mode();
+        ui.surface_next_mutes();
+        ui.surface_next_mode();
+        assert_eq!((ui.surface_mode_on(), ui.surface_mutes_on()), (true, false));
     }
 
     #[test]

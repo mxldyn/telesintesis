@@ -809,6 +809,9 @@ impl MachineUi for TelefemmeUi {
         use tele_ui::steps::{StepPad, step_pads};
         /// El rosa de la máquina.
         const PINK: u8 = 10;
+        if self.gui.pads_mutes {
+            return tele_ui::steps::mute_pads(cols, rows, TRACKS, |t| (PINK, self.mutes[t]));
+        }
         let head = self.pos(self.track).filter(|_| self.gui.playing).map(|p| p as usize);
         step_pads(cols, rows, self.step_pads_from(cols, rows), self.length(self.track), PINK, head, |s| match self.trig(self.track, s).kind {
             TrigKind::Note => StepPad::Trig,
@@ -819,6 +822,13 @@ impl MachineUi for TelefemmeUi {
 
     fn surface_steps_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
         use tele_ui::steps::{StepHit, step_hit};
+        if self.gui.pads_mutes {
+            let track = row * cols + col;
+            if track < TRACKS {
+                self.set_mute(track, !self.mutes[track]);
+            }
+            return;
+        }
         match step_hit(col, row, cols, rows, self.step_pads_from(cols, rows), self.length(self.track)) {
             Some(StepHit::Step(step)) => {
                 let on = self.trig(self.track, step).kind != TrigKind::Note;
@@ -836,10 +846,29 @@ impl MachineUi for TelefemmeUi {
     fn surface_steps_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
         // De costado, la octava de los botones de disparo; arriba y abajo, la secuencia.
         self.shift_octave(dx);
+        if self.gui.pads_mutes {
+            return;
+        }
         let to = self.step_pads_from(cols, rows) as i32 + dy * tele_ui::steps::block_len(cols, rows) as i32;
         if dy != 0 && (0..self.length(self.track) as i32).contains(&to) {
             (self.gui.page, self.gui.follow) = (to as usize / PAGE, false);
         }
+    }
+
+    /// No tiene slices: desde los mutes, vuelve a la secuencia.
+    fn surface_next_mode(&mut self) {
+        if self.gui.pads_mutes {
+            self.surface_next_mutes();
+        }
+    }
+
+    fn surface_next_mutes(&mut self) {
+        self.gui.pads_mutes = !self.gui.pads_mutes;
+        self.message = t(if self.gui.pads_mutes { "tt.pads_mutes" } else { "tt.pads_steps" }).into();
+    }
+
+    fn surface_mutes_on(&self) -> bool {
+        self.gui.pads_mutes
     }
 
     fn surface_overview(&mut self) -> bool {

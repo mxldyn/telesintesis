@@ -28,6 +28,19 @@ pub enum StepHit {
     Block(usize),
 }
 
+/// Una grilla de mutes: una pista por pad, desde arriba a la izquierda. La que
+/// suena, encendida de su color; la muteada, en rojo a media luz.
+pub fn mute_pads(cols: usize, rows: usize, tracks: usize, track: impl Fn(usize) -> (u8, bool)) -> Vec<SurfacePad> {
+    const MUTED: u8 = 1;
+    (0..cols * rows)
+        .map(|t| match (t < tracks).then(|| track(t)) {
+            None => SurfacePad::default(),
+            Some((_, true)) => SurfacePad { color: MUTED, light: PadLight::Dim },
+            Some((color, false)) => SurfacePad { color, light: PadLight::On },
+        })
+        .collect()
+}
+
 /// Cuántos pasos entran en una grilla.
 pub fn block_len(cols: usize, rows: usize) -> usize {
     (cols * rows.saturating_sub(1)).max(1)
