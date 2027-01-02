@@ -1,3 +1,7 @@
+## 0.1.41 · January 1, 2027
+
+- **APC40, scenes**: a channel's A|B button presses `A` or `B` on the crossfader of its teletrack, and CLIP STOP 1-8 pick that side's scene. The ← → arrows of BANK SELECT go to scenes 9-16.
+
 ## 0.1.4 · January 1, 2027
 
 - **One machine inside another**: in the patch bay, the output of a telefemme (or of any machine) can also go to the input of a teletrack track, and through its effects. On teletrack's panel, `AUDIO IN` is now at the top and `AUDIO OUT` below.

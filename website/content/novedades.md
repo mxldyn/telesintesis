@@ -1,3 +1,7 @@
+## 0.1.41 · 1 de enero de 2027
+
+- **APC40, las scenes**: el botón A|B de un canal aprieta la `A` o la `B` del crossfader de su teletrack, y CLIP STOP 1-8 eligen la scene de ese lado. Las flechas ← → de BANK SELECT pasan a las scenes 9-16.
+
 ## 0.1.4 · 1 de enero de 2027
 
 - **Una máquina adentro de otra**: en la patchera, la salida de una telefemme (o de cualquier máquina) va también a la entrada de una pista de teletrack, y pasa por sus efectos. En el panel de teletrack, `AUDIO IN` está ahora arriba y `AUDIO OUT` abajo.
