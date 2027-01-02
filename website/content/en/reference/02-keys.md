@@ -488,16 +488,55 @@ a knob of the thumbnail or takes them back to their factory value (with a step h
 
 Projects made with the previous telefemme open and are converted; the sound may change slightly.
 
-**teletaur** (a single voice: the grid shows the note, accent and slide of each step)
+**teletaur** (monophonic bass synthesiser)
 
 | Key | Action |
 |---|---|
-| `q`…`k` / `Q`…`K` | turn a step on/off / edit the step (note on the NOTE page, `PgUp`/`PgDn` = octave) |
-| `z` + step · `x` + step | accent · slide (ties to the next note and glides the pitch) |
-| `b` | audition |
+| `←` `→` | step with the cursor |
+| `Shift-Enter` · `j` | adds or removes the step's note · lock trig (only changes parameters, no note) |
+| `a` · `s` | accent · slide of the step |
+| `k` | holds the step for p-locks: the knobs write on it. `k` or `Esc` lets go |
+| `↑` `↓` (with `Shift`, by 8) | moves the last knob touched; with none, the step's note (with `Shift`, by octaves) |
+| `⌫` | removes that knob's lock on the step; if there is none, empties the step |
+| `v` | STEP / ROLL view |
+| `[` `]` · `f` | page · follow what is playing |
+| `{` `}` · `Tab` | previous / next pattern · PATTERNS view |
+| `l` | presets (`⌫` on one of your own deletes it, after asking) |
+| `m` · `e` · `g` | mute · FILL · record |
+| `Enter` | the sequence goes back to the start |
+| `1`…`0`, and with `⇪` also `q w r t y i o` · `,` `.` | play notes (white and black keys) · octave |
+| `⌥⇧←` `⌥⇧→` | shifts the sequence by one step |
+| `⌘C` `⌘V` | copies and pastes the step or, in PATTERNS, the pattern |
 
-Pages: OSC (WAV1 WAV2: saw→square, TUN2 FIN2, MIX, SUB, GLID) · FILT (FREQ RESO FENV
-KTRK FDRV) · FENV and AENV (ADSR) · LFO (RATE WAVE, to PTCH and FILT) · NOTE (NOTE VEL LEN VOL DRV).
+With the mouse: a click on a step adds or removes it; `⌘`-click only selects it; `⌥`-click auditions it; `Shift`-click adds a lock trig.
+Knobs are dragged (with `⌘`, finely), turn with the wheel, and a double click assigns them to a knob of the thumbnail or takes them back to
+their factory value (with a step held, it removes the lock). The points of the filter and the envelopes can be dragged. In the roll: a click
+draws a note, and dragging before letting go stretches it; dragging a note moves it (with `⌥`, copies it), dragging its end changes its length and,
+up to the next one, ties them with a slide; a double click deletes it; `⌘`-click auditions the pitch.
+
+- **Oscillators**: two, from saw to square with no jumps (`wave 1`, `wave 2`). `freq 2` shifts the second by up to two octaves, in semitones, and `beat`
+  detunes it by up to half a semitone. `hard sync` restarts it with the first; `note sync` makes both start together on each note. The **sub** is a
+  sine or a square, one or two octaves below the first. `octave` shifts everything.
+- **Glide**: `lcr` always goes at the same speed, `lct` always takes the same time and `exp` starts fast and arrives slowly. With `legato`, only between tied notes.
+- **Bend**: how many semitones the keyboard's wheel goes down (`▾`) and up (`▴`).
+- **Mix**: the two oscillators, the sub, noise and `ext`, what comes in from outside. Connect it with `input` or in the patch bay (`AUDIO IN`): another machine,
+  or a pair of the interface, in mono. It goes through the filter and the volume envelope: you hear it while a note sounds.
+- **Filter**: low-pass, 24 or 12 dB per octave, which whistles on its own with `reso` all the way up. `env` is how much its envelope moves it (negative
+  closes it), `key` how much it follows the note, `vel` how much it depends on velocity, and `drive` saturates before it.
+- **Envelopes**: `legato` does not restart them between tied notes, `each` triggers them on every note from where they are, and `reset`, from zero.
+- **LFO**: triangle, square, saw, ramp, random (`s&h`) or the filter envelope (`env`), to pitch and filter. `bpm` ties it to the tempo; `vco 2 only` leaves the pitch of the
+  first alone; `key trig` restarts it on every note. Without that it keeps running in silence too.
+- **Output**: volume, how much it depends on velocity, saturation, and the **priority**: with several keys down, whether the lowest, the highest or the last one sounds.
+- **Patterns**: 128 (A01–H16), each with its own sound and its thumbnail's knobs. Up to 64 steps, with speed, swing and `change`, which says when the requested pattern comes in.
+  `⌘C` and `⌘V` in PATTERNS copy them, also from one teletaur to another.
+- **Each step**: note, velocity, length, microtiming, condition (another click inverts it), probability and retrig. The **accent** is louder and opens the filter further; the
+  pattern's `accent` says how much. The **slide** holds the note until the next one and moves to it with the glide.
+- **Recording**: what you play is written with its velocity and length; what you play legato, with a slide. `quantize` takes it to the step.
+- **Presets**: 28 from the factory. Your own are saved in `~/.telesintesis/teletaur.presets` and are there in every project.
+- **On the thumbnail**: the sixteen keys are the steps, or whatever PRESET, KEYS, PTN and BANK choose. On the keyboard they are `a`…`k` and `z`…`,`. The cutoff has its own knob; the other eight
+  (`a`…`h`) move whatever you assign to them, with a double click in the window, and belong to each pattern.
+
+Projects made with the previous teletaur open and sound the same: its sound goes to each of its patterns.
 
 **The project's machines.** A new project starts with just one, an empty teletrack. `+ ADD MACHINE` (the small button
 in the bottom right corner of the canvas; click, or `Enter` on it) opens a list of types —teletrack, teledrumz, telefemme, teletaur— and the one you choose is added and comes in through the first mixer

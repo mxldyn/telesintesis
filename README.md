@@ -34,7 +34,7 @@ well: a big screen, undo for nearly everything, your plugins, and projects that 
 | **televst** | any VST 2 or VST 3 instrument, as one more machine | available on macOS |
 | **teledrumz** | drum machine with 16 pads, synthesis and samples, inspired by the Analog Rytm | available |
 | **telefemme** | four-operator FM synthesiser with 16 tracks, inspired by the Digitone II | available |
-| **teletaur** | monophonic bass synthesiser | in the code, not in the menu yet |
+| **teletaur** | monophonic bass synthesiser with its own sequencer, inspired by the Minitaur | available |
 
 Around the machines there are:
 
@@ -224,7 +224,7 @@ The whole standard, for Rust or any language that compiles to `wasm32`, is in [d
 
 ### Write a machine
 
-Read `machines/teletaur` first: it is a complete machine and a small one. The usual layout is:
+Read `machines/teletaur` first: it is a complete machine, and the smallest one. The usual layout is:
 
 | File | What it does |
 |---|---|

@@ -1,0 +1,111 @@
+[composer]
+machines = ["teletaur"]
+tempo = 120.0
+
+[teletaur]
+format = 2
+
+[[teletaur.patterns]]
+length = 32
+pattern = 1
+sound = "acid bass"
+swing = 54
+
+[teletaur.patterns.params]
+fdec = 44
+fenv = 110
+frel = 38
+fsus = 12
+fvel = 40
+glid = 38
+ktrk = 127
+reso = 70
+sub = 64
+subw = 0
+vco1 = 100
+vco2 = 80
+vvel = 40
+wav2 = 44
+
+[[teletaur.patterns.steps]]
+note = [36, 100, 12, 0]
+step = 1
+
+[[teletaur.patterns.steps]]
+note = [36, 84, 6, 0]
+step = 4
+
+[[teletaur.patterns.steps]]
+accent = true
+note = [48, 112, 16, 0]
+slide = true
+step = 5
+
+[teletaur.patterns.steps.locks]
+fdec = 60
+freq = 64
+
+[[teletaur.patterns.steps]]
+note = [46, 96, 6, 0]
+step = 7
+
+[[teletaur.patterns.steps]]
+note = [36, 100, 12, 0]
+step = 9
+
+[[teletaur.patterns.steps]]
+note = [39, 92, 16, 0]
+slide = true
+step = 11
+
+[[teletaur.patterns.steps]]
+note = [41, 100, 16, 0]
+slide = true
+step = 13
+
+[[teletaur.patterns.steps]]
+accent = true
+note = [43, 118, 6, 0]
+step = 15
+
+[teletaur.patterns.steps.locks]
+cond = 30
+
+[[teletaur.patterns.steps]]
+note = [36, 100, 12, 0]
+step = 17
+
+[[teletaur.patterns.steps]]
+note = [36, 84, 6, 0]
+step = 20
+
+[[teletaur.patterns.steps]]
+accent = true
+note = [48, 112, 16, 0]
+slide = true
+step = 21
+
+[[teletaur.patterns.steps]]
+note = [46, 96, 6, 0]
+step = 23
+
+[[teletaur.patterns.steps]]
+note = [34, 104, 18, 0]
+step = 25
+
+[teletaur.patterns.steps.locks]
+reso = 96
+
+[[teletaur.patterns.steps]]
+note = [34, 80, 6, 0]
+step = 28
+
+[[teletaur.patterns.steps]]
+note = [41, 100, 16, 0]
+slide = true
+step = 29
+
+[[teletaur.patterns.steps]]
+note = [39, 96, 12, 0]
+step = 31
+

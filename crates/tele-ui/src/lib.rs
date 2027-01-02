@@ -339,6 +339,19 @@ pub trait MachineUi {
     fn audio_ins_of(&self) -> String {
         String::new()
     }
+    /// La máquina muestra y elige en su ventana qué le entra por
+    /// [`audio_ins`](Self::audio_ins): el host le pasa en cada cuadro lo que
+    /// se puede conectar y atiende lo que pida.
+    fn wants_audio_sources(&self) -> bool {
+        false
+    }
+    /// Lo que se puede conectar (otras máquinas y pares de la interfaz) y si
+    /// está conectado.
+    fn audio_sources(&mut self, _sources: Vec<(String, bool)>) {}
+    /// Lo que eligió de esa lista; vacío = desconectar.
+    fn audio_request(&mut self) -> Option<String> {
+        None
+    }
     /// Una foto barata del estado que se deshace (compartiendo lo que no
     /// cambió), para la historia de deshacer del host. `None` = esta máquina
     /// no se deshace.

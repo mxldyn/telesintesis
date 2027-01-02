@@ -13,7 +13,7 @@ cargo run --release -p telecomposer --example blocks -- project.teleproj 80 128 
 cargo run --release -p teledrumz --example bench           # teledrumz CPU, a factory kit (1.0%; with everything on, 5.2%)
 cargo run --release -p tele-engine --example bench          # mixer CPU, 16 channels with effects (0.8%)
 cargo run --release -p telefemme --example bench           # telefemme CPU, 16 voices (1.6%; with everything on, 4.1%)
-cargo run --release -p teletaur --example bench            # teletaur CPU (0.12%)
+cargo run --release -p teletaur --example bench            # teletaur CPU (0.15%)
 ```
 
 If the meter in the top bar moves but nothing is heard, check the audio interface:

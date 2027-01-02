@@ -15,8 +15,8 @@ use tele_ui::MachineUi;
 pub(crate) const KINDS: [&str; 5] = ["teletrack", "vst", "teledrumz", "telefemme", "teletaur"];
 
 /// Las que todavía no se pueden agregar: en el menú van apagadas, con
-/// «(soon)». Las de un proyecto que ya las tiene se siguen abriendo.
-pub(crate) const SOON: [&str; 1] = ["teletaur"];
+/// «(soon)». Las de un proyecto que ya las tiene se siguen abriendo. Hoy, ninguna.
+pub(crate) const SOON: [&str; 0] = [];
 
 /// Cómo se llaman los lugares vacíos en las listas de nodos: no se ofrecen en
 /// ningún menú.

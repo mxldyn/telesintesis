@@ -80,6 +80,8 @@ It's the same as choosing the inputs with the track's `I INPUT` button: what you
 - Two teletracks cannot listen to each other: they would feed back.
 - A cable brings both sides of the pair, in stereo. For just one, in mono, use the button.
 
+A [teletaur](/docs/teletaur) has its own `AUDIO IN` too, with a single input: whatever you plug in there goes through its filter.
+
 ## MIDI: IN, OUT and THRU
 
 Each machine has three MIDI jacks:

@@ -43,4 +43,5 @@ sh tools/shots-composer.sh
 sh tools/shots-teletrack.sh
 sh tools/shots-telefemme.sh
 sh tools/shots-teledrumz.sh
+sh tools/shots-teletaur.sh
 sh tools/shots-conectar.sh

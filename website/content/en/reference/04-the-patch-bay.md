@@ -19,6 +19,7 @@ five-pin ones are MIDI.
 - **teletrack** has one output per audio track (`T1`…`T8`) besides `MAIN`. A track plugged into a
   channel **stops sounding through `MAIN`**: it comes out only through its channel, with its track volume, pan and effects, so
   that it is not heard twice. When unplugged it returns to `MAIN`.
+- **teletaur's input** (`AUDIO IN`, `IN`): what goes through its filter, from the interface or from another machine. `ext`, in its mix, sets how much comes in.
 - **teletrack's inputs** (`AUDIO IN`, `T1`…`T8`, above the outputs): what is mixed into each audio track. They take inputs of
   the interface, or the output of another machine: a telefemme plugged into `T3` goes through track 3, with its effects, and `INP` sets how
   much comes in. It also keeps sounding through its mixer channel, if it has one: to hear it only through the track, pull that cable. A

@@ -513,6 +513,7 @@ impl tele_gfx::Screen for WindowScreen {
         }
         self.app.push_buses();
         self.app.midi_sources_tick();
+        self.app.audio_sources_tick();
         if self.app.loading.is_none() {
             self.app.patch_follow_interfaces();
         }

@@ -21,7 +21,7 @@ Hoy telesintesis se desarrolla y se publica sólo para macOS en Apple Silicon. L
 
 ### Máquinas
 
-Hay una que ya está en el código pero todavía no en el menú, porque no está terminada: **teletaur** (sintetizador de bajos). Podés ayudar a terminarla o proponer otra. El README explica [cómo escribir una máquina](https://github.com/mxldyn/telesintesis#write-a-machine) (en inglés).
+¿Te falta una? Proponela, o escribila. La más chica es **teletaur** (sintetizador de bajos), y sirve de modelo. El README explica [cómo escribir una máquina](https://github.com/mxldyn/telesintesis#write-a-machine) (en inglés).
 
 ### Efectos
 

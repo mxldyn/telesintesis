@@ -80,6 +80,8 @@ También puede entrar **otra máquina**: llevá el `OUT` de una telefemme a `T3`
 - Dos teletracks no pueden escucharse entre sí: se realimentarían.
 - Un cable trae los dos lados del par, en estéreo. Para uno solo, en mono, está el botón.
 
+Una [teletaur](/es/docs/teletaur) también tiene su `AUDIO IN`, con una sola entrada: lo que enchufes ahí pasa por su filtro.
+
 ## MIDI: IN, OUT y THRU
 
 Cada máquina tiene tres jacks MIDI:

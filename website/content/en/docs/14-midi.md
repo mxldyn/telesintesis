@@ -37,7 +37,7 @@ Everything about cables is in [The patch bay](/docs/patch-bay).
 - **MIDI tracks (M1 to M8)** send, on their channel (`CHAN`), chords of up to 4 notes, with velocity, length, arpeggiator, two CCs and bank/program.
 - **THRU**: a MIDI track with an input channel chosen forwards live, on its `CHAN`, the notes, controllers and pitch bend it receives. It lets you play an external synth from your keyboard without recording anything, even with the transport stopped.
 
-With a generic controller, **CC 1** is the crossfader and **CC 70 to 77** are the first eight parameters of the current page (on a telefemme, the eight knobs of its thumbnail). If you own an APC40 mkII, see [its page](/docs/apc40).
+With a generic controller, **CC 1** is the crossfader and **CC 70 to 77** are the first eight parameters of the current page (on a telefemme, a teledrumz or a teletaur, the eight knobs of its thumbnail). If you own an APC40 mkII, see [its page](/docs/apc40).
 
 ## Each machine's clock
 

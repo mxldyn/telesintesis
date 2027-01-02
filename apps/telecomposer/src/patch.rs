@@ -548,7 +548,7 @@ impl App {
             let mut groups = vec![(x0 + 4, if ins[i] > 0 { low } else { 6 }, "AUDIO OUT".to_string()), (midi_x + 4, 6, "MIDI".to_string())];
             // Arriba de la salida de cada pista, su entrada.
             for k in 1..=ins[i] {
-                spots.push(Spot { jack: Jack::TrackIn(m.id.clone(), k), x: x0 + pitch / 2 + (k as i32 - 1) * pitch, y: cy, label: format!("T{k}"), over: String::new() });
+                spots.push(Spot { jack: Jack::TrackIn(m.id.clone(), k), x: x0 + pitch / 2 + (k as i32 - 1) * pitch, y: cy, label: if ins[i] > 1 { format!("T{k}") } else { "IN".into() }, over: String::new() });
             }
             if ins[i] > 0 {
                 groups.push((x0 + 4, 6, format!("AUDIO IN · {}", self.machines[i].audio_ins_of())));
@@ -602,6 +602,43 @@ impl App {
         }
     }
 
+    /// De dónde viene lo que entra por esas dos entradas de una pista: otra
+    /// máquina, o los pares de la interfaz.
+    fn feeding(&self, ins: (u8, u8)) -> Vec<String> {
+        match bus_of(ins) {
+            Some(bus) => self.setup.buses.get(bus).filter(|n| self.instances.iter().any(|i| i.id == **n)).cloned().into_iter().collect(),
+            None => pairs_of(ins).into_iter().map(|k| format!("in {k}")).collect(),
+        }
+    }
+
+    /// En cada cuadro: a las máquinas que eligen en su ventana qué les entra
+    /// (teletaur) se les dice qué hay, y se tiende el cable que pidan.
+    pub(crate) fn audio_sources_tick(&mut self) {
+        for i in 0..self.machines.len() {
+            if !self.machines[i].wants_audio_sources() {
+                continue;
+            }
+            let id = self.instances[i].id.clone();
+            let inp = Jack::TrackIn(id.clone(), 1);
+            if let Some(name) = self.machines[i].audio_request() {
+                if name.is_empty() {
+                    for from in self.machines[i].audio_ins().first().map_or(Vec::new(), |&ins| self.feeding(ins)) {
+                        self.patch_disconnect(&Jack::AudioOut(from), &inp);
+                    }
+                    self.prune_colors();
+                } else {
+                    let color = self.fresh_color();
+                    self.patch_connect(&Jack::AudioOut(name), &inp, color);
+                }
+            }
+            let now = self.machines[i].audio_ins().first().map_or(Vec::new(), |&ins| self.feeding(ins));
+            let machines = self.instances.iter().filter(|m| m.id != id).map(|m| m.id.clone());
+            let inputs = (1..=self.engine.in_channels.div_ceil(2)).map(|k| format!("in {k}"));
+            let sources = machines.chain(inputs).map(|n| (n.clone(), now.contains(&n))).collect();
+            self.machines[i].audio_sources(sources);
+        }
+    }
+
     /// Los cables que hay tendidos: de qué salida a qué entrada.
     fn patch_cables(&self) -> Vec<(Jack, Jack)> {
         let audio = self.setup.channels.iter().enumerate().filter(|(_, c)| !c.input.is_empty()).map(|(ch, c)| (Jack::AudioOut(c.input.clone()), Jack::AudioIn(ch)));
@@ -610,11 +647,7 @@ impl App {
         // la otra máquina.
         let tracks = self.instances.iter().zip(&self.machines).flat_map(|(i, m)| {
             m.audio_ins().into_iter().enumerate().flat_map(move |(t, ins)| {
-                let from = match bus_of(ins) {
-                    Some(bus) => self.setup.buses.get(bus).filter(|n| self.instances.iter().any(|i| i.id == **n)).cloned().into_iter().collect(),
-                    None => pairs_of(ins).into_iter().map(|k| format!("in {k}")).collect::<Vec<_>>(),
-                };
-                from.into_iter().map(move |n| (Jack::AudioOut(n), Jack::TrackIn(i.id.clone(), t + 1)))
+                self.feeding(ins).into_iter().map(move |n| (Jack::AudioOut(n), Jack::TrackIn(i.id.clone(), t + 1)))
             })
         });
         // Lo que sale del mixer: el principal, siempre, y los canales que

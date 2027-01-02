@@ -44,7 +44,7 @@ telesintesis quiere quedarse con lo mejor de los dos mundos:
 | **máquina VST** | cualquier instrumento VST, como una máquina más | disponible |
 | **teledrumz** | caja de ritmos de 16 pads, con síntesis y samples | disponible |
 | **telefemme** | sintetizador FM de cuatro operadores con 16 pistas | disponible |
-| **teletaur** | sintetizador monofónico de bajos | en camino |
+| **teletaur** | sintetizador monofónico de bajos, con su secuenciador | disponible |
 
 ## Estado
 

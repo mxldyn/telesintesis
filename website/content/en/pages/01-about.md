@@ -44,7 +44,7 @@ telesintesis wants to keep the best of both worlds:
 | **VST machine** | any VST instrument, as one more machine | available |
 | **teledrumz** | drum machine with 16 pads, synthesis and samples | available |
 | **telefemme** | four-operator FM synthesiser with 16 tracks | available |
-| **teletaur** | monophonic bass synthesiser | on the way |
+| **teletaur** | monophonic bass synthesiser, with its own sequencer | available |
 
 ## Status
 

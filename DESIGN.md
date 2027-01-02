@@ -10,7 +10,7 @@ y rutea MIDI entre ellas.
 | **teletrack** | Sampler/secuenciador de 8 pistas de audio + 8 MIDI (inspiración: Octatrack) | MVP |
 | **teledrumz** | Caja de ritmos de 16 pads, con síntesis y samples (inspiración: Analog Rytm) | MVP |
 | **telefemme** | Sintetizador FM de 4 operadores, 16 pistas / 16 voces (inspiración: Digitone II) | primera versión |
-| **teletaur** | Sintetizador analógico monofónico de bajos (inspiración: Moog Minitaur) | primera versión |
+| **teletaur** | Sintetizador analógico monofónico de bajos (inspiración: Moog Minitaur) | MVP |
 
 ## 1. Decisiones de base
 
@@ -162,6 +162,7 @@ Dependencias: `cpal`, `midir`, `ratatui` + `crossterm`, `rtrb`, `triple_buffer`,
 | **P1** | Guardar proyecto desde la ventana (botón SAVE / Ctrl-S): ruta editable (un `.toml` o una carpeta) y copia opcional de los samples externos a `samples/` junto al proyecto, con sus acompañantes (`MachineUi::collect_samples`). | ✅ |
 | **T6…** | teletrack, lo que sigue: grabar, LFO, arpegiador y escalas, AIFF. | — |
 | **B1** | teletaur: 2 osciladores + sub, filtro escalera, envolventes, LFO, glide; secuenciador con acento y slide; MIDI canal 12 mono. | ✅ |
+| **B2** | teletaur, de nuevo: 128 patterns con su sonido, hasta 64 pasos con condiciones, retrig y microtiming; hard sync, ruido, filtro de 12 dB, tres glides, prioridad de notas, entrada externa por la patchera; ventana con STEP y ROLL, presets y grabación. | ✅ |
 | Después | Ver "Pendientes". | |
 
 ### Decisiones tomadas en la implementación
@@ -192,8 +193,7 @@ Dependencias: `cpal`, `midir`, `ratatui` + `crossterm`, `rtrb`, `triple_buffer`,
   + girar parámetro); ratón; redibujado parcial de la ventana (hoy se copia entera cuando
   algo cambia); probar en Windows y Linux.
 - teletaur: sobremuestreo del filtro (hoy sin oversampling; la saturación puede generar
-  algo de aliasing en agudos), entrada de audio externa al filtro, sync entre osciladores,
-  ruido, modo "un disparo" de envolventes.
+  algo de aliasing en agudos), modo "un disparo" de envolventes.
 - teledrumz: slots de efectos teleplug, song, cadena de patterns, salidas separadas.
 - teleplug: parámetros más allá de los 6 de la página, presets, plugins
   instrumento (generan audio desde MIDI), cadena de más de dos slots, mostrar

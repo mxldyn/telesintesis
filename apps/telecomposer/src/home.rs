@@ -48,7 +48,7 @@ pub(crate) fn kind(name: &str) -> (i32, i32, u32, &'static str) {
         "vst" => (televst::TILE_SIZE.0, televst::TILE_SIZE.1, hue::indigo(), "desc.vst"),
         "teledrumz" => (teledrumz::TILE_SIZE.0, teledrumz::TILE_SIZE.1, hue::leaf(), "desc.teledrumz"),
         "telefemme" => (telefemme::TILE_SIZE.0, telefemme::TILE_SIZE.1, hue::pink(), "desc.telefemme"),
-        "teletaur" => (w, h, hue::coral(), "desc.teletaur"),
+        "teletaur" => (teletaur::TILE_SIZE.0, teletaur::TILE_SIZE.1, hue::coral(), "desc.teletaur"),
         _ => (w, h, col::fg(), "desc.external"),
     }
 }
