@@ -1,0 +1,105 @@
+[[kit]]
+track = 1
+model = "kick"
+params = { tune = 52, decay = 74, drive = 40 }
+[[kit]]
+track = 6
+model = "tom"
+params = { pan = 30, punch = 90, vol = 88 }
+[[kit]]
+track = 8
+model = "metal"
+params = { tune = 70 }
+[[patterns]]
+pattern = 1
+length = 16
+[[patterns.trigs]]
+track = 1
+step = 1
+[[patterns.trigs]]
+track = 1
+step = 5
+[[patterns.trigs]]
+track = 1
+step = 7
+accent = true
+[[patterns.trigs]]
+track = 1
+step = 9
+locks = { tune = 90, decay = 30, pan = 90 }
+[[patterns.trigs]]
+track = 1
+step = 13
+[[patterns.trigs]]
+track = 2
+step = 5
+accent = true
+[[patterns.trigs]]
+track = 2
+step = 13
+[[patterns.trigs]]
+track = 2
+step = 16
+[[patterns.trigs]]
+track = 3
+step = 13
+accent = true
+[[patterns.trigs]]
+track = 4
+step = 1
+[[patterns.trigs]]
+track = 4
+step = 3
+[[patterns.trigs]]
+track = 4
+step = 4
+[[patterns.trigs]]
+track = 4
+step = 5
+[[patterns.trigs]]
+track = 4
+step = 7
+[[patterns.trigs]]
+track = 4
+step = 9
+[[patterns.trigs]]
+track = 4
+step = 11
+accent = true
+[[patterns.trigs]]
+track = 4
+step = 13
+[[patterns.trigs]]
+track = 4
+step = 15
+[[patterns.trigs]]
+track = 4
+step = 16
+[[patterns.trigs]]
+track = 5
+step = 3
+[[patterns.trigs]]
+track = 5
+step = 7
+locks = { vol = 50, drive = 90 }
+[[patterns.trigs]]
+track = 5
+step = 13
+[[patterns.trigs]]
+track = 6
+step = 6
+[[patterns.trigs]]
+track = 6
+step = 15
+[[patterns.trigs]]
+track = 7
+step = 8
+[[patterns.trigs]]
+track = 7
+step = 16
+[[patterns.trigs]]
+track = 8
+step = 4
+[[patterns.trigs]]
+track = 8
+step = 11

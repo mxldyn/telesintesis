@@ -32,7 +32,7 @@ well: a big screen, undo for nearly everything, your plugins, and projects that 
 | **telecomposer** | the host: machine canvas, transport, 16-channel mixer, patch bay | available |
 | **teletrack** | sampler and sequencer with 8 audio and 8 MIDI tracks, inspired by the Octatrack | available |
 | **televst** | any VST 2 or VST 3 instrument, as one more machine | available on macOS |
-| **teledrumz** | synthesised drum machine | in the code, not in the menu yet |
+| **teledrumz** | drum machine with 16 pads, synthesis and samples, inspired by the Analog Rytm | available |
 | **telefemme** | four-operator FM synthesiser with 16 tracks, inspired by the Digitone II | available |
 | **teletaur** | monophonic bass synthesiser | in the code, not in the menu yet |
 

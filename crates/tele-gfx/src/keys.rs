@@ -99,6 +99,42 @@ pub(crate) fn caps_lock_on() -> Option<bool> {
     None
 }
 
+/// Dónde está el ratón en la pantalla, en puntos desde arriba a la izquierda.
+#[cfg(target_os = "macos")]
+pub(crate) fn pointer_on_screen() -> Option<(f64, f64)> {
+    use std::ffi::c_void;
+    #[repr(C)]
+    struct Point {
+        x: f64,
+        y: f64,
+    }
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventCreate(source: *const c_void) -> *const c_void;
+        fn CGEventGetLocation(event: *const c_void) -> Point;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFRelease(object: *const c_void);
+    }
+    // SAFETY: un evento recién creado sin origen lleva la posición de ahora;
+    // es nuestro, y se suelta una sola vez después de leerlo.
+    unsafe {
+        let event = CGEventCreate(std::ptr::null());
+        if event.is_null() {
+            return None;
+        }
+        let p = CGEventGetLocation(event);
+        CFRelease(event);
+        Some((p.x, p.y))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn pointer_on_screen() -> Option<(f64, f64)> {
+    None
+}
+
 /// Lo que se avisa cuando cambia Bloq Mayús: la tecla apretada al prenderlo
 /// y soltada al apagarlo.
 pub(crate) fn caps_lock_event(on: bool) -> KeyEvent {

@@ -115,3 +115,141 @@ pub fn quantize(note: i32, key: u8, scale: u8) -> i32 {
     let degree = (note - (key as i32 - 1)).rem_euclid(12) as usize;
     note + SCALES[(scale as usize).min(SCALES.len() - 1)].1[degree] as i32
 }
+
+// ---------- pasos, largos y repeticiones ----------
+
+/// RETRIG: notas por redonda.
+pub const RETRIG_RATES: [u16; 16] = [1, 2, 3, 4, 5, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80];
+
+/// Condiciones: las del crate compartido (hasta 64) y dos más, que suene sólo
+/// en la última vuelta antes de cambiar de pattern, y lo contrario.
+pub const COND_FILL: u8 = 1;
+pub const COND_NOT_FILL: u8 = 2;
+pub const COND_LAST: u8 = 65;
+pub const COND_NOT_LAST: u8 = 66;
+/// La última, contando esas dos.
+pub const COND_TOP: u8 = COND_NOT_LAST;
+
+pub fn cond_label(code: u8) -> String {
+    match code {
+        COND_LAST => "LST".into(),
+        COND_NOT_LAST => "!LST".into(),
+        _ => cond_name(code),
+    }
+}
+
+/// El largo que no termina hasta la nota siguiente de la pista.
+pub const LEN_INF: u8 = 105;
+
+/// Cuántos pasos dura el largo `v`: fino al principio y grueso al final, de
+/// un octavo de paso a 128. `None` = sin fin.
+pub fn len_steps(v: u8) -> Option<f32> {
+    let v = v.max(1);
+    let f = |from: f32, at: u8, per: f32| Some(from + (v - at) as f32 * per);
+    match v {
+        ..=16 => Some(v as f32 / 8.0),
+        17..=40 => f(2.0, 16, 0.25),
+        41..=56 => f(8.0, 40, 0.5),
+        57..=72 => f(16.0, 56, 1.0),
+        73..=88 => f(32.0, 72, 2.0),
+        89..=104 => f(64.0, 88, 4.0),
+        _ => None,
+    }
+}
+
+/// El largo que más se parece a `steps` pasos.
+pub fn len_from_steps(steps: f32) -> u8 {
+    let far = |v: &u8| (len_steps(*v).unwrap_or(f32::MAX) - steps).abs();
+    (1..LEN_INF).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(8)
+}
+
+pub fn note_name(n: u8) -> String {
+    const NAMES: [&str; 12] = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
+    format!("{}{}", NAMES[n as usize % 12], n as i32 / 12 - 1)
+}
+
+/// Un nombre corto, sin memoria propia (viaja al hilo de audio).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Name([u8; 16]);
+
+impl Name {
+    pub fn new(s: &str) -> Self {
+        let mut out = [0; 16];
+        let mut n = 0;
+        for c in s.chars().filter(|c| !c.is_control()) {
+            if n + c.len_utf8() > out.len() {
+                break;
+            }
+            c.encode_utf8(&mut out[n..]);
+            n += c.len_utf8();
+        }
+        Self(out)
+    }
+
+    pub fn as_str(&self) -> &str {
+        let n = self.0.iter().position(|&b| b == 0).unwrap_or(self.0.len());
+        std::str::from_utf8(&self.0[..n]).unwrap_or("")
+    }
+}
+
+/// Cuándo se pasa al pattern en cola: al final, o cada tantos pasos.
+pub const CHANGES: [u16; 6] = [0, 4, 8, 16, 32, 64];
+
+/// Lo que dura en negras un paso a la velocidad `speed`.
+pub fn step_beats(speed: u8) -> f64 {
+    SPEEDS[(speed as usize).min(SPEEDS.len() - 1)].1 as f64 / TICKS_PER_BEAT
+}
+
+/// Cómo cuenta una pista: cuánto dura un paso, su largo y, si todas vuelven a
+/// empezar juntas, cada cuánto.
+#[derive(Clone, Copy)]
+pub struct Clock {
+    pub step: f64,
+    pub len: usize,
+    /// Negras de una vuelta entera y pasos que entran en ella.
+    pub period: Option<(f64, i64)>,
+}
+
+impl Clock {
+    /// Una pista de `len` pasos de `step` negras. `master`: las negras de la
+    /// vuelta con la que todas vuelven a empezar, si las hay.
+    pub fn new(len: usize, step: f64, master: Option<f64>) -> Self {
+        let period = master.map(|beats| (beats, ((beats / step - 1e-6).ceil() as i64).max(1)));
+        Self { step, len: len.max(1), period }
+    }
+
+    /// Cuándo empieza el paso `k`, en negras desde el arranque.
+    pub fn time(&self, k: i64) -> f64 {
+        match self.period {
+            Some((beats, steps)) => k.div_euclid(steps) as f64 * beats + k.rem_euclid(steps) as f64 * self.step,
+            None => k as f64 * self.step,
+        }
+    }
+
+    /// Por qué paso va a las `beat` negras, con su fracción.
+    pub fn at(&self, beat: f64) -> (i64, f64) {
+        let (base, rest) = match self.period {
+            Some((beats, steps)) => {
+                let lap = (beat / beats + 1e-9).floor();
+                (lap as i64 * steps, beat - lap * beats)
+            }
+            None => (0, beat),
+        };
+        let x = rest / self.step;
+        let k = (x + 1e-7).floor();
+        (base + k as i64, (x - k).max(0.0))
+    }
+
+    /// El paso del pattern y la vuelta de la pista.
+    pub fn step_of(&self, k: i64) -> (usize, u32) {
+        let len = self.len as i64;
+        match self.period {
+            Some((_, steps)) => {
+                let (lap, at) = (k.div_euclid(steps), k.rem_euclid(steps));
+                ((at % len) as usize, (lap * ((steps + len - 1) / len) + at / len) as u32)
+            }
+            None => (k.rem_euclid(len) as usize, k.div_euclid(len) as u32),
+        }
+    }
+}
+

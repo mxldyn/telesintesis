@@ -1,0 +1,491 @@
+[composer]
+machines = ["teledrumz"]
+tempo = 120.0
+
+[teledrumz]
+format = 2
+
+[[teledrumz.kits]]
+kit = 1
+name = "studio"
+sides = [1, 3]
+
+[[teledrumz.kits.scenes]]
+name = "dry"
+scene = 1
+
+[[teledrumz.kits.scenes.pads]]
+pad = 2
+
+[teledrumz.kits.scenes.pads.locks]
+sndr = 0
+
+[[teledrumz.kits.scenes.pads]]
+pad = 4
+
+[teledrumz.kits.scenes.pads.locks]
+sndr = 0
+
+[[teledrumz.kits.scenes]]
+name = "space"
+scene = 3
+
+[[teledrumz.kits.scenes.pads]]
+pad = 1
+
+[teledrumz.kits.scenes.pads.locks]
+s1 = 52
+
+[[teledrumz.kits.scenes.pads]]
+pad = 4
+
+[teledrumz.kits.scenes.pads.locks]
+sndr = 96
+
+[[teledrumz.kits.scenes.pads]]
+pad = 6
+
+[teledrumz.kits.scenes.pads.locks]
+sndd = 64
+
+[[teledrumz.kits.scenes.pads]]
+pad = 9
+
+[teledrumz.kits.scenes.pads.locks]
+s2 = 70
+
+[[teledrumz.kits.scenes]]
+name = "no kick"
+scene = 4
+
+[[teledrumz.kits.scenes.pads]]
+pad = 1
+
+[teledrumz.kits.scenes.pads.locks]
+vol = 0
+
+[[teledrumz.patterns]]
+length = 32
+pattern = 1
+swing = 54
+
+[[teledrumz.patterns.tracks]]
+pad = 1
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 1
+
+[[teledrumz.patterns.tracks.trigs]]
+accent = true
+step = 5
+
+[teledrumz.patterns.tracks.trigs.locks]
+s2 = 84
+sndr = 40
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 9
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 13
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 17
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 21
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 25
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 28
+
+[teledrumz.patterns.tracks.trigs.locks]
+cond = 30
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 29
+
+[[teledrumz.patterns.tracks]]
+pad = 2
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 5
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 13
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 21
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 29
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 31
+
+[[teledrumz.patterns.tracks]]
+pad = 3
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 11
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 24
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks]]
+pad = 4
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 13
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 29
+
+[[teledrumz.patterns.tracks]]
+pad = 6
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 16
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 31
+
+[[teledrumz.patterns.tracks]]
+pad = 7
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 15
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 30
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks]]
+pad = 8
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 14
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 29
+
+[[teledrumz.patterns.tracks]]
+pad = 9
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 1
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 3
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 5
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 7
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 9
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 11
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 13
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 15
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 17
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 19
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 21
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 23
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 25
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 27
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 29
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 30
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 31
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 32
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks]]
+pad = 10
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 3
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 7
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 11
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 15
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 19
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 23
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 27
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 31
+
+[[teledrumz.patterns.tracks]]
+pad = 11
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 1
+
+[[teledrumz.patterns.tracks]]
+pad = 12
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 4
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 7
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 12
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 19
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 22
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 27
+
+[[teledrumz.patterns.tracks]]
+pad = 13
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 1
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 2
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 3
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 4
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 5
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 6
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 7
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 8
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 9
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 10
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 11
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 12
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 13
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 14
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 15
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 16
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 17
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 18
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 19
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 20
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 21
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 22
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 23
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 24
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 25
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 26
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 27
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 28
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 29
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 30
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 31
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 32
+
+[teledrumz.patterns.tracks.trigs.locks]
+vel = 70
+
+[[teledrumz.patterns.tracks]]
+pad = 14
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 7
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 17
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 23
+
+[[teledrumz.patterns.tracks]]
+pad = 15
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 1
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 7
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 11
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 17
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 23
+
+[[teledrumz.patterns.tracks.trigs]]
+step = 27
+

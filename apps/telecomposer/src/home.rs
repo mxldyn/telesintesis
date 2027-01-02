@@ -36,7 +36,7 @@ impl Led {
 pub(crate) const MASTER: usize = tele_engine::mixer::MASTER;
 
 /// Tamaño de la miniatura de casi toda máquina: seis entran (tres por dos)
-/// en la ventana de 1200×800. Las de teletrack y telefemme son más grandes.
+/// en la ventana de 1200×800. Las de teletrack, teledrumz y telefemme son más grandes.
 pub(crate) const TILE: (i32, i32) = (376, 200);
 
 /// Tamaño, color y descripción de cada máquina en el lienzo.
@@ -46,7 +46,7 @@ pub(crate) fn kind(name: &str) -> (i32, i32, u32, &'static str) {
     match crate::fleet::kind_of(name) {
         "teletrack" => (teletrack::TILE_SIZE.0, teletrack::TILE_SIZE.1, hue::main(), "desc.teletrack"),
         "vst" => (televst::TILE_SIZE.0, televst::TILE_SIZE.1, hue::indigo(), "desc.vst"),
-        "teledrumz" => (w, h, hue::leaf(), "desc.teledrumz"),
+        "teledrumz" => (teledrumz::TILE_SIZE.0, teledrumz::TILE_SIZE.1, hue::leaf(), "desc.teledrumz"),
         "telefemme" => (telefemme::TILE_SIZE.0, telefemme::TILE_SIZE.1, hue::pink(), "desc.telefemme"),
         "teletaur" => (w, h, hue::coral(), "desc.teletaur"),
         _ => (w, h, col::fg(), "desc.external"),

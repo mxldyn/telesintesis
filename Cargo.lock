@@ -3549,6 +3549,9 @@ dependencies = [
  "rtrb",
  "serde",
  "tele-core",
+ "tele-dsp",
+ "tele-gfx",
+ "tele-seq",
  "tele-ui",
  "toml",
 ]
@@ -3562,10 +3565,10 @@ dependencies = [
  "rtrb",
  "serde",
  "tele-core",
+ "tele-dsp",
  "tele-gfx",
  "tele-seq",
  "tele-ui",
- "teleplug",
  "toml",
 ]
 

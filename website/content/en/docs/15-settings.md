@@ -119,7 +119,7 @@ Almost every instrument is tuned with A at 440 Hz. On the **project** tab you ca
 
 ![The project tab: the tuning and, below, how each VST instrument follows it.](/img/shots/en/config-proyecto.png)
 
-telefemme and teletaur always follow it. Each VST instrument works out its own tuning, so you choose how it follows:
+telefemme, teletaur and the synthesis in teledrumz always follow it. Each VST instrument works out its own tuning, so you choose how it follows:
 
 | Option | What it does |
 |---|---|
@@ -129,7 +129,7 @@ telefemme and teletaur always follow it. Each VST instrument works out its own t
 
 Try `per note` first. If the plugin's pitch doesn't change, check its window for its pitch bend range, choose `bend` and set that one. Diva and ACE, for example, come with 7 semitones down.
 
-> **Warning:** teletrack's samples, teledrumz and outside gear don't follow it. With another tuning, they'll sound off against the rest.
+> **Warning:** samples and outside gear don't follow it. With another tuning, they'll sound off against the rest.
 
 ## Where things are saved
 

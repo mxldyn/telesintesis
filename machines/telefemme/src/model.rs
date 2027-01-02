@@ -6,7 +6,11 @@
 //! audio nunca ve algo a medio cambiar, y deshacer es volver a un puntero.
 
 use std::sync::Arc;
-pub use tele_seq::{DEFAULT_SPEED, SPEEDS, cond_name, cond_of_ratio, cond_ratio};
+pub use tele_dsp::parts::LFO_MULTS;
+pub use tele_dsp::sends::{ALL_SENDS, DELAY_TIMES, SENDS, Send, delay_steps};
+pub use tele_seq::*;
+
+pub const COND_MAX: u8 = COND_TOP;
 
 pub const TRACKS: usize = 16;
 /// Pasos de una página, páginas de una pista y pasos en total.
@@ -50,13 +54,8 @@ pub const AMP_MODES: [&str; 2] = ["adsr", "ahd"];
 pub const HOLD_NOTE: u8 = 127;
 pub const LFO_WAVES: [&str; 7] = ["tri", "sin", "sqr", "saw", "exp", "rmp", "rnd"];
 pub const LFO_MODES: [&str; 5] = ["free", "trig", "hold", "one", "half"];
-/// MULT: doce factores con el tempo del host y los mismos doce a 120 BPM.
-pub const LFO_MULTS: u8 = 24;
 pub const PLAY_MODES: [&str; 3] = ["poly", "mono", "legato"];
 pub const VEL_CURVES: [&str; 4] = ["off", "lin", "log", "exp"];
-/// RETRIG: notas por redonda.
-pub const RETRIG_RATES: [u16; 16] = [1, 2, 3, 4, 5, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80];
-
 /// En qué página (y en qué parte de la ventana) va cada parámetro.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
@@ -259,47 +258,6 @@ pub const fn lfo(n: usize, field: usize) -> usize {
     Param::Spd1 as usize + n * LFO_FIELDS + field
 }
 
-/// Condiciones: las del crate compartido (hasta 64) y dos más, que suene sólo
-/// en la última vuelta antes de cambiar de pattern, y lo contrario.
-pub const COND_FILL: u8 = 1;
-pub const COND_NOT_FILL: u8 = 2;
-pub const COND_LAST: u8 = 65;
-pub const COND_NOT_LAST: u8 = 66;
-pub const COND_MAX: u8 = COND_NOT_LAST;
-
-pub fn cond_label(code: u8) -> String {
-    match code {
-        COND_LAST => "LST".into(),
-        COND_NOT_LAST => "!LST".into(),
-        _ => cond_name(code),
-    }
-}
-
-/// El largo que no termina hasta la nota siguiente de la pista.
-pub const LEN_INF: u8 = 105;
-
-/// Cuántos pasos dura el largo `v`: fino al principio y grueso al final, de
-/// un octavo de paso a 128. `None` = sin fin.
-pub fn len_steps(v: u8) -> Option<f32> {
-    let v = v.max(1);
-    let f = |from: f32, at: u8, per: f32| Some(from + (v - at) as f32 * per);
-    match v {
-        ..=16 => Some(v as f32 / 8.0),
-        17..=40 => f(2.0, 16, 0.25),
-        41..=56 => f(8.0, 40, 0.5),
-        57..=72 => f(16.0, 56, 1.0),
-        73..=88 => f(32.0, 72, 2.0),
-        89..=104 => f(64.0, 88, 4.0),
-        _ => None,
-    }
-}
-
-/// El largo que más se parece a `steps` pasos.
-pub fn len_from_steps(steps: f32) -> u8 {
-    let far = |v: &u8| (len_steps(*v).unwrap_or(f32::MAX) - steps).abs();
-    (1..LEN_INF).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(8)
-}
-
 pub type Values = [u8; PARAMS];
 pub const EMPTY_LOCKS: Values = [NO_LOCK; PARAMS];
 
@@ -412,11 +370,6 @@ pub fn lfo_dests(n: usize) -> impl Iterator<Item = u8> {
     std::iter::once(0).chain((1..=PARAMS as u8).filter(move |&v| lfo_target(n, v).is_some()))
 }
 
-pub fn note_name(n: u8) -> String {
-    const NAMES: [&str; 12] = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
-    format!("{}{}", NAMES[n as usize % 12], n as i32 / 12 - 1)
-}
-
 // ---------- secuencia ----------
 
 /// Una nota de un paso. `NO_LOCK` en nota, velocity o largo = el valor de la
@@ -514,30 +467,6 @@ impl Trig {
     }
 }
 
-/// Un nombre corto, sin memoria propia (viaja al hilo de audio).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct Name([u8; 16]);
-
-impl Name {
-    pub fn new(s: &str) -> Self {
-        let mut out = [0; 16];
-        let mut n = 0;
-        for c in s.chars().filter(|c| !c.is_control()) {
-            if n + c.len_utf8() > out.len() {
-                break;
-            }
-            c.encode_utf8(&mut out[n..]);
-            n += c.len_utf8();
-        }
-        Self(out)
-    }
-
-    pub fn as_str(&self) -> &str {
-        let n = self.0.iter().position(|&b| b == 0).unwrap_or(self.0.len());
-        std::str::from_utf8(&self.0[..n]).unwrap_or("")
-    }
-}
-
 /// Una pista de un pattern: su sonido y su secuencia.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
@@ -571,58 +500,6 @@ impl Track {
         self.trigs.iter().all(|t| t.kind == TrigKind::Off)
     }
 }
-
-macro_rules! sends {
-    ($($name:ident = $key:literal, $label:literal, $default:expr;)*) => {
-        /// Los efectos de envío y el nivel del pattern.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-        pub enum Send { $($name),* }
-        pub const SENDS: usize = [$($key),*].len();
-        pub const ALL_SENDS: [Send; SENDS] = [$(Send::$name),*];
-        impl Send {
-            pub const fn key(self) -> &'static str { match self { $(Send::$name => $key),* } }
-            pub const fn label(self) -> &'static str { match self { $(Send::$name => $label),* } }
-            pub const fn default_value(self) -> u8 { match self { $(Send::$name => $default),* } }
-        }
-    };
-}
-
-sends! {
-    DelTime = "d_time", "time", 100;
-    DelPing = "d_ping", "ping", 0;
-    DelWidth = "d_wdth", "wdth", 64;
-    DelFdbk = "d_fdbk", "fdbk", 50;
-    DelHp = "d_hp", "hpf", 20;
-    DelLp = "d_lp", "lpf", 100;
-    DelRev = "d_rev", "rev", 0;
-    DelVol = "d_vol", "vol", 100;
-    RevPre = "r_pre", "pre", 16;
-    RevDec = "r_dec", "dec", 70;
-    RevFreq = "r_freq", "freq", 64;
-    RevDamp = "r_damp", "damp", 40;
-    RevHp = "r_hp", "hpf", 20;
-    RevLp = "r_lp", "lpf", 110;
-    RevVol = "r_vol", "vol", 100;
-    ChoDepth = "c_dpth", "dpth", 60;
-    ChoSpd = "c_spd", "spd", 50;
-    ChoHp = "c_hp", "hpf", 0;
-    ChoWidth = "c_wdth", "wdth", 127;
-    ChoDel = "c_del", "del", 0;
-    ChoRev = "c_rev", "rev", 0;
-    ChoVol = "c_vol", "vol", 100;
-    Level = "level", "level", 100;
-}
-
-/// Tiempos del delay, en pasos: de 1/128 a una redonda.
-pub const DELAY_TIMES: [f32; 15] = [0.125, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 0.75, 1.0, 4.0 / 3.0, 1.5, 2.0, 8.0 / 3.0, 3.0, 4.0, 6.0, 8.0];
-
-/// El tiempo del delay del valor `v` (0..127), en pasos.
-pub fn delay_steps(v: u8) -> f32 {
-    DELAY_TIMES[(v as usize * (DELAY_TIMES.len() - 1) + 63) / 127]
-}
-
-/// Cuándo se pasa al pattern en cola: al final, o cada tantos pasos.
-pub const CHANGES: [u16; 6] = [0, 4, 8, 16, 32, 64];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pattern {
@@ -666,11 +543,6 @@ impl Pattern {
         let (len, speed) = if self.per_track { (self.tracks[t].length, self.tracks[t].speed) } else { (self.length, self.speed) };
         ((len as usize).clamp(1, STEPS), speed.min(SPEEDS.len() as u8 - 1))
     }
-}
-
-/// Lo que dura en negras un paso a la velocidad `speed`.
-pub fn step_beats(speed: u8) -> f64 {
-    SPEEDS[(speed as usize).min(SPEEDS.len() - 1)].1 as f64 / tele_seq::TICKS_PER_BEAT
 }
 
 pub fn pattern_name(p: usize) -> String {

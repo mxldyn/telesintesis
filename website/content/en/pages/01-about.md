@@ -42,7 +42,7 @@ telesintesis wants to keep the best of both worlds:
 | **composer** | the host: canvas, transport, mixer, patch bay | available |
 | **teletrack** | sampler and sequencer with 8 audio and 8 MIDI tracks | available |
 | **VST machine** | any VST instrument, as one more machine | available |
-| **teledrumz** | synthesised drum machine | on the way |
+| **teledrumz** | drum machine with 16 pads, synthesis and samples | available |
 | **telefemme** | four-operator FM synthesiser with 16 tracks | available |
 | **teletaur** | monophonic bass synthesiser | on the way |
 

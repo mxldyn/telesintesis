@@ -188,6 +188,14 @@ impl<S: Screen> Runner<S> {
         (((x as i32) - ox as i32) / scale as i32, ((y as i32) - oy as i32) / scale as i32)
     }
 
+    /// Dónde está el ratón ahora, si el sistema lo dice sin que haya un evento.
+    fn pointer(&self) -> Option<(i32, i32)> {
+        let (x, y) = keys::pointer_on_screen()?;
+        let window = self.window.as_ref()?;
+        let (from, scale) = (window.inner_position().ok()?, window.scale_factor());
+        Some(self.to_canvas(x * scale - from.x as f64, y * scale - from.y as f64))
+    }
+
     fn mouse(&mut self, kind: MouseKind) {
         let (x, y) = self.cursor;
         let command = if cfg!(target_os = "macos") { self.mods.super_key() } else { self.mods.control_key() };
@@ -264,7 +272,15 @@ impl<S: Screen> ApplicationHandler for Runner<S> {
                     self.mouse(if side { MouseKind::HWheel(lines) } else { MouseKind::Wheel(lines) });
                 }
             }
-            WindowEvent::DroppedFile(path) => self.screen.drop_file(&path),
+            WindowEvent::DroppedFile(path) => {
+                // Mientras se arrastra un archivo la ventana no se entera del
+                // ratón: se pregunta dónde quedó, para saber sobre qué cae.
+                if let Some(at) = self.pointer() {
+                    self.cursor = at;
+                    self.mouse(MouseKind::Move);
+                }
+                self.screen.drop_file(&path);
+            }
             WindowEvent::RedrawRequested => {
                 if let Err(e) = self.present() {
                     self.fail(el, e);

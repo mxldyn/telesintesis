@@ -392,14 +392,48 @@ the filter, the delay and the reverb), along with which ones are on A and B; `ot
 Each sample's slices are saved automatically in `name.wav.tele`, next to the audio. The browser's preview
 goes out through the CUE output: the physical pair and the level are chosen in the [settings](/reference/settings).
 
-**teledrumz** (same keys for steps, tracks, pages and p-locks as teletrack)
+**teledrumz** (drum machine with 16 pads, with synthesis and a sample on each)
 
 | Key | Action |
 |---|---|
-| `Enter` (in SYNTH) | next model for the track (KICK SNARE CLAP HAT TOM METAL) |
-| `b` | audition the track's sound |
-| `z` + step | accent |
-| `m` · `p`/`l` + step · `c`/`v` | mute · pattern / length · copy / paste |
+| `1` `2` `3` `4`, and with `⇪` also `q w e r`, `a s d f`, `z x c v` | play the pads, in the order you see them |
+| `←` `→` · `⌥←` `⌥→` | pad · step under the cursor |
+| `↑` `↓` (with `Shift`, by 8) | moves the last knob touched; with none, changes row of pads |
+| `Shift-Enter` · `j` | adds or removes the step's trig · lock trig (only changes parameters, no hit) |
+| `k` | holds the step to p-lock it: the knobs write to it. `k` or `Esc` releases it |
+| `⌫` | removes the lock of the last knob; if it has none, clears the step. In scene, removes the change or clears the scene |
+| `s` | scene mode · `Esc` goes back to play |
+| `l` | samples |
+| `v` | STEP / ALL 16 view |
+| `[` `]` · `f` | page · follow what is playing |
+| `{` `}` · `Tab` | previous / next pattern · PATTERNS view (`n` renames, `⌫` clears) |
+| `m` · `e` · `g` | mute the pad · FILL · record |
+| `Enter` | the sequence goes back to the start |
+| `,` `.` | octave of chromatic mode |
+| `⌥⇧←` `⌥⇧→` | shifts the track's trigs by one step |
+| `⌘C` `⌘V` | copies and pastes the step; in scene, the scene; in PATTERNS, the pattern with its kit and its samples |
+
+With the mouse: a click on a pad plays it, louder the higher it is. A click on a step adds or removes it, and dragging up or down
+changes how hard it is. The knobs are dragged (with `⌘`, finely), turn with the wheel, and two clicks assign them to one on the
+thumbnail or take them back to their initial value (with a step held, they remove the lock).
+
+- **Pads**: 1 is at the bottom left. Modes: `play`, `mute`, `chromatic` (16 notes of the chosen one), `16 vel` (16 levels) and `scene`.
+- **Sound**: each pad adds up a synthesis model (`syn`, eight knobs that change with it) and a `sample`; both go through the filter
+  (seven types), the envelope, the `ovr` and an LFO to any parameter. `choke` (1-4) groups pads that cut each other off. The delay and
+  the reverb (`sends`) belong to the kit.
+- **Models**: 32, and six more ending in `v1`: those of the first teledrumz.
+- **Sounds**: 22 from the factory. Your own are saved in `~/.telesintesis/teledrumz.presets` and are there in every project. They don't carry the sample.
+- **Samples**: up to 127 per project. A file dropped on a pad is loaded into it.
+- **Kits**: up to 128 per project, eight from the factory. A kit is the 16 sounds, the delay and the reverb, the 16 scenes, the sides of the crossfader and the eight knobs of the
+  thumbnail. Each pattern picks one, and several can share it.
+- **Scenes**: they keep whatever parameters are moved in them, from any pad. The crossfader goes from the one on `A` to the one on `B`; anything
+  that is not continuous (types, waveforms) changes half-way.
+- **Patterns**: 128 (A01–H16), up to 64 steps, with swing, accent, euclidean spread and per-track length and speed (`per track`).
+  Each step has a level, a note, a length, microtiming, probability, a condition and a retrig; `fires` says what starts with it (the
+  synthesis, the sample, the filter envelope, the LFO).
+- **Recording**: the hits with how hard they were, the notes of chromatic mode and the knobs (as p-locks). `quantize` takes them to the step.
+
+Projects made with the previous teledrumz open and sound the same: its eight tracks go to the pads bd, sd, cp, ch, oh, lt, ht and cb.
 
 **telefemme** (four-operator FM synthesiser, 16 tracks and 16 voices)
 
@@ -464,9 +498,6 @@ Projects made with the previous telefemme open and are converted; the sound may 
 
 Pages: OSC (WAV1 WAV2: saw→square, TUN2 FIN2, MIX, SUB, GLID) · FILT (FREQ RESO FENV
 KTRK FDRV) · FENV and AENV (ADSR) · LFO (RATE WAVE, to PTCH and FILT) · NOTE (NOTE VEL LEN VOL DRV).
-
-teledrumz pages: **SYNTH** (TUNE, DEC, TONE, PNCH: their effect depends on the model) and **AMP**
-(VOL, PAN, DRV, CHOKE: tracks in the same group cut each other off; CH and OH come in group 1).
 
 **The project's machines.** A new project starts with just one, an empty teletrack. `+ ADD MACHINE` (the small button
 in the bottom right corner of the canvas; click, or `Enter` on it) opens a list of types —teletrack, teledrumz, telefemme, teletaur— and the one you choose is added and comes in through the first mixer

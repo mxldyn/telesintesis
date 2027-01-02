@@ -1,255 +1,159 @@
-//! Voces de batería sintetizadas. Seis modelos, cuatro perillas cada uno
-//! (TUNE, DECAY, TONE, PUNCH) con un significado propio por modelo.
-//!
-//! Todo se calcula al disparar (coeficientes de envolventes y filtros), así el
-//! render por sample es barato y no reserva memoria.
+//! Cómo suena cada modelo. Un modelo son osciladores, ruido, filtros y caídas
+//! exponenciales: todo lo que pide su perilla se lee una vez por bloque de
+//! [`CONTROL`] muestras, así lo que se mueve mientras suena se oye.
 
-use std::f32::consts::{PI, TAU};
+use crate::legacy;
+use crate::models::{KNOBS, Model};
+use std::f32::consts::TAU;
+use tele_dsp::parts::{CONTROL, Coefs, Svf, cutoff_hz, damping};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Model {
-    #[default]
-    Kick,
-    Snare,
-    Clap,
-    Hat,
-    Tom,
-    Metal,
-}
-
-impl Model {
-    pub const ALL: [Model; 6] = [Model::Kick, Model::Snare, Model::Clap, Model::Hat, Model::Tom, Model::Metal];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Model::Kick => "KICK",
-            Model::Snare => "SNARE",
-            Model::Clap => "CLAP",
-            Model::Hat => "HAT",
-            Model::Tom => "TOM",
-            Model::Metal => "METAL",
-        }
-    }
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Model::Kick => "kick",
-            Model::Snare => "snare",
-            Model::Clap => "clap",
-            Model::Hat => "hat",
-            Model::Tom => "tom",
-            Model::Metal => "metal",
-        }
-    }
-
-    pub fn from_key(key: &str) -> Option<Model> {
-        Model::ALL.into_iter().find(|m| m.key() == key)
-    }
-
-    pub fn next(self) -> Model {
-        let i = Model::ALL.iter().position(|&m| m == self).unwrap_or(0);
-        Model::ALL[(i + 1) % Model::ALL.len()]
-    }
-
-    /// Frecuencia base para TUNE 0..1 (lo que se muestra en pantalla).
-    pub fn base_hz(self, tune: f32) -> f32 {
-        match self {
-            Model::Kick => 30.0 + tune * 90.0,
-            Model::Snare => 120.0 + tune * 200.0,
-            Model::Clap => 700.0 + tune * 1800.0,
-            Model::Hat => 250.0 + tune * 400.0,
-            Model::Tom => 60.0 + tune * 240.0,
-            Model::Metal => 300.0 + tune * 700.0,
-        }
-    }
-
-    /// Constante de tiempo de la envolvente principal, en segundos.
-    pub fn decay_secs(self, decay: f32) -> f32 {
-        match self {
-            Model::Kick => 0.05 + decay * decay * 0.6,
-            Model::Snare => 0.04 + decay * 0.2,
-            Model::Clap => 0.04 + decay * 0.5,
-            Model::Hat => 0.015 + decay * decay * 0.8,
-            Model::Tom => 0.08 + decay * 0.7,
-            Model::Metal => 0.04 + decay * decay * 0.6,
-        }
-    }
-}
-
-/// Un golpe: modelo y perillas ya normalizadas.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Hit {
-    pub model: Model,
-    /// 0..1
-    pub tune: f32,
-    pub decay: f32,
-    pub tone: f32,
-    pub punch: f32,
-    /// Ganancia lineal (acento y velocity incluidos).
-    pub gain: f32,
-    /// -1 (izquierda) .. 1 (derecha).
-    pub pan: f32,
-    /// 0..1, saturación.
-    pub drive: f32,
-}
-
-/// Filtro de variable de estado TPT con coeficientes fijos por golpe.
-#[derive(Clone, Copy, Default)]
-struct Svf {
-    ic1: f32,
-    ic2: f32,
-    a1: f32,
-    a2: f32,
-    a3: f32,
-    k: f32,
-}
-
-impl Svf {
-    fn set(&mut self, hz: f32, q: f32, sr: f32) {
-        let g = (PI * hz.min(sr * 0.45) / sr).tan();
-        let k = 1.0 / q;
-        self.a1 = 1.0 / (1.0 + g * (g + k));
-        self.a2 = g * self.a1;
-        self.a3 = g * self.a2;
-        self.k = k;
-        self.ic1 = 0.0;
-        self.ic2 = 0.0;
-    }
-
-    /// (pasa-bajos, pasa-banda, pasa-altos)
-    #[inline]
-    fn tick(&mut self, x: f32) -> (f32, f32, f32) {
-        let v3 = x - self.ic2;
-        let v1 = self.a1 * self.ic1 + self.a2 * v3;
-        let v2 = self.ic2 + self.a2 * self.ic1 + self.a3 * v3;
-        self.ic1 = 2.0 * v1 - self.ic1;
-        self.ic2 = 2.0 * v2 - self.ic2;
-        (v2, v1, x - self.k * v1 - v2)
-    }
-}
-
-/// Razones de los seis osciladores del hat: inarmónicas, suenan "metálicas".
-const HAT_RATIOS: [f32; 6] = [1.0, 1.342, 1.523, 1.751, 2.017, 2.643];
-/// Fundido al cortar una voz (choke o redisparo), en segundos.
-const FADE_SECS: f32 = 0.003;
-/// Debajo de esto la voz se considera terminada (-80 dB).
+/// Por debajo de esto un sonido terminó (-80 dB).
 const FLOOR: f32 = 1e-4;
 
-#[derive(Clone, Copy)]
-pub struct Voice {
-    active: bool,
-    hit: Hit,
-    sr: f32,
-    /// Samples desde el disparo.
-    t: u32,
-    amp: f32,
-    amp_coef: f32,
-    noise_amp: f32,
-    noise_coef: f32,
-    pitch_env: f32,
-    pitch_coef: f32,
-    base: f32,
-    phase: [f32; 6],
-    rng: u32,
-    f1: Svf,
-    /// Clap: separación entre palmadas, en samples.
-    burst: u32,
-    burst_coef: f32,
-    burst_env: f32,
-    fade: f32,
-    fade_step: f32,
-    gl: f32,
-    gr: f32,
+/// Segundos hasta caer 60 dB: de 15 ms a 8 s.
+pub fn decay_secs(v: f32) -> f32 {
+    0.015 * 533.0f32.powf(v / 127.0)
 }
 
-impl Default for Voice {
+/// Lo que dura un barrido de altura o un chasquido: de 2 a 400 ms.
+fn short_secs(v: f32) -> f32 {
+    0.002 * 200.0f32.powf(v / 127.0)
+}
+
+/// Por cuánto se multiplica en una muestra lo que cae 60 dB en `secs`.
+fn fall(secs: f32, sr: f32) -> f32 {
+    (-6.908 / (secs * sr)).exp()
+}
+
+fn semitones(x: f32) -> f32 {
+    2f32.powf(x / 12.0)
+}
+
+/// Del centro de una perilla, en semitonos.
+fn off(v: f32) -> f32 {
+    semitones(v - 64.0)
+}
+
+fn unit(v: f32) -> f32 {
+    v / 127.0
+}
+
+#[inline]
+fn sine(p: f32) -> f32 {
+    (p * TAU).sin()
+}
+
+/// La onda de un parche: seno, torcido o triángulo.
+#[inline]
+fn body(kind: u8, p: f32) -> f32 {
+    match kind {
+        0 => sine(p),
+        1 => (p * TAU + 0.6 * sine(p)).sin() * 0.95 + 0.12 * sine(2.0 * p),
+        _ => tri(p),
+    }
+}
+
+#[inline]
+fn tri(p: f32) -> f32 {
+    let x = (p + 0.25).fract();
+    1.0 - 4.0 * (x - 0.5).abs()
+}
+
+/// El salto de una sierra o una cuadrada, redondeado para que no se pliegue.
+#[inline]
+fn blep(p: f32, dt: f32) -> f32 {
+    if p < dt {
+        let x = p / dt;
+        x + x - x * x - 1.0
+    } else if p > 1.0 - dt {
+        let x = (p - 1.0) / dt;
+        x * x + x + x + 1.0
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn wave(kind: u8, p: f32, dt: f32) -> f32 {
+    let pulse = |w: f32| {
+        let x = if p < w { 1.0 } else { -1.0 };
+        x + blep(p, dt) - blep((p + 1.0 - w).fract(), dt)
+    };
+    match kind {
+        0 => sine(p),
+        1 => tri(p),
+        2 => 2.0 * p - 1.0 - blep(p, dt),
+        3 => pulse(0.5),
+        _ => pulse(0.2),
+    }
+}
+
+/// Los seis osciladores de un platillo: relaciones que no son armónicas.
+const METAL: [f32; 6] = [1.0, 1.483, 1.800, 2.546, 2.630, 3.897];
+const RIDE: [[f32; 6]; 4] = [
+    [1.0, 1.342, 1.523, 2.017, 2.643, 3.361],
+    [1.0, 1.414, 1.732, 2.236, 2.646, 3.317],
+    [1.0, 1.191, 1.682, 2.381, 2.828, 4.000],
+    [1.0, 1.618, 1.871, 2.090, 3.146, 3.742],
+];
+
+/// Lo que mira el sintetizador en cada bloque.
+#[derive(Clone, Copy, Debug)]
+pub struct Ctx {
+    /// Las ocho perillas, con el LFO ya sumado.
+    pub knobs: [f32; KNOBS],
+    /// La nota del paso y la afinación del proyecto, como factor.
+    pub ratio: f32,
+    pub sr: f32,
+}
+
+#[derive(Clone, Copy)]
+pub struct Synth {
+    model: Model,
+    pub active: bool,
+    /// Muestras desde el golpe.
+    t: u32,
+    phase: [f32; 6],
+    env: [f32; 4],
+    svf: [Svf; 3],
+    last: f32,
+    rng: u32,
+    /// Palmadas que van, y en cuántas muestras viene la siguiente.
+    claps: u32,
+    until: f32,
+    old: legacy::Voice,
+}
+
+impl Default for Synth {
     fn default() -> Self {
         Self {
+            model: Model::BdHard,
             active: false,
-            hit: Hit { model: Model::Kick, tune: 0.5, decay: 0.5, tone: 0.5, punch: 0.5, gain: 0.0, pan: 0.0, drive: 0.0 },
-            sr: 48_000.0,
             t: 0,
-            amp: 0.0,
-            amp_coef: 0.0,
-            noise_amp: 0.0,
-            noise_coef: 0.0,
-            pitch_env: 0.0,
-            pitch_coef: 0.0,
-            base: 0.0,
             phase: [0.0; 6],
+            env: [0.0; 4],
+            svf: [Svf::default(); 3],
+            last: 0.0,
             rng: 0x1234_5678,
-            f1: Svf::default(),
-            burst: 1,
-            burst_coef: 0.0,
-            burst_env: 0.0,
-            fade: 1.0,
-            fade_step: 0.0,
-            gl: 0.0,
-            gr: 0.0,
+            claps: 0,
+            until: 0.0,
+            old: legacy::Voice::default(),
         }
     }
 }
 
-/// Coeficiente por sample de una exponencial con constante de tiempo `tau` s.
-fn coef(tau: f32, sr: f32) -> f32 {
-    (-1.0 / (tau.max(1e-4) * sr)).exp()
-}
-
-impl Voice {
-    pub fn is_active(&self) -> bool {
-        self.active
-    }
-
-    pub fn trigger(&mut self, hit: Hit, sr: f32) {
-        let m = hit.model;
-        let base = m.base_hz(hit.tune);
-        let decay = m.decay_secs(hit.decay);
-        let seed = self.rng;
-        *self = Self { rng: seed, ..Self::default() };
-        self.active = true;
-        self.hit = hit;
-        self.sr = sr;
-        self.base = base;
-        self.amp = 1.0;
-        self.amp_coef = coef(decay, sr);
-        self.noise_amp = 1.0;
-        self.pitch_env = 1.0;
-        let angle = (hit.pan.clamp(-1.0, 1.0) + 1.0) * PI / 4.0;
-        let g = hit.gain * std::f32::consts::SQRT_2;
-        (self.gl, self.gr) = (angle.cos() * g, angle.sin() * g);
-        match m {
-            Model::Kick => {
-                self.pitch_coef = coef(0.025, sr);
-                self.noise_coef = coef(0.004, sr);
-            }
-            Model::Snare => {
-                self.noise_coef = coef(0.05 + hit.decay * 0.35, sr);
-                self.f1.set(1200.0 + hit.punch * 5000.0, 0.7, sr);
-            }
-            Model::Clap => {
-                self.f1.set(base, 1.0 + hit.tone * 4.0, sr);
-                self.burst = ((0.008 + (1.0 - hit.punch) * 0.008) * sr) as u32;
-                self.burst_coef = coef(0.0025, sr);
-                self.burst_env = 1.0;
-            }
-            Model::Hat => {
-                self.f1.set(5000.0 + hit.tone * 7000.0, 0.8, sr);
-            }
-            Model::Tom => {
-                self.pitch_coef = coef(0.05, sr);
-                self.noise_coef = coef(0.01, sr);
-            }
-            Model::Metal => {
-                self.f1.set(base * 1.5 * (1.0 + hit.tone * 3.0), 2.5, sr);
-                self.noise_coef = coef(0.002, sr);
-            }
+impl Synth {
+    pub fn start(&mut self, model: Model, c: &Ctx) {
+        let (rng, phase, old) = (self.rng, self.phase, self.old);
+        *self = Self { model, active: true, env: [1.0; 4], rng, old, ..Self::default() };
+        if let Some(m) = model.legacy() {
+            let [tune, decay, tone, punch] = [0, 1, 2, 3].map(|i| unit(c.knobs[i]));
+            self.old.trigger(legacy::Hit { model: m, tune, decay, tone, punch }, c.sr);
         }
-    }
-
-    /// Corta la voz con un fundido corto (choke o redisparo).
-    pub fn choke(&mut self) {
-        if self.active && self.fade_step == 0.0 {
-            self.fade_step = 1.0 / (FADE_SECS * self.sr);
+        // Los osciladores de un platillo no paran: cada golpe los agarra en
+        // otro lado. Con RST, siempre en el mismo.
+        if matches!(model, Model::HhBasic if c.knobs[4] < 0.5) {
+            self.phase = phase;
         }
     }
 
@@ -261,153 +165,522 @@ impl Voice {
         (self.rng >> 8) as f32 / (1 << 23) as f32 - 1.0
     }
 
+    /// Avanza el oscilador `i` y devuelve dónde está.
     #[inline]
-    fn sine(&mut self, i: usize, hz: f32) -> f32 {
-        self.phase[i] = (self.phase[i] + hz / self.sr).fract();
-        (TAU * self.phase[i]).sin()
+    fn turn(&mut self, i: usize, dt: f32) -> f32 {
+        let p = self.phase[i];
+        self.phase[i] = (p + dt.clamp(0.0, 0.49)).fract();
+        p
     }
 
-    #[inline]
-    fn square(&mut self, i: usize, hz: f32) -> f32 {
-        self.phase[i] = (self.phase[i] + hz / self.sr).fract();
-        if self.phase[i] < 0.5 { 1.0 } else { -1.0 }
-    }
-
-    #[inline]
-    fn sample(&mut self) -> f32 {
-        let h = self.hit;
-        let base = self.base;
-        let x = match h.model {
-            Model::Kick => {
-                let hz = base * (1.0 + h.punch * 7.0 * self.pitch_env);
-                let body = self.sine(0, hz) * self.amp;
-                let click = self.noise() * self.noise_amp * h.tone * 0.6;
-                body + click
+    /// Un parche golpeado: la base de bombos, tambores y toms.
+    #[allow(clippy::too_many_arguments)]
+    fn skin(&mut self, out: &mut [f32], c: &Ctx, hz: f32, kind: u8, depth: f32, sweep: f32, hold: f32, decay: f32) {
+        let (down, drop) = (fall(decay_secs(decay), c.sr), fall(short_secs(sweep), c.sr));
+        let hold = (unit(hold).powi(2) * 0.3 * c.sr) as u32;
+        for (i, o) in out.iter_mut().enumerate() {
+            let dt = hz * (1.0 + depth * self.env[1]) / c.sr;
+            let p = self.turn(0, dt);
+            *o += body(kind, p) * self.env[0];
+            self.env[1] *= drop;
+            if self.t + i as u32 >= hold {
+                self.env[0] *= down;
             }
-            Model::Snare => {
-                let body = (self.sine(0, base) + 0.5 * self.sine(1, base * 1.62)) * self.amp * (1.0 - h.tone * 0.5);
-                let n = self.noise();
-                let (_, _, hp) = self.f1.tick(n);
-                body * 0.7 + hp * self.noise_amp * h.tone * 1.2
-            }
-            Model::Clap => {
-                // Tres palmadas rápidas y después la cola.
-                let env = if self.t < self.burst * 3 {
-                    if self.t.is_multiple_of(self.burst) {
-                        self.burst_env = 1.0;
-                    }
-                    self.burst_env *= self.burst_coef;
-                    self.burst_env
-                } else {
-                    self.amp
-                };
-                let n = self.noise();
-                let (_, bp, hp) = self.f1.tick(n);
-                (bp * 2.0 + hp * 0.3) * env
-            }
-            Model::Hat => {
-                let mut sum = 0.0;
-                for (i, r) in HAT_RATIOS.iter().enumerate() {
-                    sum += self.square(i, base * r);
-                }
-                let n = self.noise();
-                let mix = sum / 6.0 * (1.0 - h.punch * 0.7) + n * h.punch * 0.7;
-                let (_, _, hp) = self.f1.tick(mix);
-                hp * self.amp * 1.4
-            }
-            Model::Tom => {
-                let hz = base * (1.0 + h.punch * 1.5 * self.pitch_env);
-                self.sine(0, hz) * self.amp + self.noise() * self.noise_amp * h.tone * 0.3
-            }
-            Model::Metal => {
-                let sq = self.square(0, base) + self.square(1, base * 1.48);
-                let (_, bp, _) = self.f1.tick(sq);
-                bp * self.amp * 1.2 + self.noise() * self.noise_amp * h.punch * 0.8
-            }
-        };
-        // Envolventes (la del clap espera a que terminen las palmadas).
-        if h.model != Model::Clap || self.t >= self.burst * 3 {
-            self.amp *= self.amp_coef;
-        }
-        self.noise_amp *= self.noise_coef;
-        self.pitch_env *= self.pitch_coef;
-        self.t = self.t.saturating_add(1);
-        if h.drive > 0.001 {
-            let k = 1.0 + h.drive * 8.0;
-            (x * k).tanh() / k.tanh()
-        } else {
-            x
         }
     }
 
-    /// Suma la voz en `l`/`r`.
-    pub fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
+    /// El chasquido del arranque: un golpe de ruido de un par de milésimas.
+    fn tick(&mut self, out: &mut [f32], c: &Ctx, level: f32, bright: f32) {
+        if level <= 0.0 || self.env[2] < FLOOR {
+            return;
+        }
+        let drop = fall(0.012, c.sr);
+        let f = Coefs::new(bright, 1.2, c.sr);
+        for o in out {
+            let n = self.noise() * 0.7 + if self.env[2] > 0.5 { 0.6 } else { 0.0 };
+            *o += self.svf[2].tick(n, &f).1 * self.env[2] * level * 1.6;
+            self.env[2] *= drop;
+        }
+    }
+
+    /// Ruido filtrado, con su caída en `env[3]`.
+    #[allow(clippy::too_many_arguments)]
+    fn hiss(&mut self, out: &mut [f32], c: &Ctx, low: f32, high: f32, reso: f32, decay: f32, level: f32) {
+        let down = fall(decay_secs(decay), c.sr);
+        let (lp, hp) = (Coefs::new(high, damping(reso), c.sr), Coefs::new(low, 1.4, c.sr));
+        for o in out {
+            let n = self.noise();
+            let x = self.svf[0].tick(n, &lp).0;
+            *o += self.svf[1].tick(x, &hp).2 * self.env[3] * level;
+            self.env[3] *= down;
+        }
+    }
+
+    /// Seis cuadradas juntas, sin caída: la base de platillos y hats.
+    fn metal(&mut self, out: &mut [f32], sr: f32, hz: [f32; 6]) {
+        let dt = hz.map(|h| h / sr);
+        for o in out {
+            let mut sum = 0.0;
+            for (i, dt) in dt.iter().enumerate() {
+                sum += if self.turn(i, *dt) < 0.5 { 1.0 } else { -1.0 };
+            }
+            *o = sum / 6.0;
+        }
+    }
+
+    /// Escribe el bloque en `out`.
+    pub fn render(&mut self, out: &mut [f32], c: &Ctx) {
+        out.fill(0.0);
         if !self.active {
             return;
         }
-        for (ol, or) in l.iter_mut().zip(r.iter_mut()) {
-            let s = self.sample() * self.fade;
-            *ol += s * self.gl;
-            *or += s * self.gr;
-            if self.fade_step > 0.0 {
-                self.fade -= self.fade_step;
-                if self.fade <= 0.0 {
-                    self.active = false;
-                    return;
+        let v = c.knobs;
+        let list = |i: usize| v[i].round() as u8;
+        let hz = |base: f32, knob: usize| base * off(v[knob]) * c.ratio;
+        let n = out.len() as u32;
+        match self.model {
+            Model::BdHard | Model::BdSharp | Model::BdClassic => {
+                let (base, span, push) = match self.model {
+                    Model::BdHard => (49.0, 9.0, 1.8),
+                    Model::BdSharp => (55.0, 16.0, 2.4),
+                    _ => (46.2, 5.0, 1.0),
+                };
+                self.skin(out, c, hz(base, 0), list(5), unit(v[4]).powi(2) * span, v[3], v[2], v[1]);
+                if push > 1.0 {
+                    out.iter_mut().for_each(|x| *x = (*x * push).tanh() / push.tanh());
+                }
+                self.tick(out, c, unit(v[6]), if self.model == Model::BdSharp { 5_200.0 } else { 3_000.0 });
+            }
+            Model::BdSilky => {
+                self.skin(out, c, hz(49.0, 0), 0, unit(v[2]).powi(2) * 7.0, v[3], v[4], v[1]);
+                self.tick(out, c, unit(v[5]), 1_800.0);
+                // El polvo cae con el cuerpo.
+                let dust = unit(v[6]).powi(2) * 0.35;
+                let f = Coefs::new(5_000.0, 1.0, c.sr);
+                let env = self.env[0];
+                for o in out.iter_mut() {
+                    let n = self.noise();
+                    *o += self.svf[0].tick(n, &f).1 * env * dust;
                 }
             }
+            Model::BdFm => {
+                let (base, fm) = (hz(49.0, 0), off(v[6]) * 2.0);
+                let (down, drop) = (fall(decay_secs(v[1]), c.sr), fall(short_secs(v[3]), c.sr));
+                let mod_down = fall(short_secs(v[5]) * 3.0, c.sr);
+                let amount = unit(v[2]).powi(2) * 1.6;
+                let bend = unit(v[4]) * 3.0;
+                for o in out.iter_mut() {
+                    let f = base * (1.0 + 3.0 * self.env[1]);
+                    let m = self.turn(1, f * fm * (1.0 + bend * self.env[1]) / c.sr);
+                    let p = self.turn(0, f / c.sr);
+                    *o = sine(p + amount * self.env[3] * sine(m)) * self.env[0];
+                    self.env[0] *= down;
+                    self.env[1] *= drop;
+                    self.env[3] *= mod_down;
+                }
+            }
+            Model::BdAcoustic => {
+                self.skin(out, c, hz(58.0, 0), list(6), unit(v[2]).powi(2) * 4.0, v[3], v[4], v[1]);
+                self.hiss(out, c, 180.0, 1_600.0, 0.0, 12.0, unit(v[5]) * 1.4);
+                self.tick(out, c, unit(v[5]) * 0.6, 2_400.0);
+            }
+            Model::BtClassic => {
+                self.skin(out, c, hz(82.0, 0), 0, unit(v[2]).powi(2) * 3.0, 50.0, 0.0, v[1]);
+                self.hiss(out, c, 150.0, 2_500.0, 0.0, 26.0, unit(v[3]) * 0.8);
+                let snap = list(4);
+                if snap > 0 {
+                    self.tick(out, c, 0.7, [1_200.0, 2_600.0, 5_500.0][snap as usize - 1]);
+                }
+            }
+            Model::XtClassic => {
+                self.skin(out, c, hz(110.0, 0), 0, unit(v[2]).powi(2) * 3.0, v[3], 0.0, v[1]);
+                let top = cutoff_hz(30.0 + v[6] * 0.7);
+                self.hiss(out, c, top * 0.25, top, 20.0, v[4], unit(v[5]) * 0.9);
+            }
+            Model::SdNatural => {
+                let (base, bal) = (hz(185.0, 0), unit(v[4]));
+                let down = fall(decay_secs(v[1]), c.sr);
+                for o in out.iter_mut() {
+                    let a = self.turn(0, base * (1.0 + 0.6 * self.env[1]) / c.sr);
+                    let b = self.turn(1, base * 1.78 / c.sr);
+                    *o = (sine(a) + 0.5 * sine(b)) * self.env[0] * (1.0 - bal) * 1.1;
+                    self.env[0] *= down;
+                    self.env[1] *= 0.997;
+                }
+                self.hiss(out, c, cutoff_hz(v[6]), cutoff_hz(v[3]), v[5], v[2], bal * 1.1);
+            }
+            Model::SdHard | Model::SdAcoustic => {
+                let hard = self.model == Model::SdHard;
+                let (depth, sweep, hold, nd, nl, tick) = if hard { (v[2], v[6], 0.0, v[4], v[5], v[3]) } else { (v[6], 30.0, v[3], v[2], v[4], v[5]) };
+                self.skin(out, c, hz(if hard { 190.0 } else { 172.0 }, 0), if hard { 1 } else { 0 }, unit(depth).powi(2) * 4.0, sweep, hold, v[1]);
+                if !hard {
+                    // Un parche de verdad tiene más de un modo.
+                    let env = self.env[0];
+                    let dt = hz(172.0, 0) * 1.593 / c.sr;
+                    for o in out.iter_mut() {
+                        *o = *o * 0.7 + 0.35 * sine(self.turn(1, dt)) * env;
+                    }
+                }
+                out.iter_mut().for_each(|x| *x *= 0.75);
+                self.hiss(out, c, if hard { 1_200.0 } else { 700.0 }, if hard { 12_000.0 } else { 8_500.0 }, 0.0, nd, unit(nl) * 1.1);
+                self.tick(out, c, unit(tick), if hard { 4_500.0 } else { 2_600.0 });
+                if hard {
+                    out.iter_mut().for_each(|x| *x = (*x * 1.5).tanh());
+                }
+            }
+            Model::SdClassic => {
+                let (base, bal) = (hz(180.0, 0), unit(v[6]));
+                let other = base * (1.3 + unit(v[2]) * 0.8);
+                let down = fall(decay_secs(v[1]), c.sr);
+                let snap = unit(v[3]).powi(2) * 3.0;
+                let drop = fall(0.02, c.sr);
+                for o in out.iter_mut() {
+                    let a = self.turn(0, base * (1.0 + snap * self.env[1]) / c.sr);
+                    let b = self.turn(1, other * (1.0 + snap * self.env[1]) / c.sr);
+                    *o = (sine(a) * (1.0 - bal) + sine(b) * bal) * self.env[0] * 0.9;
+                    self.env[0] *= down;
+                    self.env[1] *= drop;
+                }
+                self.hiss(out, c, 1_500.0, 11_000.0, 0.0, v[4], unit(v[5]));
+            }
+            Model::SdFm => {
+                let (base, fm) = (hz(185.0, 0), off(v[2]) * 1.5);
+                let (down, mod_down) = (fall(decay_secs(v[1]), c.sr), fall(short_secs(v[3]) * 3.0, c.sr));
+                let amount = unit(v[6]).powi(2) * 1.8;
+                for o in out.iter_mut() {
+                    let m = self.turn(1, base * fm / c.sr);
+                    let p = self.turn(0, base / c.sr);
+                    *o = sine(p + amount * self.env[1] * sine(m)) * self.env[0] * 0.8;
+                    self.env[0] *= down;
+                    self.env[1] *= mod_down;
+                }
+                self.hiss(out, c, 1_200.0, 11_000.0, 0.0, v[4], unit(v[5]));
+            }
+            Model::RsHard | Model::RsClassic => {
+                let hard = self.model == Model::RsHard;
+                let (one, two, bal, sym, nl, tick) =
+                    if hard { (hz(480.0, 0), hz(480.0, 0) * 2.31, 0.35, v[5], v[4], v[3]) } else { (hz(455.0, 0), hz(1_667.0, 3), unit(v[2]), v[4], v[5], v[6]) };
+                let (depth, drop) = if hard { (unit(v[2]).powi(2) * 3.0, fall(short_secs(v[6]), c.sr)) } else { (0.0, 0.5) };
+                let down = fall(decay_secs(v[1]), c.sr);
+                // SYM corre la onda: más torcida, más opaco o más nasal.
+                let skew = (unit(sym) - 0.5) * 1.6;
+                for o in out.iter_mut() {
+                    let up = 1.0 + depth * self.env[1];
+                    let (a, b) = (self.turn(0, one * up / c.sr), self.turn(1, two * up / c.sr));
+                    let x = sine(a) * (1.0 - bal) + sine(b) * bal;
+                    *o = ((x + skew).tanh() - skew.tanh()) * self.env[0] * 1.3;
+                    self.env[0] *= down;
+                    self.env[1] *= drop;
+                }
+                self.hiss(out, c, 2_000.0, 10_000.0, 0.0, v[1], unit(nl) * 0.7);
+                self.tick(out, c, unit(tick), 3_800.0);
+            }
+            Model::CpClassic => self.clap(out, c),
+            Model::ChClassic | Model::OhClassic | Model::CyClassic => {
+                let cymbal = self.model == Model::CyClassic;
+                let base = hz(if cymbal { 180.0 } else { 205.0 }, 0);
+                self.metal(out, c.sr, METAL.map(|r| r * base));
+                // COL va del cuerpo al brillo; en el platillo, TON suma lo grave.
+                let band = Coefs::new(cutoff_hz(88.0 + v[2] * 0.2), 0.5, c.sr);
+                let hp = Coefs::new(if cymbal { 1_500.0 + 60.0 * v[2] } else { 5_200.0 + 30.0 * v[2] }, 1.0, c.sr);
+                let body = if cymbal { unit(v[3]) * 0.6 } else { 0.0 };
+                let (down, fast) = (fall(decay_secs(v[1]), c.sr), fall(decay_secs(v[1]) * 0.35, c.sr));
+                for o in out.iter_mut() {
+                    let b = self.svf[0].tick(*o, &band).1;
+                    let h = self.svf[1].tick(*o, &hp).2;
+                    let x = if cymbal { h * 0.9 * self.env[0] + b * body * self.env[1] } else { (h * 1.1 + b * 0.4) * self.env[0] };
+                    *o = x * 1.7;
+                    self.env[0] *= down;
+                    self.env[1] *= fast;
+                }
+            }
+            Model::ChMetallic | Model::OhMetallic | Model::HhBasic | Model::HhLab | Model::CyMetallic => {
+                let f = match self.model {
+                    // Cada oscilador con su perilla; DEC está en la segunda.
+                    Model::HhLab => std::array::from_fn(|i| hz(317.0 * METAL[i], if i == 0 { 0 } else { i + 1 })),
+                    Model::CyMetallic => METAL.map(|r| r * hz(262.0, 0)),
+                    _ => METAL.map(|r| r * hz(317.0, 0)),
+                };
+                self.metal(out, c.sr, f);
+                let (tone, attack) = match self.model {
+                    Model::HhBasic => (v[2], Some(v[3])),
+                    Model::CyMetallic => (v[2], Some(v[3])),
+                    _ => (70.0, None),
+                };
+                let hp = Coefs::new(cutoff_hz(84.0 + tone * 0.27), 0.8, c.sr);
+                let hiss = Coefs::new(7_500.0, 1.0, c.sr);
+                let down = fall(decay_secs(v[1]), c.sr);
+                let snap = attack.map(|a| fall(short_secs(a) * 2.0, c.sr));
+                for o in out.iter_mut() {
+                    let n = self.noise();
+                    // Un anillo entre dos pares lo hace más áspero que el clásico.
+                    let x = *o * (1.0 + 0.8 * self.last) + n * 0.25;
+                    self.last = *o;
+                    let y = self.svf[0].tick(x, &hp).2 * self.env[0];
+                    let hit = snap.map_or(0.0, |d| {
+                        let e = self.env[3];
+                        self.env[3] *= d;
+                        e
+                    });
+                    *o = (y + self.svf[1].tick(n, &hiss).2 * hit * 0.5) * 1.5;
+                    self.env[0] *= down;
+                }
+            }
+            Model::CyRide => {
+                let set = RIDE[(list(3) as usize).min(3)];
+                self.metal(out, c.sr, set.map(|r| r * hz(390.0, 0)));
+                let bands = [1_900.0, 4_300.0].map(|f| Coefs::new(f * off(v[0]).sqrt(), 0.35, c.sr));
+                let hp = Coefs::new(7_000.0, 1.0, c.sr);
+                let [c1, c2, c3] = [4, 5, 6].map(|i| unit(v[i]));
+                let (tail, hit) = (fall(decay_secs(v[1]), c.sr), fall(decay_secs(v[2]), c.sr));
+                let bell = hz(390.0, 0) * 2.09;
+                for o in out.iter_mut() {
+                    let x = *o;
+                    let bands = self.svf[0].tick(x, &bands[0]).1 * c1 + self.svf[1].tick(x, &bands[1]).1 * c2;
+                    let high = self.svf[2].tick(x, &hp).2 * c3;
+                    // La campana de la baqueta, sobre la cola.
+                    let p = self.turn(0, bell / c.sr * 0.01);
+                    let ping = sine(p * 100.0) * 0.12 * c1;
+                    *o = (bands * 0.8 + high * 0.9) * (0.45 * self.env[0] + 0.75 * self.env[1]) * 1.5 + ping * self.env[1];
+                    self.env[0] *= tail;
+                    self.env[1] *= hit;
+                }
+            }
+            Model::CbClassic | Model::CbMetallic => {
+                let (base, metallic) = (hz(540.0, 0), self.model == Model::CbMetallic);
+                let other = base * (1.35 + 0.262 * unit(v[2]));
+                let band = Coefs::new(base * if metallic { 2.9 } else { 1.9 }, if metallic { 0.25 } else { 0.55 }, c.sr);
+                // Un golpe seco y una cola más suave.
+                let (down, hit) = (fall(decay_secs(v[1]), c.sr), fall(0.045, c.sr));
+                let (da, db) = (base / c.sr, other / c.sr);
+                for o in out.iter_mut() {
+                    let (a, b) = (self.turn(0, da), self.turn(1, db));
+                    let x = if metallic { wave(3, a, da) * wave(3, b, db) * 0.7 + wave(3, a, da) * 0.3 } else { (wave(3, a, da) + wave(3, b, db)) * 0.5 };
+                    *o = self.svf[0].tick(x, &band).1 * (0.55 * self.env[0] + 0.65 * self.env[1]) * if metallic { 0.5 } else { 0.9 };
+                    self.env[0] *= down;
+                    self.env[1] *= hit;
+                }
+            }
+            Model::SyDual => {
+                let (one, two, bal) = (hz(110.0, 0), hz(110.0, 0) * off(v[3]), unit(v[2]));
+                let (d1, d2) = (fall(decay_secs(v[1]), c.sr), fall(decay_secs(v[5]), c.sr));
+                let drop = fall(0.12, c.sr);
+                let bend = v[6] - 64.0;
+                let config = list(4);
+                for (i, o) in out.iter_mut().enumerate() {
+                    // BND: la altura arranca corrida y llega a la suya.
+                    let up = if bend == 0.0 { 1.0 } else { semitones(bend * self.env[2]) };
+                    let (fa, fb) = (one * up / c.sr, two * up / c.sr);
+                    let b = self.turn(1, fb);
+                    let a = self.turn(0, fa);
+                    if config == 3 && self.phase[0] < a {
+                        self.phase[1] = self.phase[0] * (fb / fa.max(1e-6));
+                        self.phase[1] = self.phase[1].fract();
+                    }
+                    let (ea, eb) = (self.env[0], self.env[1]);
+                    *o = match config {
+                        0 => sine(a) * ea * (1.0 - bal) + sine(b) * eb * bal,
+                        1 => sine(a + bal * 1.5 * eb * sine(b)) * ea * 0.7,
+                        2 => sine(a) * ea * (1.0 - bal) + sine(a) * sine(b) * eb * bal * 1.4,
+                        _ => tri(a) * ea * (1.0 - bal) + (2.0 * b - 1.0) * eb * bal * 0.6,
+                    };
+                    self.env[0] *= d1;
+                    self.env[1] *= d2;
+                    let _ = i;
+                    self.env[2] *= drop;
+                }
+            }
+            Model::SyChip => {
+                // Cuatro notas que se alternan tan rápido que hacen un acorde.
+                let every = (c.sr / (4.0 * 60f32.powf(unit(v[3])))) as u32;
+                let steps = [64.0, v[4], v[5], v[6]];
+                let down = fall(decay_secs(v[1]), c.sr);
+                let base = hz(220.0, 0);
+                for (i, o) in out.iter_mut().enumerate() {
+                    let at = (self.t + i as u32) / every.max(1) % 4;
+                    let dt = (base * off(steps[at as usize]) / c.sr).min(0.45);
+                    let p = self.turn(0, dt);
+                    *o = wave(list(2), p, dt) * self.env[0] * 0.6;
+                    self.env[0] *= down;
+                }
+            }
+            Model::SyRaw => {
+                let (one, bal) = (hz(110.0, 0), unit(v[6]));
+                let (da, db) = ((one / c.sr).min(0.45), (one * off(v[3]) * 1.003 / c.sr).min(0.45));
+                let down = fall(decay_secs(v[1]), c.sr);
+                let hiss = unit(v[2]).powi(2) * 0.8;
+                for o in out.iter_mut() {
+                    let (a, b) = (self.turn(0, da), self.turn(1, db));
+                    let x = wave(list(4), a, da) * (1.0 - bal) + wave(list(5), b, db) * bal;
+                    *o = (x * 0.7 + self.noise() * hiss) * self.env[0];
+                    self.env[0] *= down;
+                }
+            }
+            Model::UtNoise => {
+                let attack = if v[6] <= 0.0 { 1.0 } else { 1.0 / (short_secs(v[6]) * 2.0 * c.sr) };
+                let drop = fall(short_secs(v[3]) * 3.0, c.sr).powi(n as i32);
+                let down = fall(decay_secs(v[1]), c.sr);
+                let top = cutoff_hz((v[0] + (v[2] - 64.0) * 1.5 * self.env[1]).clamp(0.0, 127.0));
+                self.env[1] *= drop;
+                let (lp, hp) = (Coefs::new(top, damping(v[4]), c.sr), Coefs::new(cutoff_hz(v[5]), 1.4, c.sr));
+                for o in out.iter_mut() {
+                    let x = self.noise();
+                    let x = self.svf[0].tick(x, &lp).0;
+                    self.last = (self.last + attack).min(1.0);
+                    *o = self.svf[1].tick(x, &hp).2 * self.last * self.env[0] * 0.8;
+                    if self.last >= 1.0 {
+                        self.env[0] *= down;
+                    }
+                }
+            }
+            Model::UtImpulse => {
+                let attack = if v[0] <= 0.0 { 1.0 } else { 1.0 / (short_secs(v[0]) * c.sr) };
+                let down = fall(short_secs(v[1]) * 2.0, c.sr);
+                let sign = if list(2) == 0 { 1.0 } else { -1.0 };
+                for o in out.iter_mut() {
+                    self.last = (self.last + attack).min(1.0);
+                    *o = sign * self.last * self.env[0];
+                    if self.last >= 1.0 {
+                        self.env[0] *= down;
+                    }
+                }
+            }
+            Model::OldKick | Model::OldSnare | Model::OldClap | Model::OldHat | Model::OldTom | Model::OldMetal => {
+                self.old.follow(unit(v[0]), unit(v[1]), c.ratio);
+                self.old.render(out);
+                self.active = self.old.is_active();
+            }
         }
-        let clap_waiting = self.hit.model == Model::Clap && self.t < self.burst * 3;
-        if !clap_waiting && self.amp < FLOOR && self.noise_amp < FLOOR {
-            self.active = false;
+        self.t = self.t.saturating_add(n);
+        if self.model.legacy().is_none() {
+            self.active = self.sounding();
+        }
+        // LEV, como VOL: 100 es lo suyo.
+        let level = (v[7] / 100.0).powi(2);
+        if level != 1.0 {
+            out.iter_mut().for_each(|x| *x *= level);
         }
     }
+
+    /// Palmadas que se pisan y después la cola.
+    fn clap(&mut self, out: &mut [f32], c: &Ctx) {
+        let v = c.knobs;
+        // NUM: de una a ocho palmadas; RAT, cada cuánto: de 30 a 4 ms.
+        let count = 1 + (v[2] / 128.0 * 8.0) as u32;
+        let every = 0.030 * 0.133f32.powf(unit(v[3])) * c.sr;
+        let loose = unit(v[5]);
+        let band = Coefs::new(cutoff_hz(66.0 + v[0] * 0.38) * c.ratio, 0.55, c.sr);
+        let hp = Coefs::new(600.0, 1.4, c.sr);
+        let (one, tail) = (fall(short_secs(v[6]) * 2.0, c.sr), fall(decay_secs(v[1]), c.sr));
+        let level = unit(v[4]);
+        for o in out {
+            if self.claps < count && self.until <= 0.0 {
+                self.env[0] = 1.0;
+                self.claps += 1;
+                let shift = self.noise() * loose * 0.6;
+                self.until = every * (1.0 + shift);
+            }
+            self.until -= 1.0;
+            let n = self.noise();
+            let x = self.svf[0].tick(n, &band).1;
+            let x = self.svf[1].tick(x, &hp).2;
+            // La cola empieza con la última palmada.
+            let over = self.claps >= count;
+            let e = self.env[0].max(if over { self.env[3] * level * 0.7 } else { 0.0 });
+            *o = x * e * 2.0;
+            self.env[0] *= one;
+            if over {
+                self.env[3] *= tail;
+            }
+        }
+    }
+
+    /// Si a alguna de sus caídas le queda algo que se oiga.
+    fn sounding(&self) -> bool {
+        let [a, b, c, d] = self.env.map(|e| e > FLOOR);
+        match self.model {
+            Model::BdHard | Model::BdClassic | Model::BdSharp | Model::BdSilky => a || c && self.t < 9_600,
+            Model::BdAcoustic | Model::BtClassic | Model::XtClassic | Model::SdNatural | Model::SdHard | Model::SdClassic | Model::SdFm | Model::SdAcoustic | Model::CpClassic => a || d,
+            Model::RsHard | Model::RsClassic => a || d,
+            Model::CyRide | Model::CbClassic | Model::CbMetallic => a || b,
+            Model::SyDual => a || b,
+            _ => a,
+        }
+    }
+}
+
+/// El principio de un golpe, para dibujarlo: la onda que da el sintetizador
+/// con estas perillas, de `secs` segundos.
+pub fn picture(model: Model, knobs: [f32; KNOBS], secs: f32) -> Vec<f32> {
+    let c = Ctx { knobs, ratio: 1.0, sr: 24_000.0 };
+    let mut s = Synth::default();
+    s.start(model, &c);
+    let mut all = vec![0.0; (secs * c.sr) as usize / CONTROL * CONTROL];
+    for block in all.chunks_mut(CONTROL) {
+        s.render(block, &c);
+    }
+    all
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn hit(model: Model) -> Hit {
-        Hit { model, tune: 0.5, decay: 0.5, tone: 0.5, punch: 0.5, gain: 1.0, pan: 0.0, drive: 0.0 }
+    fn knobs(m: Model) -> [f32; KNOBS] {
+        m.info().knobs.map(|k| k.default as f32)
+    }
+
+    fn play(m: Model, knobs: [f32; KNOBS], ratio: f32, secs: f32) -> (Vec<f32>, bool) {
+        let c = Ctx { knobs, ratio, sr: 48_000.0 };
+        let mut s = Synth::default();
+        s.start(m, &c);
+        let mut out = vec![0.0; (secs * 48_000.0) as usize / CONTROL * CONTROL];
+        out.chunks_mut(CONTROL).for_each(|b| s.render(b, &c));
+        (out, s.active)
+    }
+
+    fn peak(x: &[f32]) -> f32 {
+        x.iter().fold(0.0, |a, v| a.max(v.abs()))
     }
 
     #[test]
-    fn every_model_sounds_stays_bounded_and_ends() {
-        for m in Model::ALL {
-            let mut v = Voice::default();
-            v.trigger(Hit { decay: 1.0, drive: 0.5, ..hit(m) }, 48_000.0);
-            let (mut l, mut r) = (vec![0.0; 48_000 * 8], vec![0.0; 48_000 * 8]);
-            v.render(&mut l, &mut r);
-            let peak = l.iter().fold(0.0f32, |a, x| a.max(x.abs()));
-            assert!(peak > 0.05 && peak < 4.0, "{m:?}: pico {peak}");
-            assert!(l.iter().all(|x| x.is_finite()), "{m:?}");
-            assert!(!v.is_active(), "{m:?} no termina en 8 s");
+    fn every_model_sounds_at_a_similar_level_and_ends() {
+        for &m in Model::ALL {
+            let (x, on) = play(m, knobs(m), 1.0, 10.0);
+            let p = peak(&x);
+            println!("{:<12} pico {p:.2}", m.name());
+            // Los del primer teledrumz quedan como eran, también de fuertes.
+            let top = if m.legacy().is_some() { 3.2 } else { 1.9 };
+            assert!(p > 0.3 && p < top, "{}: pico {p}", m.name());
+            assert!(!on, "{} no termina", m.name());
         }
     }
 
     #[test]
-    fn choke_silences_within_the_fade() {
-        let mut v = Voice::default();
-        v.trigger(Hit { decay: 1.0, ..hit(Model::Hat) }, 48_000.0);
-        let (mut l, mut r) = (vec![0.0; 1000], vec![0.0; 1000]);
-        v.render(&mut l, &mut r);
-        v.choke();
-        let (mut l, mut r) = (vec![0.0; 1000], vec![0.0; 1000]);
-        v.render(&mut l, &mut r);
-        assert!(!v.is_active());
-        assert!(l[200..].iter().all(|x| *x == 0.0), "suena después del fundido de 3 ms");
+    fn no_knob_of_any_model_breaks_the_sound() {
+        for &m in Model::ALL {
+            for i in 0..KNOBS {
+                for at in [0.0, 1.0] {
+                    let mut k = knobs(m);
+                    k[i] = at * crate::model::ALL_PARAMS[i].max(m) as f32;
+                    for ratio in [0.1, 1.0, 12.0] {
+                        let (x, _) = play(m, k, ratio, 0.1);
+                        let p = peak(&x);
+                        assert!(x.iter().all(|v| v.is_finite()) && p < 6.0, "{} perilla {i} en {at}: pico {p}", m.name());
+                    }
+                }
+            }
+        }
     }
 
     #[test]
-    fn kick_tune_sets_its_pitch() {
-        // Sin barrido de tono: cruces por cero ≈ 2 × frecuencia.
-        let mut v = Voice::default();
-        v.trigger(Hit { punch: 0.0, tone: 0.0, decay: 1.0, ..hit(Model::Kick) }, 48_000.0);
-        let (mut l, mut r) = (vec![0.0; 48_000], vec![0.0; 48_000]);
-        v.render(&mut l, &mut r);
-        let crossings = l.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
-        let hz = Model::Kick.base_hz(0.5);
-        assert!((crossings as f32 - hz).abs() < 2.0, "{crossings} vs {hz}");
+    fn tune_counts_semitones() {
+        // Un seno sin barrido: se cuentan las vueltas de medio segundo.
+        let mut k = knobs(Model::BdClassic);
+        (k[1], k[4], k[6]) = (127.0, 0.0, 0.0);
+        let turns = |k| play(Model::BdClassic, k, 1.0, 0.5).0.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+        let low = turns(k);
+        k[0] += 24.0;
+        assert!((turns(k) as i32 - low as i32 * 4).abs() <= 4, "{low} y {}", turns(k));
     }
 }

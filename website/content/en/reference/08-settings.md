@@ -78,8 +78,8 @@ sample rate) and is saved automatically. The version that is running is at the b
 - **TUNING (A4)**: how many Hz the reference A is at, from 400 to 480 (440 from the factory). It is
   moved with a click, a drag, the wheel or `←` `→` (1 Hz at a time), and typed with decimals by
   clicking the number or just typing it (`432`, `442.5`; `Enter` confirms). Next to it, how much that is in
-  cents. telefemme and teletaur always follow it, including the notes already sounding. It is not
-  followed by teletrack's samples, teledrumz, the notes of the COMB effect or outside gear.
+  cents. telefemme, teletaur and teledrumz's synthesis always follow it, including the notes already
+  sounding. It is not followed by samples, the notes of the COMB effect or outside gear.
   `⌘Z` undoes it.
 - **VST INSTRUMENTS**: each plugin works out its own tuning, so you choose how each one
   follows it:

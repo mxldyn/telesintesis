@@ -42,7 +42,7 @@ telesintesis quiere quedarse con lo mejor de los dos mundos:
 | **composer** | el anfitrión: lienzo, transporte, mixer, patchera | disponible |
 | **teletrack** | sampler y secuenciador de 8 pistas de audio y 8 MIDI | disponible |
 | **máquina VST** | cualquier instrumento VST, como una máquina más | disponible |
-| **teledrumz** | caja de ritmos sintetizada | en camino |
+| **teledrumz** | caja de ritmos de 16 pads, con síntesis y samples | disponible |
 | **telefemme** | sintetizador FM de cuatro operadores con 16 pistas | disponible |
 | **teletaur** | sintetizador monofónico de bajos | en camino |
 

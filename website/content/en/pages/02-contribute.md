@@ -21,7 +21,7 @@ Today telesintesis is developed and published only for macOS on Apple Silicon. W
 
 ### Machines
 
-Two are already in the code but not in the menu yet, because they are not finished: **teledrumz** (drum machine) and **teletaur** (bass synth). You can help finish one or propose a new one. The README explains [how to write a machine](https://github.com/mxldyn/telesintesis#write-a-machine).
+One is already in the code but not in the menu yet, because it is not finished: **teletaur** (bass synth). You can help finish it or propose a new one. The README explains [how to write a machine](https://github.com/mxldyn/telesintesis#write-a-machine).
 
 ### Effects
 

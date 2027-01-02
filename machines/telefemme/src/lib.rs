@@ -17,7 +17,6 @@ pub mod model;
 mod old;
 pub mod presets;
 mod rt;
-mod sends;
 mod seq;
 pub mod synth;
 mod tile;

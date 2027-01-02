@@ -6,7 +6,7 @@
 
 use crate::file::{Loaded, index};
 use crate::model::*;
-use crate::sends::{chorus_hz, feedback, reverb_secs};
+use tele_dsp::sends::{chorus_hz, feedback, reverb_secs};
 use crate::synth::{
     AMP_ATTACK, AMP_DECAY, FILTER_ATTACK, FILTER_DECAY, OP_ATTACK, OP_DECAY, cutoff_hz, damping, delay_secs, detune, edge_hz, env_secs, fade_secs, hold_secs, level_b, modulation, time_of,
 };

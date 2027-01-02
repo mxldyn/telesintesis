@@ -14,21 +14,12 @@ use tele_dsp::Sample;
 use tele_gfx::skin::{self, tok};
 use tele_gfx::widgets::{Rect, text, text_c, text_r};
 use tele_gfx::{Canvas, MouseEvent, MouseKind};
+use tele_ui::files::{Entry, home_places, list, matches, size_text};
 use tele_ui::i18n::t;
 
 /// Archivos más grandes no se cargan sólo para mostrarlos.
 const PREVIEW_MAX: u64 = 200 << 20;
 const ROW: i32 = 20;
-
-#[derive(Clone, Debug)]
-struct Entry {
-    name: String,
-    path: PathBuf,
-    dir: bool,
-    size: u64,
-    /// Slot del pool, cuando la lista es el pool del proyecto.
-    slot: Option<usize>,
-}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum BHit {
@@ -92,38 +83,6 @@ fn list_row(c: &mut Canvas, r: Rect, on: bool, focus: bool) -> u32 {
     skin::row(c, bar, on && focus)
 }
 
-fn size_text(bytes: u64) -> String {
-    if bytes >= 1 << 20 { format!("{:.1} MB", bytes as f64 / (1u64 << 20) as f64) } else { format!("{} kB", bytes.div_ceil(1024)) }
-}
-
-/// Carpetas y archivos de audio (.wav, .aif) de una carpeta, ordenados.
-fn list(dir: &Path) -> std::io::Result<Vec<Entry>> {
-    let mut entries = Vec::new();
-    for e in std::fs::read_dir(dir)?.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
-            continue;
-        }
-        let Ok(meta) = std::fs::metadata(e.path()) else { continue };
-        let wav = Sample::is_audio(Path::new(&name));
-        if meta.is_dir() || wav {
-            entries.push(Entry { name, path: e.path(), dir: meta.is_dir(), size: meta.len(), slot: None });
-        }
-    }
-    entries.sort_by(|a, b| b.dir.cmp(&a.dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
-    if let Some(parent) = dir.parent() {
-        entries.insert(0, Entry { name: "..".into(), path: parent.to_path_buf(), dir: true, size: 0, slot: None });
-    }
-    Ok(entries)
-}
-
-/// El nombre deja pasar la búsqueda: tiene todas sus palabras, en
-/// cualquier orden y sin mirar mayúsculas.
-fn matches(name: &str, search: &str) -> bool {
-    let name = name.to_lowercase();
-    search.to_lowercase().split_whitespace().all(|word| name.contains(word))
-}
-
 impl TeletrackUi {
     fn project_dir(&self) -> PathBuf {
         self.base_dir.clone().or_else(|| std::env::current_dir().ok()).unwrap_or_else(|| PathBuf::from("."))
@@ -136,17 +95,7 @@ impl TeletrackUi {
         }
         let project = self.project_dir();
         let mut places = vec![(t("tt.br.project").to_string(), Some(project.clone())), (t("tt.br.pool").to_string(), None)];
-        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-            for (name, sub) in [("HOME", ""), ("MUSIC", "Music"), ("DESKTOP", "Desktop"), ("DOWNLOADS", "Downloads")] {
-                let dir = if sub.is_empty() { home.clone() } else { home.join(sub) };
-                if dir.is_dir() {
-                    places.push((name.to_string(), Some(dir)));
-                }
-            }
-        }
-        if Path::new("/Volumes").is_dir() {
-            places.push(("VOLUMES".to_string(), Some(PathBuf::from("/Volumes"))));
-        }
+        places.extend(home_places().into_iter().map(|(name, dir)| (name, Some(dir))));
         let b = &mut self.gui.browser;
         b.places = places;
         b.in_places = false;
@@ -165,7 +114,7 @@ impl TeletrackUi {
     fn browse(&mut self, dir: Option<PathBuf>) {
         let from = self.gui.browser.dir.clone();
         let entries = match &dir {
-            Some(d) => match list(d) {
+            Some(d) => match list(d, Sample::is_audio) {
                 Ok(e) => e,
                 Err(e) => {
                     self.message = format!("{}: {e}", d.display());

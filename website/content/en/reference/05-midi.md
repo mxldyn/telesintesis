@@ -2,14 +2,14 @@
 title: MIDI
 ---
 
-- **Controller**: CC 1 = crossfader; CC 70–77 = the first eight parameters of the current page (on a telefemme, the eight knobs of its thumbnail).
+- **Controller**: CC 1 = crossfader; CC 70–77 = the first eight parameters of the current page (on a telefemme or a teledrumz, the eight knobs of its thumbnail).
 - **teletrack receives** notes on channels 1–8: they trigger audio tracks 1–8
   (note relative to C4 as transposition, velocity as volume), except those forwarded by a MIDI track.
 - **THRU**: a MIDI track with an input channel chosen (`I INPUT`, in the keyboard bar) forwards live, on its
   `CHAN`, the notes, controllers and pitch bend that reach it, without recording and also with the transport stopped. The
   `THRU` switch in that menu (or `t`) turns it off; it comes switched on and is saved with the part.
 - **teledrumz receives** notes on channel 10 with the General MIDI drum map
-  (36 BD, 38 SD, 39 CP, 42 CH, 46 OH, 45 LT, 50 HT, 56 CB); velocity > 100 = accent.
+  (36 bd, 38 sd, 37 rs, 39 cp, 41 bt, 45 lt, 47 mt, 50 ht, 42 ch, 46 oh, 49 cy, 56 cb, 70 sh, 75 cl, 80 sy, 58 sm), with their velocity. A program change on channel 11 chooses the pattern.
 - **telefemme receives** each track on its own channel: out of the box track 1 on 1, track 2 on 2, and so on up to 16. Change it with `midi`, at the top right of the keyboard in its detail view (click for the list, or use the wheel): 1 to 16, or `off` so the track receives nothing. It holds for every pattern and is saved with the project. Two tracks on the same channel sound together. A program change on channel 11 chooses the pattern.
 - **teletaur receives** notes on channel 12: monophonic, last-note priority;
   playing legato gives glide.

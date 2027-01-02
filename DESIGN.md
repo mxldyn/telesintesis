@@ -8,7 +8,7 @@ y rutea MIDI entre ellas.
 |---|---|---|
 | **telecomposer** | Host: setup, transporte, mixer, ruteo audio/MIDI, máquinas externas | MVP |
 | **teletrack** | Sampler/secuenciador de 8 pistas de audio + 8 MIDI (inspiración: Octatrack) | MVP |
-| **teledrumz** | Caja de ritmos sintetizada de 8 pistas | primera versión |
+| **teledrumz** | Caja de ritmos de 16 pads, con síntesis y samples (inspiración: Analog Rytm) | MVP |
 | **telefemme** | Sintetizador FM de 4 operadores, 16 pistas / 16 voces (inspiración: Digitone II) | primera versión |
 | **teletaur** | Sintetizador analógico monofónico de bajos (inspiración: Moog Minitaur) | primera versión |
 
@@ -194,8 +194,7 @@ Dependencias: `cpal`, `midir`, `ratatui` + `crossterm`, `rtrb`, `triple_buffer`,
 - teletaur: sobremuestreo del filtro (hoy sin oversampling; la saturación puede generar
   algo de aliasing en agudos), entrada de audio externa al filtro, sync entre osciladores,
   ruido, modo "un disparo" de envolventes.
-- teledrumz: slots de efectos teleplug, scenes, probabilidad/condiciones por
-  trig, retrig/flams, varios kits, grabación en vivo desde MIDI.
+- teledrumz: slots de efectos teleplug, song, cadena de patterns, salidas separadas.
 - teleplug: parámetros más allá de los 6 de la página, presets, plugins
   instrumento (generan audio desde MIDI), cadena de más de dos slots, mostrar
   en la TUI qué instancia quedó en bypass (hoy: aviso al pie), firma o índice

@@ -3,10 +3,57 @@
 //! reverb, y el delay a la reverb. El chorus y el delay respetan el paneo de
 //! cada pista; la reverb junta los dos lados.
 
-use crate::model::{SENDS, Send, delay_steps};
-use crate::synth::edge_hz;
+use crate::parts::edge_hz;
 use std::f32::consts::PI;
-use teleplug::Transport;
+
+macro_rules! sends {
+    ($($name:ident = $key:literal, $label:literal, $default:expr;)*) => {
+        /// Los efectos de envío y el nivel del pattern.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Send { $($name),* }
+        pub const SENDS: usize = [$($key),*].len();
+        pub const ALL_SENDS: [Send; SENDS] = [$(Send::$name),*];
+        impl Send {
+            pub const fn key(self) -> &'static str { match self { $(Send::$name => $key),* } }
+            pub const fn label(self) -> &'static str { match self { $(Send::$name => $label),* } }
+            pub const fn default_value(self) -> u8 { match self { $(Send::$name => $default),* } }
+        }
+    };
+}
+
+sends! {
+    DelTime = "d_time", "time", 100;
+    DelPing = "d_ping", "ping", 0;
+    DelWidth = "d_wdth", "wdth", 64;
+    DelFdbk = "d_fdbk", "fdbk", 50;
+    DelHp = "d_hp", "hpf", 20;
+    DelLp = "d_lp", "lpf", 100;
+    DelRev = "d_rev", "rev", 0;
+    DelVol = "d_vol", "vol", 100;
+    RevPre = "r_pre", "pre", 16;
+    RevDec = "r_dec", "dec", 70;
+    RevFreq = "r_freq", "freq", 64;
+    RevDamp = "r_damp", "damp", 40;
+    RevHp = "r_hp", "hpf", 20;
+    RevLp = "r_lp", "lpf", 110;
+    RevVol = "r_vol", "vol", 100;
+    ChoDepth = "c_dpth", "dpth", 60;
+    ChoSpd = "c_spd", "spd", 50;
+    ChoHp = "c_hp", "hpf", 0;
+    ChoWidth = "c_wdth", "wdth", 127;
+    ChoDel = "c_del", "del", 0;
+    ChoRev = "c_rev", "rev", 0;
+    ChoVol = "c_vol", "vol", 100;
+    Level = "level", "level", 100;
+}
+
+/// Tiempos del delay, en pasos: de 1/128 a una redonda.
+pub const DELAY_TIMES: [f32; 15] = [0.125, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 0.75, 1.0, 4.0 / 3.0, 1.5, 2.0, 8.0 / 3.0, 3.0, 4.0, 6.0, 8.0];
+
+/// El tiempo del delay del valor `v` (0..127), en pasos.
+pub fn delay_steps(v: u8) -> f32 {
+    DELAY_TIMES[(v as usize * (DELAY_TIMES.len() - 1) + 63) / 127]
+}
 
 /// Por debajo de esto no suena nada.
 const QUIET: f32 = 1e-7;
@@ -29,7 +76,7 @@ fn curve(at: &[f32; 5], v: u8) -> f32 {
 }
 
 /// Segundos que tarda la reverb en caer 60 dB. Al tope queda colgada.
-pub(crate) fn reverb_secs(v: u8) -> f32 {
+pub fn reverb_secs(v: u8) -> f32 {
     if v >= 127 { 120.0 } else { 0.485 * (v as f32 * 0.0245).exp() }
 }
 
@@ -44,12 +91,12 @@ fn chorus_hp(v: u8) -> f32 {
     curve(&[18.0, 75.0, 275.0, 590.0, 1_270.0], v)
 }
 
-pub(crate) fn chorus_hz(v: u8) -> f32 {
+pub fn chorus_hz(v: u8) -> f32 {
     0.293 + 0.02193 * v as f32
 }
 
 /// Cuánto vuelve de cada eco: desde 64, más de lo que salió.
-pub(crate) fn feedback(v: u8) -> f32 {
+pub fn feedback(v: u8) -> f32 {
     v as f32 / 64.0
 }
 
@@ -329,7 +376,7 @@ impl Bus {
     }
 }
 
-pub(crate) struct Sends {
+pub struct Sends {
     sr: f32,
     /// En el orden de la voz: delay, reverb, chorus.
     buses: [Bus; 3],
@@ -386,19 +433,19 @@ impl Sends {
     }
 
     /// Procesa lo que juntaron los envíos y lo suma a la salida.
-    pub fn process(&mut self, l: &mut [f32], r: &mut [f32], values: &[u8; SENDS], t: &Transport) {
+    pub fn process(&mut self, l: &mut [f32], r: &mut [f32], values: &[u8; SENDS], tempo: f64) {
         let n = l.len();
         let v = |s: Send| values[s as usize];
-        if self.run(CHORUS, n, values, t.tempo) {
+        if self.run(CHORUS, n, values, tempo) {
             let [delay, reverb, chorus] = &mut self.buses;
             delay.add(chorus, gain(v(Send::ChoDel)), n);
             reverb.add(chorus, gain(v(Send::ChoRev)), n);
         }
-        if self.run(DELAY, n, values, t.tempo) {
+        if self.run(DELAY, n, values, tempo) {
             let [delay, reverb, _] = &mut self.buses;
             reverb.add(delay, gain(v(Send::DelRev)), n);
         }
-        self.run(REVERB, n, values, t.tempo);
+        self.run(REVERB, n, values, tempo);
         for (k, s) in [(DELAY, Send::DelVol), (REVERB, Send::RevVol), (CHORUS, Send::ChoVol)] {
             let g = gain(v(s));
             for (out, bus) in [&mut *l, &mut *r].into_iter().zip(&self.buses[k].0) {
@@ -413,7 +460,6 @@ impl Sends {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::ALL_SENDS;
 
     const SR: f32 = 48_000.0;
 
@@ -425,7 +471,6 @@ mod tests {
         }
         set.iter().for_each(|&(s, v)| values[s as usize] = v);
         let mut sends = Sends::new(SR, 256);
-        let t = Transport { sample_rate: SR, tempo: 120.0, beat: 0.0, playing: true };
         let mut out = [Vec::new(), Vec::new()];
         for block in 0..(secs * SR) as usize / 256 {
             sends.clear(256);
@@ -433,7 +478,7 @@ mod tests {
                 hit.iter().enumerate().for_each(|(side, x)| sends.bus(bus, side)[..48].fill(*x));
             }
             let (mut l, mut r) = ([0.0; 256], [0.0; 256]);
-            sends.process(&mut l, &mut r, &values, &t);
+            sends.process(&mut l, &mut r, &values, 120.0);
             out[0].extend(l);
             out[1].extend(r);
         }

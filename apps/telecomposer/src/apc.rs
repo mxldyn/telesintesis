@@ -178,6 +178,23 @@ impl Apc {
         Self { dev: Some(Controller::open(PORT, mode(0x41), mode(0x40))), ..Self::default() }
     }
 
+    /// El aparato toca por su cuenta la luz de lo que se aprieta y se suelta:
+    /// ya no se sabe cómo quedó, y hay que mandarla aunque no haya cambiado.
+    fn forget_light(&mut self, msg: &MidiMsg) {
+        if !matches!(msg.kind(), 0x80 | 0x90) {
+            return;
+        }
+        let note = msg.data[1];
+        if (note as usize) < PADS {
+            let at = (ROWS - 1 - note as usize / COLS) * COLS + note as usize % COLS;
+            if let Some(pad) = self.pads.get_mut(at) {
+                *pad = None;
+            }
+        } else {
+            self.keys.remove(&[0x90 | (msg.data[0] & 0x0F), note]);
+        }
+    }
+
     pub(crate) fn unlock_fader(&mut self) {
         self.fader = None;
     }
@@ -189,6 +206,9 @@ impl App {
     pub(crate) fn apc_tick(&mut self) {
         let Some(dev) = &self.apc.dev else { return };
         let (epoch, input): (u32, Vec<MidiMsg>) = (dev.epoch(), dev.rx.try_iter().collect());
+        for msg in &input {
+            self.apc.forget_light(msg);
+        }
         if self.loading.is_none() {
             for msg in input {
                 self.apc_input(msg);
@@ -614,6 +634,19 @@ mod tests {
     fn the_top_left_pad_is_the_first_note_of_the_top_row_of_the_device() {
         // El aparato numera desde abajo a la izquierda: 0x00 abajo, 0x20 arriba.
         assert_eq!((pad_note(0, 0), pad_note(7, 0), pad_note(0, 4), pad_note(7, 4)), (0x20, 0x27, 0x00, 0x07));
+    }
+
+    #[test]
+    fn what_is_pressed_or_released_gets_its_light_again() {
+        let lit = Some((5, 0, 0));
+        let mut apc = Apc { pads: vec![lit; PADS], keys: HashMap::from([([0x90, SESSION], 1), ([0x92, SOLO], 1)]), ..Apc::default() };
+        // El de abajo a la izquierda, al soltarlo, y el de arriba, al tocarlo.
+        for data in [[0x80, pad_note(0, ROWS - 1), 0], [0x90, pad_note(3, 0), 127], [0x92, SOLO, 127], [0xB0, 7, 9]] {
+            apc.forget_light(&MidiMsg { data, ..MidiMsg::default() });
+        }
+        let gone: Vec<usize> = (0..PADS).filter(|&i| apc.pads[i].is_none()).collect();
+        assert_eq!(gone, [3, (ROWS - 1) * COLS]);
+        assert_eq!(apc.keys.into_keys().collect::<Vec<_>>(), [[0x90, SESSION]]);
     }
 
     #[test]

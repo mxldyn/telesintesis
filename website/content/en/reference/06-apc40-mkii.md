@@ -10,7 +10,7 @@ For the composer, always:
 - **Buttons 1-8 (ACTIVATOR) and SOLO**: mute and solo for those channels. The number lit = the channel sounds.
 - **DEVICE ← →** (1 and 2): the previous and the next machine on the main screen, in the order you see them (row by row, left to right). Inside the detail of a teletrack they step through its tracks: the eight audio ones and then the eight MIDI ones, wrapping around; in that of a telefemme, its sixteen (in the other machines, they move to the neighbouring machine). With the PATTERNS view open, they move to the PATTERNS view of the neighbouring teletrack (machines that do not have that view are skipped).
 - **DETAIL VIEW** (8): the next view of the mixer, like `Tab`.
-- **SESSION**: goes to the PATTERNS view of the chosen teletrack or telefemme (it enters the machine if needed), with the pads starting at the row of the pattern that is playing: the white `pads` frame marks them on screen. Pressed again, it returns to its main view. Lit = PATTERNS is showing.
+- **SESSION**: goes to the PATTERNS view of the chosen teletrack, telefemme or teledrumz (it enters the machine if needed), with the pads starting at the row of the pattern that is playing: the white `pads` frame marks them on screen. Pressed again, it returns to its main view. Lit = PATTERNS is showing.
 - **PLAY**: play / stop.
 - **The TEMPO knob**: the global tempo, in steps of 1 bpm; with **SHIFT** held, in steps of 0.1.
 - **NUDGE −** and **NUDGE +**: like the `nudge −` `nudge +` keys of the small tempo window: while they are
@@ -32,5 +32,13 @@ For the chosen machine (the one on view or, on the main screen, the one with the
 - **DEV. LOCK** (6): ties the A-B slider to the crossfader of the chosen machine. While lit it keeps moving that one, even if you go to another; everything else (pads, knobs, A|B) goes to the one you choose. Once more releases it. On a machine with no crossfader it does nothing. It is not saved with the project.
 
 With a telefemme, the pads and the knobs do the same with its patterns and the eight assigned knobs of its thumbnail; **CLIP STOP 1-8** play the notes of the scale from the chosen octave, and in its detail **SHIFT** + the BANK SELECT ← → arrows change it. **STOP ALL CLIPS** silences everything.
+
+With a teledrumz, the pads are the patterns on the main screen and in PATTERNS. With its detail open:
+
+- **The 4×4 at the bottom left**: the 16 pads, in the colour of their sound. In scene mode, the 16 scenes.
+- **The 4×4 at the bottom right**: how hard they sound (the unit's pads don't measure it), from the softest at the bottom left to the hardest at the top right. **CLIP/DEV. VIEW** switches them for the 16 steps of the chosen pad.
+- **The top row**: repeat the pad you press at 1/8, 1/16 or 1/32; triplets; accent; FILL; choose the pad without playing it; fixed level.
+- **DEV. ON/OFF**: the 16 pads are the mutes. **A|B** presses the crossfader's `A` or `B`: the pads, or CLIP STOP 1-8, choose the scene of that side.
+- **CLIP STOP 1-8** play pads 1-8. The BANK SELECT ← → arrows change pad (octave, in chromatic) and ↑ ↓ change page. The knobs at the top are the volume of the 16 pads, as on the others.
 
 The colour of a pattern is chosen on its card (PATTERNS view, COLOR row; with several chosen it goes to all of them). It is saved with the project.

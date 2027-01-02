@@ -5,14 +5,13 @@
 //! en cada bloque se juntan las que caen adentro, se ordenan y se tocan.
 
 use crate::model::*;
-use crate::sends::Sends;
 use crate::synth::{BlockCtx, CONTROL, Lfo, Mix, NoteOn, Voice, lfo_hz, warm_up};
 use crate::{Back, Cmd, Shared};
+use tele_dsp::sends::Sends;
 use rtrb::{Consumer, Producer};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use tele_core::{Machine, MidiMsg, ProcessContext, Transport};
-use tele_seq::cond_passes;
 
 /// Voces robadas que todavía se están apagando.
 const FADES: usize = VOICES;
@@ -115,60 +114,10 @@ pub(crate) struct TelefemmeRt {
     a4: f32,
 }
 
-/// Cómo cuenta una pista: cuánto dura un paso, su largo y, si todas vuelven a
-/// empezar juntas, cada cuánto.
-#[derive(Clone, Copy)]
-struct Clock {
-    step: f64,
-    len: usize,
-    /// Negras de una vuelta entera y pasos que entran en ella.
-    period: Option<(f64, i64)>,
-}
-
-impl Clock {
-    fn of(p: &Pattern, t: usize) -> Self {
-        let (len, speed) = p.track_clock(t);
-        let step = step_beats(speed);
-        let period = (p.per_track && p.length > 0).then(|| {
-            let beats = p.length as f64 * step_beats(p.speed);
-            (beats, ((beats / step - 1e-6).ceil() as i64).max(1))
-        });
-        Self { step, len, period }
-    }
-
-    /// Cuándo empieza el paso `k`, en negras desde el arranque.
-    fn time(&self, k: i64) -> f64 {
-        match self.period {
-            Some((beats, steps)) => k.div_euclid(steps) as f64 * beats + k.rem_euclid(steps) as f64 * self.step,
-            None => k as f64 * self.step,
-        }
-    }
-
-    /// Por qué paso va a las `beat` negras, con su fracción.
-    fn at(&self, beat: f64) -> (i64, f64) {
-        let (base, rest) = match self.period {
-            Some((beats, steps)) => {
-                let lap = (beat / beats + 1e-9).floor();
-                (lap as i64 * steps, beat - lap * beats)
-            }
-            None => (0, beat),
-        };
-        let x = rest / self.step;
-        let k = (x + 1e-7).floor();
-        (base + k as i64, (x - k).max(0.0))
-    }
-
-    /// El paso del pattern y la vuelta de la pista.
-    fn step_of(&self, k: i64) -> (usize, u32) {
-        let len = self.len as i64;
-        match self.period {
-            Some((_, steps)) => {
-                let (lap, at) = (k.div_euclid(steps), k.rem_euclid(steps));
-                ((at % len) as usize, (lap * ((steps + len - 1) / len) + at / len) as u32)
-            }
-            None => (k.rem_euclid(len) as usize, k.div_euclid(len) as u32),
-        }
-    }
+/// Cómo cuenta la pista `t`.
+fn clock_of(p: &Pattern, t: usize) -> Clock {
+    let (len, speed) = p.track_clock(t);
+    Clock::new(len, step_beats(speed), (p.per_track && p.length > 0).then(|| p.length as f64 * step_beats(p.speed)))
 }
 
 /// Cada cuántas negras se puede pasar al pattern en cola.
@@ -431,7 +380,7 @@ impl TelefemmeRt {
         if beat < 0.0 {
             return;
         }
-        let clock = Clock::of(&self.patterns[self.pattern], track);
+        let clock = clock_of(&self.patterns[self.pattern], track);
         let (k, part) = clock.at(beat);
         let (k, part) = if part > 0.5 { (k + 1, part - 1.0) } else { (k, part) };
         let take = Take { track, note, at: beat, k, held: true };
@@ -444,7 +393,7 @@ impl TelefemmeRt {
     fn live_off(&mut self, track: usize, note: u8, ahead: f64) {
         self.release(track, |s| s.live && s.voice.note == note);
         let (start, now) = (self.start, self.last_beat + ahead);
-        let step = Clock::of(&self.patterns[self.pattern], track).step;
+        let step = clock_of(&self.patterns[self.pattern], track).step;
         for t in self.takes.iter_mut().flatten().filter(|t| t.held && t.track == track && t.note == note) {
             t.held = false;
             if let Some(start) = start {
@@ -528,7 +477,7 @@ impl TelefemmeRt {
         let bpf = tr.beats_per_frame;
         let frame_of = |beat: f64| ((start + beat - tr.beat) / bpf - 1e-3).ceil();
         let inside = |f: f64| f >= from as f64 && f < to as f64;
-        let clock = Clock::of(pattern, t);
+        let clock = clock_of(pattern, t);
         let track = &pattern.tracks[t];
         let frames = clock.step / bpf;
         let first = clock.at((tr.beat_at(from) - start).max(0.0)).0;
@@ -724,7 +673,7 @@ impl TelefemmeRt {
         for t in 0..TRACKS {
             sh.track_voices[t].store(active().filter(|s| s.voice.track == t && !s.voice.is_releasing()).count() as i32, Ordering::Relaxed);
             let pos = self.start.filter(|&s| s <= now).map_or(-1.0, |s| {
-                let clock = Clock::of(&self.patterns[self.pattern], t);
+                let clock = clock_of(&self.patterns[self.pattern], t);
                 let (k, part) = clock.at(now - s);
                 clock.step_of(k).0 as f32 + part as f32
             });
@@ -806,10 +755,9 @@ impl Machine for TelefemmeRt {
         }
         self.stretch(ctx, from, frames);
 
-        let t = teleplug::Transport { sample_rate: self.sr, tempo: tr.tempo, beat: tr.beat, playing: tr.playing };
         let values = self.patterns[self.pattern].sends;
         if let Some(s) = &mut self.sends {
-            s.process(ctx.out_l, ctx.out_r, &values, &t);
+            s.process(ctx.out_l, ctx.out_r, &values, tr.tempo);
         }
         self.publish(&tr, frames);
     }

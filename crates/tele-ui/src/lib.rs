@@ -2,6 +2,7 @@
 
 pub mod bpm;
 pub mod fxdraw;
+pub mod files;
 pub mod i18n;
 pub mod typed;
 pub mod steps;

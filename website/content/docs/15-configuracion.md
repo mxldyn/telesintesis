@@ -119,7 +119,7 @@ Casi todos los instrumentos están afinados con el la en 440 Hz. En la solapa **
 
 ![La solapa proyecto: la afinación y, abajo, cómo la sigue cada instrumento VST.](/img/shots/config-proyecto.png)
 
-telefemme y teletaur la siguen siempre. Cada instrumento VST calcula su propia afinación, así que elegís cómo la sigue:
+telefemme, teletaur y la síntesis de teledrumz la siguen siempre. Cada instrumento VST calcula su propia afinación, así que elegís cómo la sigue:
 
 | Opción | Qué hace |
 |---|---|
@@ -129,7 +129,7 @@ telefemme y teletaur la siguen siempre. Cada instrumento VST calcula su propia a
 
 Probá primero `por nota`. Si el plugin no cambia de altura, mirá en su ventana qué rango de pitch bend tiene, elegí `bend` y poné ese. Diva y ACE, por ejemplo, traen 7 semitonos para abajo.
 
-> **Ojo:** los samples de teletrack, teledrumz y los aparatos de afuera no la siguen. Con otra afinación, van a sonar corridos contra el resto.
+> **Ojo:** los samples y los aparatos de afuera no la siguen. Con otra afinación, van a sonar corridos contra el resto.
 
 ## Dónde se guarda cada cosa
 

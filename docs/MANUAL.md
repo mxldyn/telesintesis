@@ -417,14 +417,48 @@ el filtro, el delay y la reverb), con las que van en A y B; `ot2tele.py <proyect
 Los slices de cada sample se guardan solos en `nombre.wav.tele`, al lado del audio. La escucha del navegador
 sale por la salida CUE: el par físico y el nivel se eligen en la [configuración](#configuración).
 
-**teledrumz** (mismas teclas de pasos, pistas, páginas y p-locks que teletrack)
+**teledrumz** (caja de ritmos de 16 pads, con síntesis y sample en cada uno)
 
 | Tecla | Acción |
 |---|---|
-| `Enter` (en SYNTH) | siguiente modelo de la pista (KICK SNARE CLAP HAT TOM METAL) |
-| `b` | escuchar el sonido de la pista |
-| `z` + paso | acento |
-| `m` · `p`/`l` + paso · `c`/`v` | mute · pattern / largo · copiar / pegar |
+| `1` `2` `3` `4`, y con `⇪` también `q w e r`, `a s d f`, `z x c v` | tocan los pads, en el mismo orden que se ven |
+| `←` `→` · `⌥←` `⌥→` | pad · paso con el cursor |
+| `↑` `↓` (con `Shift`, de a 8) | mueve la última perilla tocada; sin ninguna, cambia de fila de pads |
+| `Shift-Enter` · `j` | pone o saca el trig del paso · lock trig (sólo cambia parámetros, sin golpe) |
+| `k` | toma el paso para p-lockear: las perillas escriben en él. `k` o `Esc` lo sueltan |
+| `⌫` | saca el lock de la última perilla; si no tiene, vacía el paso. En scene, saca el cambio o vacía la scene |
+| `s` | modo scene · `Esc` vuelve a tocar |
+| `l` | samples |
+| `v` | vista STEP / LAS 16 |
+| `[` `]` · `f` | página · seguir lo que suena |
+| `{` `}` · `Tab` | pattern anterior / siguiente · vista PATTERNS (`n` renombra, `⌫` vacía) |
+| `m` · `e` · `g` | mute del pad · FILL · grabar |
+| `Enter` | la secuencia vuelve al principio |
+| `,` `.` | octava del modo cromático |
+| `⌥⇧←` `⌥⇧→` | corre los trigs de la pista un paso |
+| `⌘C` `⌘V` | copia y pega el paso; en scene, la scene; en PATTERNS, el pattern con su kit y sus samples |
+
+Con el ratón: un clic en un pad lo toca, más fuerte cuanto más arriba. Un clic en un paso lo pone o lo saca y arrastrar arriba o abajo
+cambia su fuerza. Las perillas se arrastran (con `⌘`, fino), giran con la rueda y dos clics las asignan a una de la miniatura o las
+vuelven a su valor inicial (con un paso tomado, sacan el lock).
+
+- **Pads**: el 1 está abajo a la izquierda. Modos: `tocar`, `mute`, `cromático` (16 notas del elegido), `16 vel` (16 fuerzas) y `scene`.
+- **Sonido**: cada pad suma un modelo de síntesis (`syn`, ocho perillas que cambian con él) y un `sample`; los dos pasan por el filtro
+  (siete tipos), la envolvente, el `ovr` y un LFO a cualquier parámetro. `choke` (1-4) junta pads que se cortan entre sí. El delay y la
+  reverb (`envíos`) son del kit.
+- **Modelos**: 32, y seis más que terminan en `v1`: los de la primera teledrumz.
+- **Sonidos**: 22 de fábrica. Los propios se guardan en `~/.telesintesis/teledrumz.presets` y están en todos los proyectos. No llevan el sample.
+- **Samples**: hasta 127 por proyecto. Un archivo soltado sobre un pad se carga en él.
+- **Kits**: hasta 128 por proyecto, ocho de fábrica. Un kit son los 16 sonidos, el delay y la reverb, las 16 scenes, los lados del crossfader y las ocho perillas de la
+  miniatura. Cada pattern elige uno, y varios pueden compartirlo.
+- **Scenes**: guardan los parámetros que se muevan en ellas, de cualquier pad. El crossfader va de la de `A` a la de `B`; lo que no es
+  continuo (tipos, modelos de onda) cambia a mitad de camino.
+- **Patterns**: 128 (A01–H16), de hasta 64 pasos, con swing, acento, reparto euclidiano y largo y velocidad por pista (`por pista`).
+  Cada paso tiene fuerza, nota, largo, microtiming, probabilidad, condición y retrig; `dispara` dice qué arranca con él (la síntesis, el
+  sample, la envolvente del filtro, el LFO).
+- **Grabar**: los golpes con su fuerza, las notas del modo cromático y las perillas (como p-locks). `cuantizar` los lleva al paso.
+
+Los proyectos hechos con la teledrumz anterior se abren y suenan igual: sus ocho pistas pasan a los pads bd, sd, cp, ch, oh, lt, ht y cb.
 
 **telefemme** (sintetizador FM de cuatro operadores, 16 pistas y 16 voces)
 
@@ -492,9 +526,6 @@ Los proyectos hechos con la telefemme anterior se abren y se convierten; el soni
 
 Páginas: OSC (WAV1 WAV2: sierra→cuadrada, TUN2 FIN2, MIX, SUB, GLID) · FILT (FREQ RESO FENV
 KTRK FDRV) · FENV y AENV (ADSR) · LFO (RATE WAVE, a PTCH y FILT) · NOTE (NOTE VEL LEN VOL DRV).
-
-Páginas de teledrumz: **SYNTH** (TUNE, DEC, TONE, PNCH: su efecto depende del modelo) y **AMP**
-(VOL, PAN, DRV, CHOKE: las pistas del mismo grupo se cortan entre sí; CH y OH vienen en el 1).
 
 **Las máquinas del proyecto.** Un proyecto nuevo arranca con una sola, una teletrack vacía. Con `+ AGREGAR MÁQUINA` (el botón
 chico de la esquina de abajo a la derecha del lienzo; clic, o `Enter` sobre él) se abre una lista de tipos —teletrack, teledrumz, telefemme, teletaur— y la que elijas se agrega y entra por el primer canal
@@ -684,14 +715,14 @@ de cinco contactos, de MIDI.
 
 ## MIDI
 
-- **Controlador**: CC 1 = crossfader; CC 70–77 = los ocho primeros parámetros de la página actual (en una telefemme, las ocho perillas de su miniatura).
+- **Controlador**: CC 1 = crossfader; CC 70–77 = los ocho primeros parámetros de la página actual (en una telefemme o una teledrumz, las ocho perillas de su miniatura).
 - **teletrack recibe** notas en los canales 1–8: disparan las pistas de audio 1–8
   (nota relativa a C4 como transposición, velocity como volumen), salvo las que reenvía una pista MIDI.
 - **THRU**: una pista MIDI con un canal de entrada elegido (`I INPUT`, en la barra del teclado) reenvía en vivo por su
   `CHAN` las notas, controles y pitch bend que le llegan, sin grabar y también con el transporte detenido. La llave
   `THRU` de ese menú (o `t`) lo apaga; viene encendida y se guarda con la part.
 - **teledrumz recibe** notas en el canal 10 con el mapa de batería General MIDI
-  (36 BD, 38 SD, 39 CP, 42 CH, 46 OH, 45 LT, 50 HT, 56 CB); velocity > 100 = acento.
+  (36 bd, 38 sd, 37 rs, 39 cp, 41 bt, 45 lt, 47 mt, 50 ht, 42 ch, 46 oh, 49 cy, 56 cb, 70 sh, 75 cl, 80 sy, 58 sm), con su velocity. Un cambio de programa en el canal 11 elige el pattern.
 - **telefemme recibe** cada pista por su canal: de fábrica, la pista 1 por el 1, la 2 por el 2, y así hasta la 16. Se cambia con `midi`, arriba a la derecha del teclado de su detalle (clic para la lista, o la rueda): de 1 a 16, u `off` para que la pista no reciba. Vale para todos los patterns y se guarda con el proyecto. Dos pistas con el mismo canal suenan juntas. Un cambio de programa en el canal 11 elige el pattern.
 - **teletaur recibe** notas en el canal 12: monofónico, prioridad a la última nota;
   tocar ligado hace glide.
@@ -719,9 +750,9 @@ Del composer, siempre:
 
 - **Faders 1-8 y MASTER**: el volumen de los canales 1-8 del mixer y el del principal.
 - **Botones 1-8 (ACTIVATOR) y SOLO**: mute y solo de esos canales. El número encendido = el canal suena.
-- **DEVICE ← →** (1 y 2): la máquina anterior y la siguiente en la pantalla principal, en el orden en que se ven (por filas, de izquierda a derecha). Dentro del detalle de una teletrack recorren sus pistas: las ocho de audio y después las ocho MIDI, dando la vuelta; en el de una telefemme, sus dieciséis (en las otras máquinas, pasan a la máquina de al lado). Con la vista PATTERNS abierta, pasan a la vista PATTERNS de la teletrack de al lado (las máquinas que no tienen esa vista se saltean).
+- **DEVICE ← →** (1 y 2): la máquina anterior y la siguiente en la pantalla principal, en el orden en que se ven (por filas, de izquierda a derecha). Dentro del detalle de una teletrack recorren sus pistas: las ocho de audio y después las ocho MIDI, dando la vuelta; en el de una telefemme o una teledrumz, sus dieciséis (en las otras máquinas, pasan a la máquina de al lado). Con la vista PATTERNS abierta, pasan a la vista PATTERNS de la teletrack de al lado (las máquinas que no tienen esa vista se saltean).
 - **DETAIL VIEW** (8): la vista siguiente del mixer, como `Tab`.
-- **SESSION**: va a la vista PATTERNS de la teletrack o telefemme elegida (entra a la máquina si hace falta), con los pads desde la fila del pattern que suena: el recuadro blanco `pads` los marca en la pantalla. Otra vez, vuelve a su vista principal. Encendido = se ve PATTERNS.
+- **SESSION**: va a la vista PATTERNS de la teletrack, telefemme o teledrumz elegida (entra a la máquina si hace falta), con los pads desde la fila del pattern que suena: el recuadro blanco `pads` los marca en la pantalla. Otra vez, vuelve a su vista principal. Encendido = se ve PATTERNS.
 - **PLAY**: play / stop.
 - **La perilla TEMPO**: el tempo general, de a 1 bpm; con **SHIFT** apretado, de a 0,1.
 - **NUDGE −** y **NUDGE +**: como las teclas `nudge −` `nudge +` de la ventanita del tempo: mientras se
@@ -743,6 +774,14 @@ De la máquina elegida (la que se ve o, en la pantalla principal, la del foco; c
 - **DEV. LOCK** (6): ata el deslizador A-B al crossfader de la máquina elegida. Mientras está encendido la sigue moviendo a ella, aunque pases a otra; todo lo demás (pads, perillas, A|B) va a la que elijas. Otra vez, lo suelta. En una máquina sin crossfader no hace nada. No se guarda con el proyecto.
 
 Con una telefemme, los pads y las perillas hacen lo mismo con sus patterns y las ocho perillas asignadas de su miniatura; **CLIP STOP 1-8** tocan las notas de la escala desde la octava elegida, y en su detalle **SHIFT** + las flechas ← → de BANK SELECT la cambian. **STOP ALL CLIPS** calla todo.
+
+Con una teledrumz, los pads son los patterns en la pantalla principal y en PATTERNS. Con su detalle abierto:
+
+- **Los 4×4 de abajo a la izquierda**: los 16 pads, con el color de su sonido. En modo scene, las 16 scenes.
+- **Los 4×4 de abajo a la derecha**: con qué fuerza suenan (los pads del aparato no la miden), de la más suave abajo a la izquierda a la más fuerte arriba a la derecha. **CLIP/DEV. VIEW** los cambia por los 16 pasos del pad elegido.
+- **La fila de arriba**: repetir el pad que se aprieta a 1/8, 1/16 o 1/32; tresillos; acento; FILL; elegir el pad sin tocarlo; fuerza fija.
+- **DEV. ON/OFF**: los 16 pads son los mutes. **A|B** aprieta la `A` o la `B` del crossfader: los pads, o CLIP STOP 1-8, eligen la scene de ese lado.
+- **CLIP STOP 1-8** tocan los pads 1-8. Las flechas ← → de BANK SELECT cambian de pad (en cromático, de octava) y ↑ ↓ de página. Las perillas de arriba son el volumen de los 16 pads, como en las otras.
 
 El color de un pattern se elige en su ficha (vista PATTERNS, fila COLOR; con varios elegidos va a todos). Se guarda con el proyecto.
 
@@ -840,8 +879,8 @@ frecuencia) y se guarda solo. Abajo a la derecha dice la versión que está corr
 - **AFINACIÓN (LA 4)**: a cuántos Hz va el la de referencia, de 400 a 480 (440 de fábrica). Se
   mueve con clic, arrastre, la rueda o `←` `→` (de a 1 Hz), y se escribe con decimales tocando el
   número o tecleándolo (`432`, `442.5`; `Enter` confirma). Al lado, cuánto es eso en centésimos de
-  semitono. La siguen siempre telefemme y teletaur, también las notas que están sonando. No la
-  siguen los samples de teletrack, teledrumz, las notas del efecto COMB ni los aparatos de afuera.
+  semitono. La siguen siempre telefemme, teletaur y la síntesis de teledrumz, también las notas que están
+  sonando. No la siguen los samples, las notas del efecto COMB ni los aparatos de afuera.
   Se deshace con `⌘Z`.
 - **INSTRUMENTOS VST**: cada plugin calcula su propia afinación, así que se elige cómo la sigue
   cada uno:
@@ -965,9 +1004,9 @@ plugins se cargan de nuevo con su estado (la ventana se cierra).
 Un instrumento VST es una máquina más. En **ADD MACHINE**, `VST MACHINE` entra a las marcas
 de instrumentos y, dentro de cada una, a sus plugins (`< ..`, `Esc` o `←` vuelven; la rueda,
 las flechas y `PgUp`/`PgDn` corren las listas). Al elegir uno se agrega la máquina en el
-primer canal libre del mixer, con ese instrumento cargado, y se abre su ventana. (Las demás
-máquinas que no son teletrack figuran apagadas, con `(soon)`: todavía no se pueden agregar;
-los proyectos que ya las tienen se siguen abriendo.)
+primer canal libre del mixer, con ese instrumento cargado, y se abre su ventana. (teletaur
+figura apagada, con `(soon)`: todavía no se puede agregar; los proyectos que ya la tienen se
+siguen abriendo.)
 
 La máquina no tiene pantalla propia: todo está en su miniatura, que lleva el nombre del
 instrumento. Por eso no se abre con `Enter`, y `|`, `` ` `` y `F1` la saltean al recorrer las
@@ -1041,7 +1080,7 @@ cargo run -p telecomposer --example midi_send -- 2 1=127   # puerto virtual que 
 cargo run --release -p telecomposer --example bench        # CPU de teletrack a full
 cargo run --release -p telecomposer --example blocks -- proyecto.teleproj 30 128   # bloques más lentos de un proyecto
 cargo run --release -p telecomposer --example blocks -- proyecto.teleproj 80 128 9 6   # ídem, cambiando de pattern cada 9 s entre los 6 primeros
-cargo run --release -p teledrumz --example bench           # CPU de teledrumz, peor caso (0,7 %)
+cargo run --release -p teledrumz --example bench           # CPU de teledrumz, un kit de fábrica (1,0 %; con todo encendido, 5,2 %)
 cargo run --release -p tele-engine --example bench          # CPU del mixer, 16 canales con efectos (0,8 %)
 cargo run --release -p telefemme --example bench           # CPU de telefemme, 16 voces (1,6 %; con todo encendido, 3,6 %)
 cargo run --release -p teletaur --example bench            # CPU de teletaur (0,12 %)

@@ -46,9 +46,9 @@ plugins are loaded again with their state (the window closes).
 A VST instrument is one more machine. In **ADD MACHINE**, `VST MACHINE` enters the instrument
 brands and, within each one, its plugins (`< ..`, `Esc` or `←` go back; the wheel,
 the arrows and `PgUp`/`PgDn` scroll the lists). Choosing one adds the machine on the
-first free mixer channel, with that instrument loaded, and opens its window. (The other
-machines that are not teletrack are listed greyed out, with `(soon)`: they cannot be added yet;
-projects that already have them still open.)
+first free mixer channel, with that instrument loaded, and opens its window. (teletaur
+is listed greyed out, with `(soon)`: it cannot be added yet; projects that already have it
+still open.)
 
 The machine has no screen of its own: everything is on its thumbnail, which carries the name of the
 instrument. That is why it is not opened with `Enter`, and `|`, `` ` `` and `F1` skip it when cycling through the
