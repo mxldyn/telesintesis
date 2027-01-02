@@ -995,6 +995,8 @@ pub struct Gui {
     pub(crate) surface_at: (usize, usize),
     /// La página de slices que muestran sus botones de disparo.
     pub(crate) surface_slices: usize,
+    /// La página de scenes en esos botones, con A o B apretado.
+    pub(crate) surface_scenes: usize,
     /// El tramo de la secuencia que muestran sus pads (ver `step_pads_from`).
     surface_step: usize,
     /// La última vez que una superficie pidió su grilla de pads, y de qué
@@ -1002,7 +1004,7 @@ pub struct Gui {
     pub(crate) surface_seen: std::cell::Cell<Option<(usize, usize, Instant)>>,
     /// Apretado A (false) o B (true): el próximo número de scene va a ese
     /// extremo del crossfader, como SCENE A/B + un trig en el Octatrack.
-    scene_arm: Option<bool>,
+    pub(crate) scene_arm: Option<bool>,
     /// Modo teclado (Bloq Mayús o la llave KEYS): en una pista MIDI, también
     /// las letras de abajo de los números tocan (los sostenidos).
     keys_mode: bool,
@@ -1125,6 +1127,7 @@ impl Default for Gui {
             page_focus: false,
             surface_at: (0, 0),
             surface_slices: 0,
+            surface_scenes: 0,
             surface_step: 0,
             surface_seen: Default::default(),
             patterns: Default::default(),
@@ -3446,6 +3449,35 @@ impl TeletrackUi {
                 None => PadLight::Off,
             })
             .collect()
+    }
+
+    /// Con A o B apretado, los botones son las scenes: late la de ese lado y
+    /// se encienden las que tienen algo.
+    pub(crate) fn scene_lights(&self, side: bool, n: usize) -> Vec<tele_ui::PadLight> {
+        use tele_ui::PadLight;
+        let now = self.scene_index(side);
+        (self.scene_page(n) * n..)
+            .take(n)
+            .map(|s| match self.part().scenes.get(s) {
+                Some(_) if s == now => PadLight::Playing,
+                Some(scene) if scene.iter().any(|locks| *locks != EMPTY_LOCKS) => PadLight::On,
+                _ => PadLight::Off,
+            })
+            .collect()
+    }
+
+    /// La página de scenes a la vista, sin salirse de las que hay.
+    pub(crate) fn scene_page(&self, n: usize) -> usize {
+        self.gui.surface_scenes.min((SCENES - 1) / n.max(1))
+    }
+
+    /// Las flechas ← →: la página de scenes con A o B apretado, o la de slices.
+    pub(crate) fn scroll_triggers(&mut self, by: i32, n: usize) {
+        if self.gui.scene_arm.is_some() {
+            self.gui.surface_scenes = (self.scene_page(n) as i32 + by).clamp(0, ((SCENES - 1) / n.max(1)) as i32) as usize;
+        } else {
+            self.scroll_slices(by, n);
+        }
     }
 
     /// Dispara el slice del botón `i` (el sample entero, si no tiene slices).
@@ -10086,6 +10118,30 @@ mod tile_slice_tests {
         assert!(ui.playing_at(0).is_none());
         ui.surface_scroll(-1, 0, 8, 5);
         assert_eq!(ui.gui.surface_slices, 0);
+    }
+
+    #[test]
+    fn with_a_side_pressed_the_trigger_buttons_pick_its_scene() {
+        use tele_ui::{MachineUi, PadLight};
+        let (_, mut ui) = crate::new(Arc::new(teleplug::Registry::default()));
+        assert_eq!(ui.surface_side(), None);
+        ui.surface_next_side();
+        assert_eq!((ui.surface_side(), ui.surface_triggers(8)[0]), (Some(false), PadLight::Playing));
+        ui.surface_trigger(4, 8);
+        assert_eq!((ui.scene_index(false), ui.scene_index(true), ui.surface_triggers(8)[4]), (4, 1, PadLight::Playing));
+        // B, y la flecha: las scenes 9-16, sin correr los patterns.
+        ui.surface_next_side();
+        ui.surface_scroll(1, 0, 8, 5);
+        ui.surface_trigger(3, 8);
+        assert_eq!((ui.scene_index(false), ui.scene_index(true), ui.gui.surface_at), (4, 11, (0, 0)));
+        ui.surface_scroll(1, 0, 8, 5);
+        assert_eq!(ui.surface_triggers(8)[3], PadLight::Playing, "no hay más páginas");
+        ui.surface_steps_scroll(-1, 0, 8, 5);
+        ui.surface_trigger(0, 8);
+        assert_eq!(ui.scene_index(true), 0);
+        // Ninguno: vuelven los slices.
+        ui.surface_next_side();
+        assert_eq!((ui.surface_side(), ui.surface_triggers(8)[0]), (None, PadLight::Off));
     }
 
     #[test]

@@ -2184,9 +2184,9 @@ impl MachineUi for TeletrackUi {
     }
 
     fn surface_steps_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
-        // De costado, los slices de los botones de disparo; arriba y abajo, la secuencia.
+        // De costado, los slices (o las scenes) de los botones de disparo; arriba y abajo, la secuencia.
         if dx != 0 {
-            self.scroll_slices(dx, cols);
+            self.scroll_triggers(dx, cols);
         }
         if dy != 0 {
             self.scroll_step_pads(dy, cols, rows);
@@ -2223,11 +2223,33 @@ impl MachineUi for TeletrackUi {
     }
 
     fn surface_triggers(&self, n: usize) -> Vec<tele_ui::PadLight> {
-        self.slice_lights(n)
+        match self.gui.scene_arm {
+            Some(side) => self.scene_lights(side, n),
+            None => self.slice_lights(n),
+        }
     }
 
     fn surface_trigger(&mut self, i: usize, n: usize) {
-        self.fire_slice_button(i, n);
+        let Some(side) = self.gui.scene_arm else { return self.fire_slice_button(i, n) };
+        let scene = self.scene_page(n) * n + i;
+        if scene < SCENES {
+            self.select_scene(side, scene);
+        }
+    }
+
+    fn surface_side(&self) -> Option<bool> {
+        self.gui.scene_arm
+    }
+
+    fn surface_next_side(&mut self) {
+        let next = match self.gui.scene_arm {
+            None => Some(false),
+            Some(false) => Some(true),
+            Some(true) => None,
+        };
+        // Es el A o B de la miniatura: suelta lo otro que hubiera apretado.
+        self.tile_release();
+        self.gui.scene_arm = next;
     }
 
     fn surface_stop(&mut self) {
@@ -2235,6 +2257,12 @@ impl MachineUi for TeletrackUi {
     }
 
     fn surface_scroll(&mut self, dx: i32, dy: i32, cols: usize, _rows: usize) {
+        // Con A o B apretado, de costado son las páginas de scenes; en la
+        // vista de patterns, los patterns.
+        if dx != 0 && self.gui.scene_arm.is_some() && !self.surface_overview_on() {
+            self.scroll_triggers(dx, cols);
+            return;
+        }
         // De costado, también la página de slices de los botones de disparo.
         self.scroll_slices(dx, cols);
         let (bank0, col0) = self.surface_window(cols);

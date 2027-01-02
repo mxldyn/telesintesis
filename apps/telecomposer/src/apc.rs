@@ -30,7 +30,8 @@
 //!   Con su detalle abierto (y no en la vista de conjunto), la grilla es la
 //!   secuencia de la pista elegida: se ve y se edita;
 //! - CLIP STOP 1-8: sus botones de disparo (teletrack: los slices de la
-//!   pista elegida; ← → pasan a los ocho siguientes) y STOP ALL CLIPS, que
+//!   pista elegida; ← → pasan a los ocho siguientes; con A|B, las scenes de
+//!   ese lado del crossfader) y STOP ALL CLIPS, que
 //!   detiene lo disparado;
 //! - las ocho perillas de DEVICE CONTROL y las ocho de arriba (las dos
 //!   filas mueven lo mismo), mientras no haya un canal elegido;
@@ -53,6 +54,7 @@ const SOLO: u8 = 0x31;
 const ACTIVATOR: u8 = 0x32;
 const TRACK_SELECT: u8 = 0x33;
 const CLIP_STOP: u8 = 0x34;
+const CROSSFADE_AB: u8 = 0x42;
 const STOP_ALL: u8 = 0x51;
 const SHIFT: u8 = 0x62;
 const NUDGE_MINUS: u8 = 0x64;
@@ -246,6 +248,19 @@ impl App {
         self.apc.picked = Some((channel, self.apc_machine()));
     }
 
+    /// A|B de un canal: el lado del crossfader de su máquina al que van las
+    /// scenes de CLIP STOP. Si no era la elegida, la elige, y un lado que
+    /// tuviera apretado sigue.
+    fn apc_side(&mut self, channel: usize) {
+        let Some(i) = self.apc_source(channel) else { return };
+        let same = self.apc_machine() == Some(i);
+        self.apc_select(channel);
+        let m = &mut self.machines[i];
+        if same || m.surface_side().is_none() {
+            m.surface_next_side();
+        }
+    }
+
     /// Un mensaje del aparato.
     pub(crate) fn apc_input(&mut self, msg: MidiMsg) {
         let [_, number, value] = msg.data;
@@ -272,6 +287,7 @@ impl App {
                         m.surface_trigger(channel, COLS);
                     }
                 }
+                CROSSFADE_AB if channel < CHANNELS.min(COLS) => self.apc_side(channel),
                 STOP_ALL => {
                     if let Some(m) = machine.and_then(|i| self.machines.get_mut(i)) {
                         m.surface_stop();
@@ -426,7 +442,13 @@ impl App {
         for ch in 0..CHANNELS.min(COLS) {
             button(ch, TRACK_SELECT, selected == Some(ch));
         }
+        for ch in 0..CHANNELS.min(COLS) {
+            // 1 = A (amarillo), 2 = B (naranja).
+            let side = self.apc_source(ch).and_then(|i| self.machines.get(i)?.surface_side());
+            keys.push(([0x90 | ch as u8, CROSSFADE_AB], side.map_or(0, |b| 1 + b as u8)));
+        }
         let machine = self.apc_machine().and_then(|i| self.machines.get(i));
+        let mut button = |channel: usize, note: u8, on: bool| keys.push(([0x90 | channel as u8, note], on as u8));
         button(0, SESSION, self.view == View::Machine && machine.is_some_and(|m| m.surface_overview_on()));
         // Los botones de disparo: 1 encendido, 2 parpadea (lo que suena).
         let mut triggers = machine.map(|m| m.surface_triggers(COLS)).unwrap_or_default();

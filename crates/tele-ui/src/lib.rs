@@ -249,6 +249,13 @@ pub trait MachineUi {
     }
     /// Apretaron el botón de disparo `i` de los `n`.
     fn surface_trigger(&mut self, _i: usize, _n: usize) {}
+    /// El lado del crossfader que está apretado (`true` = B): mientras, los
+    /// botones de disparo eligen su scene. `None` = ninguno, o no tiene.
+    fn surface_side(&self) -> Option<bool> {
+        None
+    }
+    /// El botón A|B de la superficie: aprieta A, después B, y después ninguno.
+    fn surface_next_side(&mut self) {}
     /// Detener lo que se disparó.
     fn surface_stop(&mut self) {}
     /// Dónde está (0..127) el control `k` de los que la máquina saca a una
