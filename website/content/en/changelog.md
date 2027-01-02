@@ -1,3 +1,12 @@
+## 0.1.50 · January 2, 2027
+
+- **teledrumz**, a new machine: a drum machine with 16 pads, with synthesis and a sample on each, eight factory kits and a sequencer of up to 64 steps.
+- **Scenes in teledrumz**: 16 per kit, with a crossfader that goes from one to another through every point in between.
+- **teledrumz with the APC40**: the unit's pads are the 16 sounds, and on the right you choose how hard they sound or see the steps.
+- **Project tuning**: how many Hz the A is at. telefemme, teledrumz's synthesis and, if you like, the VST instruments follow it.
+- **The settings**, in tabs.
+- **APC40**: a pad's LED no longer stays off after you touch it.
+
 ## 0.1.45 · January 2, 2027
 
 - **APC40, track selection**: pressing the channel that is already selected opens its machine's detail, and once more goes back to the composer.

@@ -1,3 +1,12 @@
+## 0.1.50 · 2 de enero de 2027
+
+- **teledrumz**, una máquina nueva: una caja de ritmos de 16 pads, con síntesis y un sample en cada uno, ocho kits de fábrica y secuenciador de hasta 64 pasos.
+- **Scenes en teledrumz**: 16 por kit, con un crossfader que pasa de una a otra por todos los puntos intermedios.
+- **teledrumz con el APC40**: los pads del aparato son los 16 sonidos, y a la derecha se elige con qué fuerza suenan o se ven los pasos.
+- **Afinación del proyecto**: a cuántos Hz va el la. La siguen telefemme, la síntesis de teledrumz y, si querés, los instrumentos VST.
+- **La configuración**, en solapas.
+- **APC40**: el LED de un pad ya no queda apagado después de tocarlo.
+
 ## 0.1.45 · 2 de enero de 2027
 
 - **APC40, selección de canal**: apretar otra vez el canal que ya está elegido entra al detalle de su máquina, y otra vez vuelve al composer.
