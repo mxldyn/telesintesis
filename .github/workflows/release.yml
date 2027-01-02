@@ -26,8 +26,12 @@ jobs:
             ~/.cargo/git
             target
           key: dmg-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      # Lo que trae la versión, del registro que muestra el sitio: sin eso no sale.
+      - run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on = ($2 == v); next} on' website/content/en/changelog.md > notes.md
+          grep -q '^- ' notes.md
       - run: sh website/tools/package-macos.sh
       # El archivo lleva la versión de Cargo.toml: tiene que ser la de la etiqueta.
       - run: test -f "website/downloads/telesintesis-${GITHUB_REF_NAME#v}-macos-arm64.dmg"
-      - run: gh release create "$GITHUB_REF_NAME" website/downloads/*.dmg --verify-tag --title "telesintesis ${GITHUB_REF_NAME#v}" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" website/downloads/*.dmg --verify-tag --title "telesintesis ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes
       - run: gh workflow run website.yml --ref main

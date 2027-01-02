@@ -108,7 +108,9 @@ npm run dmg     # compila, arma telesintesis.app y deja downloads/telesintesis-<
 ```
 
 La que se ofrece en el sitio es la del último [release](https://github.com/mxldyn/telesintesis/releases) de GitHub. Para
-sacar una versión, se sube el número en `apps/telecomposer/Cargo.toml`, se hace commit y se empuja su etiqueta:
+sacar una versión, se sube el número en `apps/telecomposer/Cargo.toml`, se cuenta lo que trae en `content/novedades.md` y
+`content/en/changelog.md` (salen en la página de descarga y, el inglés, en el release; sin la versión ahí, no se publica), se
+hace commit y se empuja su etiqueta:
 
 ```sh
 git tag v0.2.0 && git push origin v0.2.0

@@ -129,6 +129,13 @@ function leads(body) {
     .join('\n')
 }
 
+/** Lo que trajo cada versión, para la página de descarga: cada una es un
+ * `## …` del archivo y acá baja un nivel, debajo de «Novedades». */
+export function changelog(lang) {
+  const file = join(root, 'content', lang === 'en' ? 'en/changelog.md' : 'novedades.md')
+  return renderMarkdown(readFileSync(file, 'utf8').replace(/^## /gm, '### '), lang).html
+}
+
 /** El manual partido en sus secciones (`## …`): la referencia completa.
  * Los párrafos que empiezan con un título en negrita pasan a ser
  * subtítulos, para poder ir directo a cada uno. */

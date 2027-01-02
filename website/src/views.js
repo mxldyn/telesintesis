@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { changelog } from './content.js'
 
 const pub = fileURLToPath(new URL('../public', import.meta.url))
 const versions = new Map()
@@ -417,7 +418,7 @@ const DOWNLOAD = {
   ${
     file
       ? `<p class="actions"><a class="cta big" href="${esc(file.url)}">Descargar ${esc(file.name)}</a></p>
-  <p class="fine">Versión ${esc(file.version)} · ${esc(file.size)} · ${esc(file.date)}</p>
+  <p class="fine">Versión ${esc(file.version)} · ${esc(file.size)} · ${esc(file.date)} · <a href="#novedades">Qué trae</a></p>
   <p class="fine sum">SHA-256 <code>${esc(file.sha256)}</code></p>`
       : `<p class="actions"><a class="cta big" href="${RELEASES}">Descargar desde GitHub</a></p>`
   }
@@ -443,7 +444,9 @@ const DOWNLOAD = {
   <h2 id="otros">Otros sistemas</h2>
   <p>Por ahora sólo se publica el binario de macOS. En Linux se compila desde el código, pero casi no se usó, y en Windows está sin probar. Si querés ayudar a terminarlos, mirá <a href="${site.contribute}">cómo colaborar</a>.</p>
   <h2 id="y-ahora">¿Y ahora?</h2>
-  <p>Seguí con <a href="${site.docs}/primeros-pasos">los primeros pasos</a> o andá directo al primer tutorial: <a href="${site.tutorials}/crear-un-teletrack">crear un teletrack</a>.</p>`,
+  <p>Seguí con <a href="${site.docs}/primeros-pasos">los primeros pasos</a> o andá directo al primer tutorial: <a href="${site.tutorials}/crear-un-teletrack">crear un teletrack</a>.</p>
+  <h2 id="novedades">Novedades de cada versión</h2>
+  ${changelog('es')}`,
   en: (site, file) => `
   <p class="eyebrow">download</p>
   <h1>telesintesis for macOS</h1>
@@ -451,7 +454,7 @@ const DOWNLOAD = {
   ${
     file
       ? `<p class="actions"><a class="cta big" href="${esc(file.url)}">Download ${esc(file.name)}</a></p>
-  <p class="fine">Version ${esc(file.version)} · ${esc(file.size)} · ${esc(file.date)}</p>
+  <p class="fine">Version ${esc(file.version)} · ${esc(file.size)} · ${esc(file.date)} · <a href="#changelog">What's new</a></p>
   <p class="fine sum">SHA-256 <code>${esc(file.sha256)}</code></p>`
       : `<p class="actions"><a class="cta big" href="${RELEASES}">Download from GitHub</a></p>`
   }
@@ -477,7 +480,9 @@ const DOWNLOAD = {
   <h2 id="other-systems">Other systems</h2>
   <p>For now only the macOS binary is published. On Linux it builds from source but has barely been used, and Windows is untested. If you want to help finish them, see <a href="${site.contribute}">how to contribute</a>.</p>
   <h2 id="what-next">What next?</h2>
-  <p>Continue with <a href="${site.docs}/getting-started">getting started</a> or go straight to the first tutorial: <a href="${site.tutorials}/create-a-teletrack">create a teletrack</a>.</p>`,
+  <p>Continue with <a href="${site.docs}/getting-started">getting started</a> or go straight to the first tutorial: <a href="${site.tutorials}/create-a-teletrack">create a teletrack</a>.</p>
+  <h2 id="changelog">What's new in each version</h2>
+  ${changelog('en')}`,
 }
 
 export function download({ site, alt, file, path }) {
