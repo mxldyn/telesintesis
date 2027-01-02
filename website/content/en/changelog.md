@@ -1,3 +1,10 @@
+## 0.1.60 · January 2, 2027
+
+- **teletaur**, a new machine: a monophonic bass synthesiser with two oscillators, a sub, noise and a big cutoff knob. It comes with 28 presets and 128 patterns, each with its own sound.
+- **teletaur's sequencer**: up to 64 steps with accent, slide, p-locks, conditions and retrig, as steps or in a roll where you draw the notes.
+- **Another machine through teletaur's filter**: connect it from its window or in the patch bay. A pair of the interface can go in too.
+- **teletaur with the APC40**: the pads are its patterns or its steps, and the knobs are the eight on its thumbnail.
+
 ## 0.1.50 · January 2, 2027
 
 - **teledrumz**, a new machine: a drum machine with 16 pads, with synthesis and a sample on each, eight factory kits and a sequencer of up to 64 steps.

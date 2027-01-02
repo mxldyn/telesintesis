@@ -1,3 +1,10 @@
+## 0.1.60 · 2 de enero de 2027
+
+- **teletaur**, una máquina nueva: un sintetizador monofónico de bajos, con dos osciladores, sub, ruido y un corte bien grande. Trae 28 presets y 128 patterns, cada uno con su sonido.
+- **El secuenciador de teletaur**: hasta 64 pasos con acento, slide, p-locks, condiciones y retrig, como pasos o en un roll donde se dibujan las notas.
+- **Otra máquina por el filtro de teletaur**: se conecta desde su ventana o en la patchera. También puede entrar un par de la interfaz.
+- **teletaur con el APC40**: los pads son sus patterns o sus pasos, y las perillas, las ocho de su miniatura.
+
 ## 0.1.50 · 2 de enero de 2027
 
 - **teledrumz**, una máquina nueva: una caja de ritmos de 16 pads, con síntesis y un sample en cada uno, ocho kits de fábrica y secuenciador de hasta 64 pasos.
