@@ -1,3 +1,12 @@
+## 0.1.44 · January 2, 2027
+
+- **Copying patterns between machines**: `⌘C` and `⌘V` in PATTERNS take a pattern from one teletrack to another, with its part, its samples and its VSTs, and from one telefemme to another.
+- **Copying whole banks** in teletrack: a click on the bank's letter picks it, and `⌘C` and `⌘V` copy it. Naming it now takes two clicks.
+- On copying and pasting, the pattern or the bank lights up for a moment to say so.
+- Pasting a pattern in another bank no longer overwrites a kit loaded in a part that has no trigs yet, unless no other part is free.
+- **Telefemme's thumbnail** without the sixteen track buttons: tracks are chosen with TRK.
+- The settings window says which version is running.
+
 ## 0.1.43 · January 2, 2027
 
 - **APC40, the pads as slices**: with a teletrack's detail open, DEV. ON/OFF switches the pads from the sequencer to the slices of the chosen track, and back. The bottom row picks one of the eight audio tracks.
