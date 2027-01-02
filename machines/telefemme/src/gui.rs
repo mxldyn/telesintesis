@@ -204,6 +204,9 @@ pub(crate) struct Gui {
     pub surface_at: (usize, usize),
     /// Las columnas y filas de la superficie que pidió los pads, y cuándo: su
     /// marco se ve mientras está conectada.
+    /// El pattern que se acaba de copiar o de pegar (`true`), para avisarlo
+    /// en su celda.
+    pub(crate) notice: Option<(usize, bool, Instant)>,
     pub surface_seen: std::cell::Cell<Option<(usize, usize, Instant)>>,
     /// Lo que un trackpad todavía no movió.
     pub rest: f32,
@@ -241,6 +244,7 @@ impl Default for Gui {
             midi_chip: Rect::default(),
             takes: Vec::new(),
             surface_at: (0, 0),
+            notice: None,
             surface_seen: Default::default(),
             rest: 0.0,
             wave: None,
@@ -1090,6 +1094,10 @@ impl TelefemmeUi {
     fn patterns_key(&mut self, code: KeyCode) -> bool {
         let at = self.gui.cursor as i32;
         let go = |by: i32| (at + by).clamp(0, PATTERNS as i32 - 1) as usize;
+        // El aviso de lo pegado se va al seguir: no tapa lo que se hace ahí.
+        if !matches!(code, KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down) {
+            self.gui.notice = None;
+        }
         match code {
             KeyCode::Left => self.gui.cursor = go(-1),
             KeyCode::Right => self.gui.cursor = go(1),
@@ -1109,15 +1117,18 @@ impl TelefemmeUi {
     }
 
     fn copy(&mut self) -> bool {
-        let clip = if self.gui.view == View::Patterns {
-            Clip::Pattern(Arc::clone(&self.patterns[self.gui.cursor]))
-        } else if self.gui.tab == Tab::Roll && !self.gui.chosen.is_empty() {
+        if self.gui.view == View::Patterns {
+            crate::ui::COPIED.set(Some(Arc::clone(&self.patterns[self.gui.cursor])));
+            self.message = t("tt.copied").replace("{p}", &pattern_name(self.gui.cursor).to_uppercase());
+            self.gui.notice = Some((self.gui.cursor, false, Instant::now()));
+            return true;
+        }
+        let clip = if self.gui.tab == Tab::Roll && !self.gui.chosen.is_empty() {
             Clip::Notes(self.chosen_notes())
         } else {
             Clip::Trig(Box::new(*self.trig(self.track, self.step)))
         };
         self.message = t(match clip {
-            Clip::Pattern(_) => "tf.copied_pattern",
             Clip::Trig(_) => "tf.copied_step",
             Clip::Notes(_) => "tf.copied_notes",
         })
@@ -1127,8 +1138,17 @@ impl TelefemmeUi {
     }
 
     fn paste(&mut self) -> bool {
+        if self.gui.view == View::Patterns {
+            let Some(p) = crate::ui::COPIED.with_borrow(Clone::clone) else {
+                self.message = t("tt.paste_none").into();
+                return true;
+            };
+            self.put_pattern(self.gui.cursor, p);
+            self.message = t("tt.pasted").replace("{p}", &pattern_name(self.gui.cursor).to_uppercase());
+            self.gui.notice = Some((self.gui.cursor, true, Instant::now()));
+            return true;
+        }
         match (self.clip.clone(), self.gui.view) {
-            (Some(Clip::Pattern(p)), View::Patterns) => self.put_pattern(self.gui.cursor, p),
             (Some(Clip::Trig(trig)), View::Main) => self.edit_trig(self.track, self.step, |t| *t = *trig),
             (Some(Clip::Notes(notes)), View::Main) => self.paste_notes(&notes),
             _ => return false,
@@ -1316,6 +1336,23 @@ mod tests {
     }
 
     #[test]
+    fn a_pattern_copied_in_a_telefemme_is_pasted_in_another() {
+        let ((_a, mut one), (_b, mut other)) = (ui(), ui());
+        one.set_param(3, Param::Freq, 41);
+        one.assign_macro(2, Some((3, Param::Freq)));
+        (one.gui.view, other.gui.view) = (View::Patterns, View::Patterns);
+        assert!(one.copy());
+        other.gui.cursor = 20;
+        assert!(other.paste());
+        assert_eq!(other.gui.notice.map(|n| (n.0, n.1)), Some((20, true)), "y su celda lo avisa");
+        draw(&mut other);
+        assert_eq!(other.patterns[20], one.patterns[0], "con sus sonidos y sus perillas");
+        // Cambiar el de una no toca el de la otra.
+        one.set_param(3, Param::Freq, 42);
+        assert_eq!(other.patterns[20].tracks[3].values[Param::Freq as usize], 41);
+    }
+
+    #[test]
     fn the_keys_of_the_thumbnail_are_steps_notes_tracks_or_patterns() {
         let (_rt, mut ui) = ui();
         let body = Rect { x: 1, y: 21, w: TILE.0 - 2, h: TILE.1 - 22 };
@@ -1393,11 +1430,14 @@ mod tests {
         let r = find(&ui, Hit::MenuItem(1));
         mouse(&mut ui, MouseKind::Down, r.cx(), r.y + 9, false);
         assert_eq!((ui.macros()[1], ui.macro_of(Param::Freq)), (Some((2, Param::Freq)), Some(1)));
-        // Con otra pista elegida (desde su botón), sigue moviendo la 3.
+        // Con otra pista elegida (con TRK y su tecla), sigue moviendo la 3.
         ui.set_param(2, Param::Freq, 50);
         ui.draw_tile_body(&mut c, body, &HOST);
-        let r = find(&ui, Hit::Track(9));
-        mouse(&mut ui, MouseKind::Down, r.cx(), r.y + 9, false);
+        for hit in [TileHit::Mode(crate::tile::Mode::Trk), TileHit::Key(9)] {
+            let r = find(&ui, Hit::Tile(hit));
+            mouse(&mut ui, MouseKind::Down, r.cx(), r.y + 9, false);
+            mouse(&mut ui, MouseKind::Up, r.cx(), r.y + 9, false);
+        }
         assert_eq!(ui.track, 9);
         let other = freq(&ui, 9);
         let r = find(&ui, Hit::Tile(TileHit::Knob(1)));

@@ -65,18 +65,27 @@ Clicking a pattern (or `f`) opens a drawer at the side with everything that belo
 - **retrig quant**: how long `RETRIG` waits before restarting the pattern.
 - **colour**: a palette for painting the cell so you can spot it at a glance.
 
-The same sheet opens from the main window, by clicking the `PATTERN A01` label in the title bar.
+The same sheet opens from the main window, by clicking the `A01` label in the title bar.
 
 ## Copy and paste
 
 `⌘C` copies the pattern under the cursor and `⌘V` pastes it wherever you are. It's the fastest way to build variations: copy the main pattern, paste it alongside and change two or three trigs.
 
+The cell lights up green for a moment with the word `pasted`, so you can see where it went.
+
 Because the sound lives in the part, **copying a pattern brings its part along**:
 
 - **Within the same bank**, the copy shares the part with the original. Change a sample and it changes in both.
 - **In another bank**, the part is copied into that bank, to a slot no other pattern is using.
+- **In another teletrack**, the samples travel too, with their slices, along with the VSTs and the thumbnail knobs: `⌘C` in PATTERNS of one, `⌘V` in PATTERNS of the other.
 
 > **Warning:** if all four parts of the destination bank are already in use, none of them is overwritten: the pattern is pasted without its part, and a message tells you so.
+
+### A whole bank
+
+Click the bank's letter (or press `Shift` + `B`): its row is marked. `⌘C` copies it, and `⌘V` pastes it over another bank, in the same teletrack or in another one. The 16 patterns, the 4 parts, the samples and the VSTs all go.
+
+If the destination bank isn't empty, `⌘V` asks you to press it again before replacing it.
 
 ## Selecting several at once
 
@@ -115,7 +124,7 @@ You can switch from the tile on the canvas too: `BANK` turns the sixteen keys in
 
 ## Bank names
 
-Besides its letter, a bank can have a name of up to 8 letters. Click the letter at the left of the row (or press `Shift` + `R`), type it and confirm with `Enter`. Left empty, it goes back to just the letter. In the screenshot above, banks A and B are called "demo" and "live".
+Besides its letter, a bank can have a name of up to 8 letters. Double-click the letter at the left of the row (or press `Shift` + `R`), type it and confirm with `Enter`. Left empty, it goes back to just the letter. In the screenshot above, banks A and B are called "demo" and "live".
 
 To **change the order**, drag a bank by its letter up or down: the whole row moves to where you drop it. Letters belong to the position, so they stay in order.
 

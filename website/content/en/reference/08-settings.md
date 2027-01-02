@@ -6,7 +6,7 @@ The **CONFIG** button in the top bar, or `⌘;` (also `⌘,`) from any screen (i
 is open on top), opens the general settings. They do not belong to the
 project: they apply to all of them and are saved in `~/.telesintesis/config.toml`. Each change is
 applied on the spot (the audio cuts out for an instant when changing interface or
-sample rate) and is saved automatically.
+sample rate) and is saved automatically. The version that is running is at the bottom right.
 
 - **Audio output** and **audio input**: the interface for each one (the input can
   be `<none>`).

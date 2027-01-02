@@ -1,4 +1,5 @@
 use crate::file::{self, Song, TeletrackFile, pattern_label};
+use crate::patterns::Notice;
 use crate::fx::{FxCatalog, FxRt};
 use crate::model::*;
 use crate::slices::{self, Slice};
@@ -81,13 +82,68 @@ pub(crate) struct UndoSnap {
     pool: Vec<PoolSnap>,
 }
 
-/// Lo que se copia con un pattern: él, la part con que suena y de qué banco
-/// salió.
-#[derive(Clone)]
+/// Lo que se copia con un pattern: él, la part con que suena y de dónde
+/// salió; y lo que hace falta para que suene igual en otra teletrack.
 pub(crate) struct PatternClip {
+    /// La máquina (con el proyecto que tenía): en la misma, los samples y
+    /// los plugins ya están en su lugar.
+    owner: u64,
     pattern: Box<Pattern>,
     part: Box<Part>,
     pub(crate) bank: usize,
+    macros: Option<crate::file::Macros>,
+    samples: Vec<(u8, ClipSample)>,
+    vst: Vec<(u16, crate::vst::VstFile)>,
+}
+
+/// Lo que se copia con un banco: sus patterns y sus parts, con sus nombres,
+/// y lo que hace falta para que suene igual en cualquier lado.
+struct BankClip {
+    owner: u64,
+    patterns: Vec<Option<Arc<Pattern>>>,
+    names: Vec<String>,
+    colors: Vec<u8>,
+    parts: Vec<Option<Arc<Part>>>,
+    macros: Vec<Option<crate::file::Macros>>,
+    name: String,
+    samples: Vec<(u8, ClipSample)>,
+    vst: Vec<(u16, crate::vst::VstFile)>,
+}
+
+enum Copied {
+    Pattern(PatternClip),
+    Bank(BankClip),
+}
+
+/// Cambia los plugins de una part por los que dice `to`.
+fn remap_fx(part: &mut Part, to: &[(u16, u16)]) {
+    for fx in part.tracks.iter_mut().flat_map(|t| t.fx.iter_mut()) {
+        *fx = to.iter().find(|m| m.0 == *fx).map_or(*fx, |m| m.1);
+    }
+}
+
+/// Un sample que viaja con un pattern, con lo que tenía puesto.
+struct ClipSample {
+    source: String,
+    sample: Arc<Sample>,
+    snap: PoolSnap,
+}
+
+thread_local! {
+    /// El pattern o el banco copiado. Es uno para todas las teletrack (sus ventanas
+    /// corren en el mismo hilo), así se pega también en otra.
+    static COPIED: std::cell::RefCell<Option<Copied>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Un número para cada máquina, y otro al abrir un proyecto en ella.
+fn new_owner() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// En qué orden se buscan las parts de un banco: primero la preferida.
+fn part_order(prefer: usize) -> impl Iterator<Item = usize> {
+    std::iter::once(prefer.min(PARTS - 1)).chain(0..PARTS)
 }
 
 /// Una toma en curso, del lado de la ventana.
@@ -214,7 +270,8 @@ pub struct TeletrackUi {
     pub(crate) param: usize,
     pub(crate) target: Target,
     pub(crate) prefix: Option<Prefix>,
-    pub(crate) clipboard: Option<PatternClip>,
+    /// De quién es lo que se copia (ver `PatternClip`).
+    owner: u64,
     pub(crate) message: String,
     pub(crate) gui: crate::gui::Gui,
 }
@@ -261,7 +318,7 @@ impl TeletrackUi {
             param: 0,
             target: Target::Part,
             prefix: None,
-            clipboard: None,
+            owner: new_owner(),
             message: String::new(),
             gui: Default::default(),
         }
@@ -281,19 +338,24 @@ impl TeletrackUi {
             return Err(format!("pool lleno ({NO_SAMPLE} samples)"));
         }
         let source = source.into();
-        let slot = self.pool.len();
         let sample = Arc::new(sample);
         let file = (!source.starts_with("builtin:")).then(|| Path::new(&source));
         let slices = file.map_or_else(Vec::new, slices::load_sidecar);
         let tempo = file.and_then(slices::load_sidecar_tempo);
         let quant = file.map_or(QUANT_DIRECT, slices::load_sidecar_quant);
         let whole_loop = file.and_then(slices::load_sidecar_loop);
-        self.pool.push(PoolEntry { source, sample: Arc::clone(&sample), slices, tempo, quant, whole_loop, fresh: Default::default(), hits: None, onsets: None });
+        Ok(self.push_to_pool(PoolEntry { source, sample, slices, tempo, quant, whole_loop, fresh: Default::default(), hits: None, onsets: None }))
+    }
+
+    /// Suma una entrada al pool y se la manda al motor.
+    fn push_to_pool(&mut self, e: PoolEntry) -> usize {
+        let (slot, sample, quant) = (self.pool.len(), Arc::clone(&e.sample), e.quant);
+        self.pool.push(e);
         self.send(Cmd::Pool { slot, sample: Some(sample) });
         self.send_slices(slot);
         self.send(Cmd::SampleTempo { slot, bpm: self.sample_bpm(slot) });
         self.send(Cmd::SampleQuant { slot, quant });
-        Ok(slot)
+        slot
     }
 
     /// Carga un WAV al pool (o devuelve su slot, si ya estaba).
@@ -2440,6 +2502,8 @@ impl MachineUi for TeletrackUi {
         }
         self.retired.extend(self.pool.drain(..).map(|e| e.sample));
         self.pool = pool;
+        // Lo copiado del proyecto anterior se pega como si viniera de otra.
+        self.owner = new_owner();
         self.vst_loaded(before, true);
         self.song = loaded.song;
         self.mutes = loaded.mutes;
@@ -2724,38 +2788,213 @@ impl TeletrackUi {
     /// Copia un pattern con su part: los samples, los efectos y las scenes
     /// con que suena.
     pub(crate) fn copy_pattern(&mut self, id: usize) {
-        self.clipboard = Some(PatternClip {
-            pattern: Box::new(self.song.pat(id).clone()),
-            part: Box::new(*self.song.part(self.song.part_of(id))),
-            bank: id / PATTERNS,
-        });
-        self.message = format!("{} copiado", pattern_label(id));
+        let at = self.song.part_of(id);
+        let (pattern, part) = (Box::new(self.song.pat(id).clone()), Box::new(*self.song.part(at)));
+        let mut used = Default::default();
+        crate::bank::used_in_part(&part, &mut used);
+        crate::bank::used_in_pattern(&pattern, &mut used);
+        let samples = self.clip_samples(used);
+        let clip = PatternClip { owner: self.owner, bank: id / PATTERNS, macros: self.macros.get(&at).copied(), samples, vst: self.vst_of_parts([&*part]), pattern, part };
+        COPIED.set(Some(Copied::Pattern(clip)));
+        self.message = tele_ui::i18n::t("tt.copied").replace("{p}", &pattern_label(id));
+        self.gui.patterns.notify(id, Notice::Copied);
     }
 
-    /// Pega el pattern copiado. En su mismo banco sigue con la misma part; en
-    /// otro, la part viaja con él (las parts son de cada banco).
+    fn clip_samples(&self, used: std::collections::BTreeSet<u8>) -> Vec<(u8, ClipSample)> {
+        used.into_iter()
+            .filter_map(|slot| {
+                let e = self.pool.get(slot as usize)?;
+                Some((slot, ClipSample { source: e.source.clone(), sample: Arc::clone(&e.sample), snap: (e.slices.clone(), e.tempo, e.quant, e.whole_loop) }))
+            })
+            .collect()
+    }
+
+    /// Copia un banco entero.
+    pub(crate) fn copy_bank(&mut self, bank: usize) {
+        let label = crate::file::bank_label(bank);
+        if crate::bank::is_empty(&self.song, bank) {
+            self.message = tele_ui::i18n::t("tt.bank.empty").replace("{bank}", &label);
+            return;
+        }
+        let (ids, parts) = (bank * PATTERNS..(bank + 1) * PATTERNS, bank * PARTS..(bank + 1) * PARTS);
+        let clip = BankClip {
+            owner: self.owner,
+            patterns: self.song.patterns[ids.clone()].to_vec(),
+            names: self.song.names[ids.clone()].to_vec(),
+            colors: self.song.colors[ids].to_vec(),
+            parts: self.song.parts[parts.clone()].to_vec(),
+            macros: parts.clone().map(|p| self.macros.get(&p).copied()).collect(),
+            name: self.song.bank_names[bank].clone(),
+            samples: self.clip_samples(crate::bank::used(&self.song, bank)),
+            vst: self.vst_of_parts(self.song.parts[parts].iter().flatten().map(|p| &**p)),
+        };
+        COPIED.set(Some(Copied::Bank(clip)));
+        self.message = tele_ui::i18n::t("tt.bank.copied").replace("{bank}", &label);
+        self.gui.patterns.notify_bank(bank, Notice::Copied);
+    }
+
+    /// Pega el banco copiado en el lugar de `bank`. Si ahí hay algo, hay que
+    /// pedirlo dos veces seguidas. Sus VST son siempre otros, con el mismo
+    /// estado: así los de un banco no mueven los del otro.
+    fn paste_bank(&mut self, bank: usize, clip: &BankClip) {
+        let (t, label) = (tele_ui::i18n::t, crate::file::bank_label(bank));
+        if !crate::bank::is_empty(&self.song, bank) && !self.gui.patterns.may_replace(bank) {
+            self.message = t("tt.bank.replace").replace("{bank}", &label).replace("{cmd}", tele_ui::COMMAND_LABEL);
+            self.gui.patterns.notify_bank(bank, Notice::Again);
+            return;
+        }
+        let slots = if clip.owner == self.owner { None } else { Some(self.bring_samples(&clip.samples)) };
+        if matches!(slots, Some(None)) {
+            self.gui.patterns.notify_bank(bank, Notice::NoRoom);
+            return;
+        }
+        let plugins = self.vst_bring(&clip.vst);
+        for (i, part) in clip.parts.iter().enumerate() {
+            let at = bank * PARTS + i;
+            self.song.parts[at] = part.as_deref().map(|p| {
+                let mut part = *p;
+                remap_fx(&mut part, &plugins);
+                Arc::new(part)
+            });
+            match clip.macros[i] {
+                Some(m) => self.macros.insert(at, m),
+                None => self.macros.remove(&at),
+            };
+        }
+        for i in 0..PATTERNS {
+            let id = bank * PATTERNS + i;
+            self.song.patterns[id] = clip.patterns[i].clone();
+            self.song.names[id] = clip.names[i].clone();
+            self.song.colors[id] = clip.colors[i];
+        }
+        self.song.bank_names[bank] = clip.name.clone();
+        if let Some(Some(slots)) = slots {
+            crate::bank::remap(&mut self.song, bank, &|v| slots.iter().find(|s| s.0 == v).map_or(NO_SAMPLE, |s| s.1));
+        }
+        self.sync_bank(bank);
+        self.clamp_cursor();
+        self.gui.patterns.pick_bank(bank);
+        self.gui.patterns.notify_bank(bank, Notice::Pasted);
+        let patterns = clip.patterns.iter().flatten().count();
+        self.message = t("tt.bank.pasted").replace("{bank}", &label).replace("{patterns}", &patterns.to_string()).replace("{samples}", &clip.samples.len().to_string());
+    }
+
+    /// El banco `from` pasó al lugar `to`: lo copiado de acá lo sigue.
+    pub(crate) fn clip_follows_bank(&mut self, from: usize, to: usize) {
+        COPIED.with_borrow_mut(|clip| {
+            if let Some(Copied::Pattern(clip)) = clip
+                && clip.owner == self.owner
+            {
+                clip.bank = crate::bank::moved(clip.bank, from, to);
+            }
+        });
+    }
+
+    /// Pega lo copiado: un banco entero va en lugar del banco de `id`.
+    ///
+    /// Un pattern, en su mismo banco sigue con la misma part; en
+    /// otro, la part viaja con él (las parts son de cada banco). En otra
+    /// teletrack viajan también sus samples y sus VST.
     pub(crate) fn paste_pattern(&mut self, id: usize) {
-        let Some(clip) = self.clipboard.clone() else { return };
-        let (bank, mut pattern) = (id / PATTERNS, clip.pattern);
-        self.message = format!("pegado en {}", pattern_label(id));
-        if bank != clip.bank {
-            match self.place_part(id, &clip.part, pattern.part as usize) {
+        // Se saca mientras se pega y se devuelve: puede ser grande.
+        let Some(clip) = COPIED.take() else {
+            self.message = tele_ui::i18n::t("tt.paste_none").into();
+            return;
+        };
+        match &clip {
+            Copied::Bank(clip) => self.paste_bank(id / PATTERNS, clip),
+            // Con la letra de un banco elegida no se sabe en cuál de sus
+            // lugares va un pattern solo.
+            Copied::Pattern(_) if self.gui.patterns.bank_sel.is_some() => self.message = tele_ui::i18n::t("tt.paste_pick").into(),
+            Copied::Pattern(clip) => self.paste_clip(id, clip),
+        }
+        COPIED.set(Some(clip));
+    }
+
+    fn paste_clip(&mut self, id: usize, clip: &PatternClip) {
+        let (bank, mut pattern, mut part) = (id / PATTERNS, clip.pattern.clone(), clip.part.clone());
+        let away = clip.owner != self.owner;
+        let t = tele_ui::i18n::t;
+        self.message = t("tt.pasted").replace("{p}", &pattern_label(id));
+        let mut notice = Notice::Pasted;
+        if away {
+            let Some(slots) = self.bring_samples(&clip.samples) else {
+                self.gui.patterns.notify(id, Notice::NoRoom);
+                return;
+            };
+            let to = |v: u8| slots.iter().find(|s| s.0 == v).map_or(NO_SAMPLE, |s| s.1);
+            crate::bank::remap_pattern(&mut pattern, &to);
+            crate::bank::remap_part(&mut part, &to);
+        }
+        if away || bank != clip.bank {
+            let prefer = pattern.part as usize;
+            let placed = if away { self.place_part_from_afar(id, part, prefer, clip) } else { self.place_part(id, &part, prefer) };
+            match placed {
                 Some(n) => {
                     pattern.part = n as u8;
-                    self.message = format!("pegado en {} con su part ({})", pattern_label(id), n + 1);
+                    self.message = t("tt.pasted_part").replace("{p}", &pattern_label(id)).replace("{n}", &(n + 1).to_string());
                 }
                 None => {
-                    self.message = format!(
-                        "pegado en {} sin su part: las {PARTS} del banco {} están en uso",
-                        pattern_label(id),
-                        crate::file::bank_label(bank)
-                    )
+                    notice = Notice::NoPart;
+                    self.message = t("tt.pasted_no_part").replace("{p}", &pattern_label(id)).replace("{n}", &PARTS.to_string()).replace("{bank}", &crate::file::bank_label(bank));
                 }
             }
         }
         self.song.patterns[id] = Some(Arc::from(pattern));
         self.send_pattern(id);
         self.ensure_fx(self.song.part_of(id));
+        self.gui.patterns.notify(id, notice);
+    }
+
+    /// Los samples de un pattern de otra teletrack, en el pool de ésta: el
+    /// lugar que tenían y el que tienen acá. Los que ya estaban no se
+    /// repiten, y siguen con sus slices. `None` si no entran todos: no se
+    /// agrega ninguno.
+    fn bring_samples(&mut self, samples: &[(u8, ClipSample)]) -> Option<Vec<(u8, u8)>> {
+        let here = |pool: &[PoolEntry], s: &ClipSample| pool.iter().position(|e| e.source == s.source);
+        let fresh = samples.iter().filter(|(_, s)| here(&self.pool, s).is_none()).count();
+        if self.pool.len() + fresh > NO_SAMPLE as usize {
+            self.message = tele_ui::i18n::t("tt.paste_pool_full").replace("{n}", &fresh.to_string());
+            return None;
+        }
+        samples
+            .iter()
+            .map(|(from, s)| {
+                let slot = match here(&self.pool, s) {
+                    Some(slot) => slot,
+                    None => {
+                        let (slices, tempo, quant, whole_loop) = s.snap.clone();
+                        self.push_to_pool(PoolEntry { source: s.source.clone(), sample: Arc::clone(&s.sample), slices, tempo, quant, whole_loop, fresh: Default::default(), hits: None, onsets: None })
+                    }
+                };
+                Some((*from, slot as u8))
+            })
+            .collect()
+    }
+
+    /// Como `place_part`, con una part de otra teletrack: sus VST se agregan
+    /// a los de ésta, salvo que el banco ya tenga una part igual (otro
+    /// pattern que se trajo con la misma).
+    fn place_part_from_afar(&mut self, id: usize, mut part: Box<Part>, prefer: usize, clip: &PatternClip) -> Option<usize> {
+        let with = |part: &Part, to: &[(u16, u16)]| {
+            let mut part = Box::new(*part);
+            remap_fx(&mut part, to);
+            part
+        };
+        if let Some(same) = self.vst_same(&clip.vst)
+            && let Some(n) = self.same_part(id, &with(&part, &same), prefer)
+        {
+            return Some(n);
+        }
+        let n = self.free_part(id, prefer)?;
+        let plugins = self.vst_bring(&clip.vst);
+        part = with(&part, &plugins);
+        self.put_part(id / PATTERNS * PARTS + n, &part);
+        match clip.macros {
+            Some(m) => self.macros.insert(id / PATTERNS * PARTS + n, m),
+            None => self.macros.remove(&(id / PATTERNS * PARTS + n)),
+        };
+        Some(n)
     }
 
     /// Deja una part copiada en el banco del pattern `id` y dice en cuál de
@@ -2764,22 +3003,39 @@ impl TeletrackUi {
     /// mismo número que tenía). `None` si los cuatro están en uso: no se pisa
     /// la part de otros patterns.
     fn place_part(&mut self, id: usize, part: &Part, prefer: usize) -> Option<usize> {
-        let first = id / PATTERNS * PARTS;
-        let order = || std::iter::once(prefer.min(PARTS - 1)).chain(0..PARTS);
-        if let Some(n) = order().find(|&n| self.song.part(first + n) == part) {
+        if let Some(n) = self.same_part(id, part, prefer) {
             return Some(n);
         }
+        let n = self.free_part(id, prefer)?;
+        self.put_part(id / PATTERNS * PARTS + n, part);
+        Some(n)
+    }
+
+    /// El lugar del banco del pattern `id` que ya tiene una part igual.
+    fn same_part(&self, id: usize, part: &Part, prefer: usize) -> Option<usize> {
+        let first = id / PATTERNS * PARTS;
+        part_order(prefer).find(|&n| self.song.part(first + n) == part)
+    }
+
+    /// Un lugar de ese banco que no use ningún otro pattern. Primero los que
+    /// están sin tocar (o eran de este pattern): en otro puede haber un kit
+    /// cargado que todavía no tiene trigs.
+    fn free_part(&self, id: usize, prefer: usize) -> Option<usize> {
+        let first = id / PATTERNS * PARTS;
         let used = |n: usize| {
             (id / PATTERNS * PATTERNS..).take(PATTERNS).any(|other| other != id && self.song.patterns[other].is_some() && self.song.part_of(other) == first + n)
         };
-        let n = order().find(|&n| !used(n))?;
-        let data = Box::new(*part);
-        self.song.parts[first + n] = Some(Arc::new(*data));
-        self.send(Cmd::Part { part: first + n, data: Some(data) });
+        let own = |n: usize| self.song.patterns[id].is_some() && self.song.part_of(id) == first + n;
+        let blank = |n: usize| self.song.parts[first + n].is_none() || own(n);
+        part_order(prefer).find(|&n| !used(n) && blank(n)).or_else(|| part_order(prefer).find(|&n| !used(n)))
+    }
+
+    fn put_part(&mut self, at: usize, part: &Part) {
+        self.song.parts[at] = Some(Arc::new(*part));
+        self.send(Cmd::Part { part: at, data: Some(Box::new(*part)) });
         // Sus efectos se arman de nuevo: los que hubiera eran de la part anterior.
-        self.send(Cmd::PartFx { part: first + n, fx: None });
-        self.fx_ready[first + n] = false;
-        Some(n)
+        self.send(Cmd::PartFx { part: at, fx: None });
+        self.fx_ready[at] = false;
     }
 
     /// Vacía un pattern.

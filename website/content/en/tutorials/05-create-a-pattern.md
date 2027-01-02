@@ -23,7 +23,7 @@ The easiest way to make a new pattern is to start from one that already sounds g
 2. Move with `→` to `a02`.
 3. Press `⌘V`.
 
-![a01 copied into a02. The bar at the bottom confirms it.](/img/shots/en/tut-pattern-pegar.png)
+![a01 copied into a02: the cell lights up green for a moment. The bar at the bottom confirms it.](/img/shots/en/tut-pattern-pegar.png)
 
 > **Note:** if you would rather start from a blank page, skip this step: pick an empty cell and write the trigs from scratch.
 

@@ -250,8 +250,8 @@ impl TelefemmeUi {
         c.text(25, y + 1, "telefemme", tok::ink());
         let id = self.pattern_index();
         let name = self.patterns[id].name.as_str().to_string();
-        let label = if name.is_empty() { format!("pattern {}", pattern_name(id)) } else { format!("{} {name}", pattern_name(id)) };
-        let r = Rect { x: 110, y, w: text_w(&label).max(88) + 12, h: 18 };
+        let label = if name.is_empty() { pattern_name(id) } else { format!("{} {name}", pattern_name(id)) };
+        let r = Rect { x: 110, y, w: text_w(&label) + 12, h: 18 };
         skin::screen(c, r);
         c.text(r.x + 6, r.y + 1, &label, tok::lit());
         self.zone(r, Hit::Patterns);

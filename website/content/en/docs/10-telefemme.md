@@ -6,7 +6,7 @@ group: telefemme
 
 **telefemme** is a four-operator FM synthesiser with a sequencer: 16 tracks, 16 voices shared among them and 128 patterns. It's inspired by the Digitone II: a few controls that go a long way, and everything can be p-locked.
 
-![The telefemme thumbnail: the screen with the algorithm, the eight knobs, the buttons of the sixteen tracks and the sixteen keys.](/img/shots/en/telefemme-miniatura.png)
+![The telefemme thumbnail: the screen with the algorithm, the eight knobs and the sixteen keys.](/img/shots/en/telefemme-miniatura.png)
 
 ## Getting started
 
@@ -78,6 +78,8 @@ Choose a scale and turn on **only the scale** so there are no wrong notes.
 ## Patterns
 
 `Tab` shows all 128. Each pattern keeps its own 16 sounds, so changing pattern can change everything. If one is playing, the next comes in when it ends, or every so many steps if you say so in **change**.
+
+`⌘C` copies the pattern under the cursor and `⌘V` pastes it, in the same telefemme or in another one: it goes with its sounds, its effects and the thumbnail knobs.
 
 With **per track**, each track has its own length and speed.
 

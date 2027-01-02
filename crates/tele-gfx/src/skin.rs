@@ -210,6 +210,26 @@ fn radius(r: Rect, rad: i32) -> i32 {
     rad.min(r.w / 2).min(r.h / 2).max(0)
 }
 
+/// Cuánto dura un aviso (`notice`).
+pub const NOTICE: std::time::Duration = std::time::Duration::from_millis(1600);
+
+/// Un aviso corto encima de un pad: lleno de `color` con su palabra y, al
+/// final, sólo el contorno que se va, con el pad ya a la vista.
+pub fn notice(c: &mut Canvas, r: Rect, label: &str, color: u32, since: std::time::Duration) {
+    let t = since.as_secs_f32() / NOTICE.as_secs_f32();
+    if t >= 1.0 {
+        return;
+    }
+    if t < 0.6 {
+        round_fill(c, r, 4, color);
+        crate::widgets::small_c(c, r.cx(), r.y + (r.h - 12) / 2, label, over(color));
+    }
+    let frame = mix(color, tok::groove(), ((t - 0.6) / 0.4).max(0.0));
+    for d in 1..=2 {
+        round_frame(c, Rect { x: r.x - d, y: r.y - d, w: r.w + 2 * d, h: r.h + 2 * d }, 4 + d, frame);
+    }
+}
+
 /// Un rectángulo liso de esquinas redondeadas.
 pub fn round_fill(c: &mut Canvas, r: Rect, rad: i32, color: u32) {
     if r.w <= 0 || r.h <= 0 {

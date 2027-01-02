@@ -1556,7 +1556,11 @@ impl TeletrackUi {
     /// página de pasos entera si lo último que se eligió fue la página.
     fn copy_here(&mut self) -> bool {
         match self.gui.view {
-            View::Patterns if self.gui.patterns.rename.is_none() => self.copy_pattern(self.gui.patterns.cursor),
+            View::Patterns if self.gui.patterns.typing() => return false,
+            View::Patterns => match self.gui.patterns.bank_sel {
+                Some(bank) => self.copy_bank(bank),
+                None => self.copy_pattern(self.gui.patterns.cursor),
+            },
             View::Main if self.gui.scene_focus => self.copy_scene(),
             View::Main if self.gui.area == Area::Knobs && self.fx_page().is_some() => self.copy_fx(),
             View::Main if self.gui.page_focus => self.copy_page(),
@@ -1568,7 +1572,7 @@ impl TeletrackUi {
 
     fn paste_here(&mut self) -> bool {
         match self.gui.view {
-            View::Patterns if self.gui.patterns.rename.is_none() => self.paste_pattern(self.gui.patterns.cursor),
+            View::Patterns if !self.gui.patterns.typing() => self.paste_pattern(self.gui.patterns.cursor),
             View::Main => match self.gui.clip.clone() {
                 Some(Clip::Scene(locks, midi)) => self.paste_scene(*locks, midi),
                 Some(Clip::Fx(plugin, values)) => self.paste_fx(plugin, values),
@@ -4871,7 +4875,7 @@ impl TeletrackUi {
         // El pattern y su nombre, en un botón: un clic abre su ficha (nombre,
         // part, largo, velocidad…).
         let pattern = self.pattern_index();
-        let (label, name) = (format!("pattern {}", pattern_label(pattern).to_lowercase()), self.song.names[pattern].clone());
+        let (label, name) = (pattern_label(pattern).to_lowercase(), self.song.names[pattern].clone());
         let x = 114;
         let lw = text_w(&label) + if name.is_empty() { 0 } else { text_w(" - ") + text_w(&name) };
         let zone = Rect { x, y: top + 6, w: lw + 12, h: 17 };
@@ -8650,9 +8654,9 @@ pub(crate) mod tests {
         let legend = zone(&ui, Hit::Button(Button::Config));
         let buttons = [Button::Prev, Button::Patterns, Button::Next].map(|b| zone(&ui, Hit::Button(b)));
         assert!(legend.x + legend.w < buttons[0].x && buttons[0].x + buttons[0].w <= buttons[1].x && buttons[1].x + buttons[1].w <= buttons[2].x);
-        assert_eq!(legend.w, text_w("PATTERN A01") + 12, "el recuadro abraza la leyenda");
+        assert_eq!(legend.w, text_w("A01") + 12, "el recuadro abraza la leyenda");
 
-        // Un clic en «PATTERN A01» abre su ficha, con llaves de botones.
+        // Un clic en «A01» abre su ficha, con llaves de botones.
         click(&mut ui, legend);
         assert!(ui.gui.pattern_cfg.is_some() && tele_ui::MachineUi::captures_keys(&ui));
         frame(&mut ui);
@@ -8696,7 +8700,7 @@ pub(crate) mod tests {
         assert_eq!((ui.song.names[0].as_str(), ui.gui.patterns.rename.is_none(), ui.gui.pattern_cfg.is_some()), ("QW INTRO", true, true));
         // El nombre entra en el recuadro de la leyenda, y los botones siguen en su lugar.
         frame(&mut ui);
-        assert_eq!(zone(&ui, Hit::Button(Button::Config)).w, text_w("PATTERN A01 - QW INTRO") + 12);
+        assert_eq!(zone(&ui, Hit::Button(Button::Config)).w, text_w("A01 - QW INTRO") + 12);
         assert_eq!([Button::Prev, Button::Patterns, Button::Next].map(|b| zone(&ui, Hit::Button(b))), buttons);
         // Esc deja el nombre como estaba y la ficha abierta; un clic en otro control, también.
         key(&mut ui, KeyCode::Char('r'));

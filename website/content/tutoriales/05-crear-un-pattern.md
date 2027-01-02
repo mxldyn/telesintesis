@@ -23,7 +23,7 @@ Lo más cómodo para un pattern nuevo es partir de uno que ya suena bien.
 2. Movete con `→` hasta `a02`.
 3. Apretá `⌘V`.
 
-![El a01 copiado en a02. La barra de abajo lo confirma.](/img/shots/tut-pattern-pegar.png)
+![El a01 copiado en a02: la casilla se enciende en verde un momento. La barra de abajo lo confirma.](/img/shots/tut-pattern-pegar.png)
 
 > **Nota:** si preferís empezar en blanco, salteá este paso: elegí una casilla vacía y escribí los trigs desde cero.
 

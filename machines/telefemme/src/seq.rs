@@ -825,6 +825,7 @@ impl TelefemmeUi {
         let (rows, cols) = ((PATTERNS / BANK) as i32, BANK as i32);
         let g = Rect { x: a.x + 30, y: a.y + 32, w: a.w - 38, h: a.h - 40 };
         let blink = self.gui_blink();
+        let mut notice = None;
         for bank in 0..rows {
             let y = g.y + g.h * bank / rows;
             let h = g.h * (bank + 1) / rows - g.h * bank / rows - 4;
@@ -859,8 +860,14 @@ impl TelefemmeUi {
                 if p == id {
                     skin::round_frame(c, Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 5, tok::focus());
                 }
+                if let Some((_, pasted, at)) = self.gui.notice.filter(|n| n.0 == p) {
+                    notice = Some((r, if pasted { ("tt.notice.pasted", tok::go()) } else { ("tt.notice.copied", tok::focus()) }, at.elapsed()));
+                }
                 self.zone(r, Hit::PatternCell(p));
             }
+        }
+        if let Some((r, (label, color), since)) = notice {
+            skin::notice(c, r, t(label), color, since);
         }
         // Lo que una superficie conectada tiene en sus pads: un marco
         // alrededor de esos patterns.

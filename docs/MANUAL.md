@@ -109,7 +109,7 @@ sample, un clic en la onda vacía abre el navegador de samples.
 `←` `→` cambian de pista (las de audio y después las MIDI) en cualquier zona; con `⌥` hacen lo de la zona (otra perilla, otro
 paso, otro slice), y con `Shift` lo de siempre.
 
-La **barra de título** dice el pattern (`PATTERN A01 - NOMBRE`) y lo maneja. Esa leyenda es un botón: un clic abre
+La **barra de título** dice el pattern (`A01 - NOMBRE`) y lo maneja. Esa leyenda es un botón: un clic abre
 la **ficha del pattern**, con todo lo suyo en llaves de botones: el nombre (un campo para escribir: clic, `r` o
 `Enter` en su fila), la part (`1` `2` `3` `4`), el largo (`AUTO` `16` `32` `64` `128` y, al lado, `-` y `+` de a
 un paso; con `⌘`, de a 16), la velocidad (con la escala por pista cada pista tiene la suya: la llave la pone en
@@ -157,7 +157,7 @@ debajo de la ficha, está la cadena con su llave: `ON` toca la lista en orden (c
 suena un pattern solo. Si se elige a mano un pattern que está en la cadena, la cadena sigue desde él.
 
 **Nombres de banco.** Además de su letra, un banco puede llevar un nombre de hasta 8 letras:
-`Shift`+`R` (el banco del pattern bajo el cursor) o un clic en su letra, a la izquierda de la
+`Shift`+`R` (el banco del pattern bajo el cursor) o dos clics en su letra, a la izquierda de la
 fila, dejan escribirlo; `Enter` o un clic en otro lado lo pone, `Esc` lo deja como estaba y
 vacío vuelve a ser sólo la letra. Se ve debajo de la letra: con algún banco con nombre, esa
 columna se ensancha y los pads quedan apenas más angostos. Se guarda con el proyecto
@@ -176,6 +176,13 @@ Las parts (samples, efectos, perillas y scenes) son de cada banco: cuatro por ba
 original (la comparten). En otro banco, la part se copia a ese banco: si ya hay una igual se usa ésa, y si no va a
 un lugar que no use ningún otro pattern (de preferencia, el mismo número). Si las cuatro parts del banco de destino
 están en uso por otros patterns, no se pisa ninguna: el pattern se pega sin su part y un mensaje lo avisa.
+
+Al copiar y al pegar, la celda del pattern lo avisa un momento: `copiado`, `pegado` en verde, `sin part` en amarillo o `no entra` en rojo.
+
+**De una teletrack a otra** se copia igual: `⌘C` en PATTERNS de una y `⌘V` en PATTERNS de la otra. Además de la part viajan las
+perillas de la miniatura, los samples que usa (con sus slices, tempo y QUANT; los que la otra ya tiene no se repiten, y siguen con los
+slices que tenían ahí) y sus VST, como plugins aparte. Si los samples no entran en el pool no se pega nada, y un mensaje lo avisa.
+También sirve para traer un pattern de otro proyecto: se copia, se abre el otro y se pega. Lo copiado se pierde al cerrar el programa.
 
 **Abrir un proyecto**: botón OPEN o `⌘O` / `Ctrl-O`. Es un navegador de carpetas que arranca en la del proyecto actual
 y muestra los proyectos de cada una (`↑` `↓`, `Enter` o un clic entra, `⌫` o `←` sube). Se abre en la última carpeta que se miró, y `Tab`, `R` o el
@@ -457,13 +464,14 @@ una perilla de la miniatura o las vuelven a su valor de fábrica (con un paso to
 - **Envíos**: delay, reverb y chorus de la máquina, uno de cada para todo el pattern (`editar`). Cada pista manda lo suyo. En el
   delay y en la reverb, `lpf` se cuenta desde `hpf`, como `wdth` desde `base`: si juntos llegan a 127, los agudos pasan enteros.
   `fdbk` en 64 repite igual de fuerte; más arriba, los ecos crecen.
+- **Copiar patterns**: `⌘C` y `⌘V` en PATTERNS, en la misma telefemme o de una a otra; van con sus sonidos, sus efectos y las perillas de la miniatura.
 - **Patterns**: 128 (A01–H16), cada uno con sus 16 sonidos, hasta 128 pasos y largo y velocidad por pista
   (`por pista`; `master` es cada cuánto vuelven todas a empezar). `cambio` dice cuándo entra el pattern pedido.
 - **Trigs**: hasta ocho notas por paso, cada una con su velocity, largo y microtiming; condición (FILL, PRE, NEI, 1ST, LST, A:B;
   otro clic la da vuelta), probabilidad y retrig.
 - **Presets**: 26 de fábrica. Los propios se guardan en `~/.telesintesis/telefemme.presets` y están en todos los proyectos.
-- **En la miniatura**: los botones `1`…`16` eligen la pista (`⌘`+clic la mutea, la rueda le cambia el nivel; la luz se apaga en las
-  muteadas y va en verde mientras suena). Las dieciséis teclas son los pasos, o lo que elijan PRESET, MUTE, KEYS, TRK, PTN y BANK.
+- **En la miniatura**: las dieciséis teclas son los pasos, o lo que elijan PRESET, MUTE, KEYS, TRK, PTN y BANK: con TRK eligen la
+  pista y con MUTE la mutean.
   En el teclado, `a`…`k` y `z`…`,` son esas dieciséis, y `1`–`8` mutean.
 - **Las ocho perillas de la miniatura** (`a`…`h`) mueven lo que les asignes de cualquier pista, y siguen ahí al elegir otra. En la
   ventana, doble clic en una perilla abre la lista de las ocho: un clic en una fila la asigna (en la que ya la tiene, la suelta) y la
@@ -760,7 +768,7 @@ El botón **CONFIG** de la barra de arriba, o `⌘;` (también `⌘,`) desde cua
 esté abierto encima), abre la configuración general. No es del
 proyecto: vale para todos y se guarda en `~/.telesintesis/config.toml`. Cada cambio se
 aplica en el momento (el audio se corta un instante al cambiar de interfaz o de
-frecuencia) y se guarda solo.
+frecuencia) y se guarda solo. Abajo a la derecha dice la versión que está corriendo.
 
 - **Salida de audio** e **entrada de audio**: la interfaz de cada una (la entrada puede
   ser `<ninguna>`).
@@ -1056,6 +1064,11 @@ usa. Si al abrir un sample no está donde dice, se lo busca por su nombre en la 
 arriba y en las que tienen adentro; se avisa cuántos aparecieron así, y al guardar quedan nombrados donde están.
 
 ## Bancos: eliminar, exportar e importar (teletrack)
+
+**Copiar un banco**, en la misma teletrack o de una a otra: un clic en su letra (o `Shift+B`, el del cursor) lo elige, y su fila queda
+marcada; `⌘C` lo copia. Después, con el banco de destino elegido (o el cursor en él), `⌘V` lo pega. Van sus 16 patterns, sus 4 parts, los
+nombres y colores, las perillas de la miniatura, los samples con sus slices y los VST, como plugins aparte. Si el destino no está
+vacío hay que apretar `⌘V` dos veces seguidas: reemplaza todo el banco, y deshacer trae de vuelta sus patterns y parts. La cadena no cambia.
 
 En PATTERNS, sobre el banco donde está el cursor (también con los botones de abajo):
 

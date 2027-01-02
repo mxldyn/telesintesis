@@ -2,6 +2,11 @@
 title: "Banks: delete, export and import (teletrack)"
 ---
 
+**Copying a bank**, within a teletrack or from one to another: a click on its letter (or `Shift+B`, the one under the cursor) picks it, and its row is
+marked; `⌘C` copies it. Then, with the destination bank picked (or the cursor in it), `⌘V` pastes it. Its 16 patterns go, its 4 parts, the
+names and colours, the thumbnail's knobs, the samples with their slices and the VSTs, as separate plugins. If the destination is not
+empty, `⌘V` has to be pressed twice in a row: it replaces the whole bank, and undo brings its patterns and parts back. The chain does not change.
+
 In PATTERNS, on the bank under the cursor (also with the buttons at the bottom):
 
 | Key | What it does |

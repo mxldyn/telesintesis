@@ -26,51 +26,63 @@ pub(crate) fn is_empty(song: &Song, bank: usize) -> bool {
 /// Los lugares del pool que nombra un banco: en sus parts, sus scenes y
 /// los locks de sus trigs.
 pub(crate) fn used(song: &Song, bank: usize) -> BTreeSet<u8> {
-    let smpl = Param::Smpl as usize;
     let mut out = BTreeSet::new();
-    for part in song.parts[bank * PARTS..][..PARTS].iter().flatten() {
-        for t in 0..TRACKS {
-            out.insert(part.tracks[t].params[smpl]);
-            out.extend(part.scenes.iter().map(|s| s[t][smpl]));
-        }
-    }
-    for pattern in song.patterns[bank * PATTERNS..][..PATTERNS].iter().flatten() {
-        for track in &pattern.tracks[..TRACKS] {
-            out.extend(track.trigs.iter().map(|trig| trig.locks[smpl]));
-        }
+    song.parts[bank * PARTS..][..PARTS].iter().flatten().for_each(|p| used_in_part(p, &mut out));
+    song.patterns[bank * PATTERNS..][..PATTERNS].iter().flatten().for_each(|p| used_in_pattern(p, &mut out));
+    out
+}
+
+pub(crate) fn used_in_part(part: &Part, out: &mut BTreeSet<u8>) {
+    let smpl = Param::Smpl as usize;
+    for t in 0..TRACKS {
+        out.insert(part.tracks[t].params[smpl]);
+        out.extend(part.scenes.iter().map(|s| s[t][smpl]));
     }
     out.remove(&NO_SAMPLE);
     out.remove(&NO_LOCK);
-    out
+}
+
+pub(crate) fn used_in_pattern(pattern: &Pattern, out: &mut BTreeSet<u8>) {
+    for track in &pattern.tracks[..TRACKS] {
+        out.extend(track.trigs.iter().map(|trig| trig.locks[Param::Smpl as usize]));
+    }
+    out.remove(&NO_SAMPLE);
+    out.remove(&NO_LOCK);
 }
 
 /// Cambia cada sample que nombra el banco por el que diga `to`.
 pub(crate) fn remap(song: &mut Song, bank: usize, to: &dyn Fn(u8) -> u8) {
-    let smpl = Param::Smpl as usize;
-    let lock = |v: &mut u8| {
-        if *v != NO_LOCK {
-            *v = to(*v);
-        }
-    };
     for part in song.parts[bank * PARTS..][..PARTS].iter_mut().flatten() {
-        let part = Arc::make_mut(part);
-        for t in 0..TRACKS {
-            let v = &mut part.tracks[t].params[smpl];
-            if *v != NO_SAMPLE {
-                *v = to(*v);
-            }
-            part.scenes.iter_mut().for_each(|s| lock(&mut s[t][smpl]));
-        }
+        remap_part(Arc::make_mut(part), to);
     }
     for pattern in song.patterns[bank * PATTERNS..][..PATTERNS].iter_mut().flatten() {
         // Sólo se copia el pattern que de verdad nombra un sample.
-        if !(0..TRACKS).any(|t| pattern.tracks[t].trigs.iter().any(|trig| trig.locks[smpl] != NO_LOCK)) {
-            continue;
+        if (0..TRACKS).any(|t| pattern.tracks[t].trigs.iter().any(|trig| trig.locks[Param::Smpl as usize] != NO_LOCK)) {
+            remap_pattern(Arc::make_mut(pattern), to);
         }
-        let pattern = Arc::make_mut(pattern);
-        for track in &mut pattern.tracks[..TRACKS] {
-            track.trigs.iter_mut().for_each(|trig| lock(&mut trig.locks[smpl]));
+    }
+}
+
+fn remap_lock(v: &mut u8, to: &dyn Fn(u8) -> u8) {
+    if *v != NO_LOCK {
+        *v = to(*v);
+    }
+}
+
+pub(crate) fn remap_part(part: &mut Part, to: &dyn Fn(u8) -> u8) {
+    let smpl = Param::Smpl as usize;
+    for t in 0..TRACKS {
+        let v = &mut part.tracks[t].params[smpl];
+        if *v != NO_SAMPLE {
+            *v = to(*v);
         }
+        part.scenes.iter_mut().for_each(|s| remap_lock(&mut s[t][smpl], to));
+    }
+}
+
+pub(crate) fn remap_pattern(pattern: &mut Pattern, to: &dyn Fn(u8) -> u8) {
+    for track in &mut pattern.tracks[..TRACKS] {
+        track.trigs.iter_mut().for_each(|trig| remap_lock(&mut trig.locks[Param::Smpl as usize], to));
     }
 }
 

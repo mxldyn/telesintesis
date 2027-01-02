@@ -937,7 +937,11 @@ impl App {
         for (i, note) in s.notice.split(" · ").filter(|n| !n.is_empty()).take(2).enumerate() {
             text(c, r.x + 16, z.notice_y + i as i32 * 18, &fit(note, r.w - 32), tok::alert());
         }
-        text(c, r.x + 16, z.notice_y + 42, &fit(&format!("{} ~/.telesintesis/config.toml", t("config.global")), r.w - 32), tok::label_dim());
+        // La versión que está corriendo, contra el borde.
+        let version = concat!("telesintesis ", env!("CARGO_PKG_VERSION"));
+        let vw = text_w(version);
+        text(c, r.x + r.w - 16 - vw, z.notice_y + 42, version, tok::label());
+        text(c, r.x + 16, z.notice_y + 42, &fit(&format!("{} ~/.telesintesis/config.toml", t("config.global")), r.w - 48 - vw), tok::label_dim());
         text(c, r.x + 16, z.notice_y + 62, &fit(t("config.hint"), r.w - 32), tok::label_dim());
     }
 

@@ -111,6 +111,23 @@ pub(crate) struct TtVst {
     dead: bool,
 }
 
+impl TtVst {
+    /// Como va en el archivo del proyecto, con su estado de ahora.
+    fn file(&self) -> VstFile {
+        VstFile {
+            id: self.id,
+            format: self.info.format.tag().to_string(),
+            uid: self.info.uid.clone(),
+            name: self.info.name.clone(),
+            vendor: self.info.vendor.clone(),
+            path: self.info.path.to_string_lossy().into_owned(),
+            knobs: self.knobs.iter().enumerate().filter_map(|(n, k)| k.as_ref().map(|k| KnobFile { knob: n as u8 + 1, param: k.0, name: k.1.clone() })).collect(),
+            preset: self.preset.clone(),
+            state: self.plugin.as_ref().map(|p| p.state()).or_else(|| self.pending.clone()).map_or_else(String::new, |s| base64::encode(&s)),
+        }
+    }
+}
+
 /// Un VST en el archivo del proyecto.
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq, Clone)]
 pub(crate) struct VstFile {
@@ -425,18 +442,34 @@ impl TeletrackUi {
             .iter()
             .zip(used)
             .filter(|(v, used)| *used && !v.dead)
-            .map(|(v, _)| VstFile {
-                id: v.id,
-                format: v.info.format.tag().to_string(),
-                uid: v.info.uid.clone(),
-                name: v.info.name.clone(),
-                vendor: v.info.vendor.clone(),
-                path: v.info.path.to_string_lossy().into_owned(),
-                knobs: v.knobs.iter().enumerate().filter_map(|(n, k)| k.as_ref().map(|k| KnobFile { knob: n as u8 + 1, param: k.0, name: k.1.clone() })).collect(),
-                preset: v.preset.clone(),
-                state: v.plugin.as_ref().map(|p| p.state()).or_else(|| v.pending.clone()).map_or_else(String::new, |s| base64::encode(&s)),
-            })
+            .map(|(v, _)| v.file())
             .collect()
+    }
+
+    /// Los VST de unas parts, para llevarlas a otro lado: su número de
+    /// plugin acá y cómo están.
+    pub(crate) fn vst_of_parts<'a>(&self, parts: impl IntoIterator<Item = &'a crate::model::Part>) -> Vec<(u16, VstFile)> {
+        let used: std::collections::BTreeSet<u16> = parts.into_iter().flat_map(|p| p.tracks.iter().flat_map(|t| t.fx)).collect();
+        used.into_iter().filter_map(|p| Some((p, self.vsts[self.vst_of(p)?].file()))).collect()
+    }
+
+    /// Los VST de acá que están igual que ésos: su número de plugin, si
+    /// están todos.
+    pub(crate) fn vst_same(&self, files: &[(u16, VstFile)]) -> Option<Vec<(u16, u16)>> {
+        if files.is_empty() {
+            return Some(Vec::new());
+        }
+        let here: Vec<VstFile> = self.vsts.iter().map(|v| if v.dead { VstFile::default() } else { v.file() }).collect();
+        files.iter().map(|(p, f)| here.iter().position(|h| VstFile { id: f.id, ..h.clone() } == *f).map(|i| (*p, (self.fx_native + i) as u16))).collect()
+    }
+
+    /// Agrega esos VST, cada uno con un número libre: el plugin que era y
+    /// el que es acá.
+    pub(crate) fn vst_bring(&mut self, files: &[(u16, VstFile)]) -> Vec<(u16, u16)> {
+        let first = self.vsts.iter().map(|v| v.id + 1).max().unwrap_or(1);
+        let fresh: Vec<VstFile> = (first..).zip(files).map(|(id, (_, f))| VstFile { id, ..f.clone() }).collect();
+        let before = self.vst_from_files(&fresh);
+        files.iter().enumerate().map(|(i, (p, _))| (*p, (self.fx_native + before + i) as u16)).collect()
     }
 
     /// Los VST de un archivo que se suma a lo que hay (un banco): toman

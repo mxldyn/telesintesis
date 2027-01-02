@@ -28,7 +28,7 @@ s teletrack-miniatura
 
 # --- patterns ----------------------------------------------------------------
 # Seis patterns con nombre y color (el color se elige en la ficha, y=289) y
-# los bancos A y B con nombre (un clic en su letra deja escribirlo).
+# los bancos A y B con nombre (dos clics en su letra dejan escribirlo).
 col() { clicks "$1,289"; }
 PAT="key:tab key:r $(typed intro) key:M-c \
 key:right key:M-v key:r $(typed base) $(col 1328) \
@@ -36,7 +36,7 @@ key:right key:M-v key:r $(typed fill) $(col 1202) \
 key:right key:M-v key:r $(typed break) $(col 1265) \
 key:down key:M-v key:r $(typed outro) $(col 1349) \
 key:left key:left key:left key:M-v key:r $(typed dub) $(col 1307) \
-key:esc $(clicks 32,165) $(typed live) $(clicks 32,127) $(typed demo)"
+key:esc $(clicks 32,165 32,165) $(typed live) $(clicks 32,127 32,127) $(typed demo) key:esc"
 # Con nombres de banco la rejilla se corre: A01 en 151,125 y A04 en 397,125.
 RANGE="$(clicks 151,125) shift:397,125 up:397,125"
 s patterns --machine 1 --mouse "$PAT"

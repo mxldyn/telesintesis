@@ -161,8 +161,74 @@ pub struct PatternsView {
     /// Un banco agarrado de su letra: cuál, dónde se lo agarró y, si ya
     /// se movió, sobre qué banco está.
     bank_drag: Option<(usize, i32, Option<usize>)>,
+    /// Lo que se acaba de copiar o pegar, para avisarlo en su celda.
+    notice: Option<(usize, Notice, Instant)>,
+    notice_bank: Option<(usize, Notice, Instant)>,
+    /// El banco elegido (un clic en su letra): es lo que se copia.
+    pub(crate) bank_sel: Option<usize>,
+    /// El banco sobre el que se pidió pegar otro: falta pedirlo otra vez.
+    replace: Option<usize>,
+    last_bank_click: Option<(Instant, usize)>,
     /// Las filas a la vista: dónde empiezan, su alto, el primer banco y cuántas.
     rows_at: (i32, i32, usize, usize),
+}
+
+/// Cómo salió copiar o pegar un pattern.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Notice {
+    Copied,
+    Pasted,
+    /// Pegado, pero sin su part: no había lugar en el banco.
+    NoPart,
+    /// No se pegó: los samples no entran.
+    NoRoom,
+    /// Ahí hay algo: se pega si se lo pide otra vez.
+    Again,
+}
+
+impl Notice {
+    /// Lo que dice y de qué color.
+    fn look(self) -> (&'static str, u32) {
+        let (key, color) = match self {
+            Notice::Copied => ("tt.notice.copied", tok::focus()),
+            Notice::Pasted => ("tt.notice.pasted", tok::go()),
+            Notice::NoPart => ("tt.notice.no_part", hue::sun()),
+            Notice::NoRoom => ("tt.notice.no_room", tok::alert()),
+            Notice::Again => ("tt.notice.again", hue::sun()),
+        };
+        (t(key), color)
+    }
+}
+
+impl PatternsView {
+    pub(crate) fn notify(&mut self, id: usize, what: Notice) {
+        self.notice = Some((id, what, Instant::now()));
+    }
+
+    pub(crate) fn notify_bank(&mut self, bank: usize, what: Notice) {
+        self.notice_bank = Some((bank, what, Instant::now()));
+    }
+
+    /// Elige un banco entero; el cursor va a su primer pattern.
+    pub(crate) fn pick_bank(&mut self, bank: usize) {
+        self.bank_sel = Some(bank);
+        self.sel.clear();
+        (self.cursor, self.anchor) = (bank * PATTERNS, bank * PATTERNS);
+    }
+
+    /// Si pegar encima de `bank` ya se pidió recién; si no, queda pedido.
+    pub(crate) fn may_replace(&mut self, bank: usize) -> bool {
+        if self.replace.take() == Some(bank) {
+            return true;
+        }
+        self.replace = Some(bank);
+        false
+    }
+
+    /// Se está escribiendo el nombre de un pattern o de un banco.
+    pub(crate) fn typing(&self) -> bool {
+        self.rename.is_some() || self.bank_rename.is_some()
+    }
 }
 
 /// Los patterns elegidos, para el título: `B01-B10` si son seguidos, o
@@ -303,14 +369,13 @@ impl TeletrackUi {
             entry.0 = place(entry.0 as usize) as u16;
         }
         self.macros = std::mem::take(&mut self.macros).into_iter().map(|(part, m)| (moved(part / PARTS, from, to) * PARTS + part % PARTS, m)).collect();
-        if let Some(clip) = self.clipboard.as_mut() {
-            clip.bank = moved(clip.bank, from, to);
-        }
+        self.clip_follows_bank(from, to);
         // El motor hace lo mismo con lo suyo; la ventana no espera a que avise.
         let current = place(self.pattern_index());
         self.shared.pattern.store(current as i32, std::sync::atomic::Ordering::Relaxed);
         self.send(crate::Cmd::MoveBank { from, to });
         self.gui.patterns.sel.clear();
+        self.gui.patterns.bank_sel = None;
         self.gui.patterns.cursor = place(self.gui.patterns.cursor);
         self.gui.patterns.anchor = self.gui.patterns.cursor;
         self.message = t("tt.bank.moved").replace("{from}", &bank_label(from)).replace("{to}", &bank_label(to));
@@ -669,6 +734,18 @@ impl TeletrackUi {
         if !(shift && matches!(key.code, KeyCode::Char('d' | 'D'))) {
             self.gui.patterns.doomed = None;
         }
+        self.gui.patterns.replace = None;
+        // El aviso de lo pegado se va al seguir: no tapa lo que se hace ahí.
+        if !matches!(key.code, KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down) {
+            (self.gui.patterns.notice, self.gui.patterns.notice_bank) = (None, None);
+        }
+        // Shift y una letra es para el banco; con lo demás se vuelve al pattern.
+        if !matches!(key.code, KeyCode::Char(c) if shift || c.is_ascii_uppercase()) {
+            let picked = self.gui.patterns.bank_sel.take();
+            if picked.is_some() && key.code == KeyCode::Esc {
+                return true;
+            }
+        }
         let last = self.song.banks * PATTERNS - 1;
         let step = |d: i32| (id as i32 + d).clamp(0, last as i32) as usize;
         let many = self.gui.patterns.sel.len() > 1;
@@ -733,6 +810,8 @@ impl TeletrackUi {
                 self.gui.patterns.drawer = true;
                 self.start_rename(id);
             }
+            KeyCode::Char('B') => self.gui.patterns.pick_bank(id / PATTERNS),
+            KeyCode::Char('b') if shift => self.gui.patterns.pick_bank(id / PATTERNS),
             KeyCode::Char('b') => self.add_bank(),
             KeyCode::Char('i' | 'I') if shift => self.open_ot(crate::otview::OtMode::BankIn),
             KeyCode::Char('e' | 'E') if shift => self.open_ot(crate::otview::OtMode::BankOut),
@@ -755,10 +834,17 @@ impl TeletrackUi {
         if e.kind == MouseKind::Down && hit != Some(PHit::DeleteBank) {
             self.gui.patterns.doomed = None;
         }
+        if e.kind == MouseKind::Down {
+            self.gui.patterns.replace = None;
+            (self.gui.patterns.notice, self.gui.patterns.notice_bank) = (None, None);
+            if matches!(hit, Some(PHit::Cell(_))) {
+                self.gui.patterns.bank_sel = None;
+            }
+        }
         match (e.kind, hit) {
             _ if main => {}
-            // La letra de un banco: un clic le pone nombre; arrastrada,
-            // lleva el banco a otro lugar.
+            // La letra de un banco: un clic lo elige (para copiarlo) y dos le
+            // ponen nombre; arrastrada, lleva el banco a otro lugar.
             (MouseKind::Down, Some(PHit::Bank(b))) => {
                 if self.gui.patterns.bank_rename.is_none() {
                     self.gui.patterns.bank_drag = Some((b, e.y, None));
@@ -774,7 +860,17 @@ impl TeletrackUi {
             }
             (MouseKind::Up, _) if self.gui.patterns.bank_drag.is_some() => match self.gui.patterns.bank_drag.take() {
                 Some((b, _, Some(to))) => self.move_bank(b, to),
-                Some((b, _, None)) => self.start_bank_rename(b),
+                Some((b, _, None)) => {
+                    let now = Instant::now();
+                    let last = self.gui.patterns.last_bank_click.replace((now, b));
+                    self.gui.patterns.rename = None;
+                    self.gui.patterns.drawer = false;
+                    self.gui.patterns.pick_bank(b);
+                    if last.is_some_and(|(when, of)| of == b && now.duration_since(when) < Duration::from_millis(500)) {
+                        self.gui.patterns.last_bank_click = None;
+                        self.start_bank_rename(b);
+                    }
+                }
                 None => {}
             },
             (MouseKind::Down, Some(PHit::Cell(id))) => {
@@ -866,6 +962,7 @@ impl TeletrackUi {
         // Todos juntos, hundidos en la cara.
         let shown = rows.min(self.song.banks - scroll) as i32;
         skin::well(c, Rect { x: gx - 4, y: grid.y + 40, w: PATTERNS as i32 * cw + 5, h: shown * ch + 5 });
+        let mut notice = None;
         for row in 0..rows.min(self.song.banks - scroll) {
             let b = scroll + row;
             let y = grid.y + 44 + row as i32 * ch;
@@ -892,6 +989,15 @@ impl TeletrackUi {
                     let edge = if to > from { y + ch - 3 } else { y - 3 };
                     c.rect(grid.x + 6, edge, gutter - 12 + PATTERNS as i32 * cw, 2, tok::focus());
                 }
+            }
+            // El banco elegido: su letra y su fila, con el contorno del foco.
+            let line = Rect { x: gx, y, w: PATTERNS as i32 * cw - 3, h: ch - 3 };
+            if self.gui.patterns.bank_sel == Some(b) {
+                marks.push((Rect { x: label.x - 2, y: y - 2, w: line.x + line.w + 4 - label.x, h: ch + 1 }, 5, tok::focus()));
+            }
+            if let Some((_, what, at)) = self.gui.patterns.notice_bank.filter(|n| n.0 == b && n.2.elapsed() < skin::NOTICE) {
+                let (label, color) = what.look();
+                notice = Some((line, label, color, at.elapsed()));
             }
             for i in 0..PATTERNS {
                 let id = b * PATTERNS + i;
@@ -939,12 +1045,19 @@ impl TeletrackUi {
                 if picked {
                     marks.push((r, 3, tok::focus()));
                 }
-                if id == cursor {
+                if id == cursor && self.gui.patterns.bank_sel.is_none() {
                     // El foco: el contorno fino, separado del pad.
                     marks.push((Rect { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, 5, tok::focus()));
                 }
+                if let Some((_, what, at)) = self.gui.patterns.notice.filter(|n| n.0 == id && n.2.elapsed() < skin::NOTICE) {
+                    let (label, color) = what.look();
+                    notice = Some((r, label, color, at.elapsed()));
+                }
                 self.gui.patterns.hits.push((r, PHit::Cell(id)));
             }
+        }
+        if let Some((r, label, color, since)) = notice {
+            skin::notice(c, r, label, color, since);
         }
         // Lo que una superficie conectada tiene en sus pads: un marco
         // alrededor de esos patterns (la parte que está a la vista).
@@ -1081,6 +1194,128 @@ mod tests {
     }
 
     #[test]
+    fn a_pattern_copied_in_a_teletrack_is_pasted_in_another_with_its_samples_and_plugins() {
+        use crate::model::{FX_PARAMS, NO_SAMPLE, Param};
+        use tele_dsp::sample::builtin;
+        let smpl = Param::Smpl as usize;
+        let (mut one, mut other) = (ui(), ui());
+        // En la primera: dos samples (uno sólo en un p-lock), un VST y una perilla.
+        for name in ["hat", "kick", "snare"] {
+            one.add_to_pool(format!("builtin:{name}"), builtin::by_name(name).unwrap()).unwrap();
+        }
+        one.set_slices(1, crate::slices::grid(4));
+        one.part_mut(0).tracks[2].params[smpl] = 1;
+        one.set_trig(2, 4, true);
+        one.pat_mut(0).tracks[2].trigs[4].locks[smpl] = 2;
+        let info = tele_vst::PluginInfo { format: tele_vst::Format::Vst3, path: "/no/eco.vst3".into(), uid: "eco".into(), name: "eco".into(), vendor: String::new(), instrument: false };
+        let plugin = one.vst_new(info);
+        one.part_mut(0).tracks[2].fx[0] = plugin;
+        one.assign_macro(3, Some((2, Param::Ptch)));
+        // La otra ya tiene el redoblante, y un VST suyo.
+        let snare = other.add_to_pool("builtin:snare", builtin::by_name("snare").unwrap()).unwrap();
+        let info = tele_vst::PluginInfo { format: tele_vst::Format::Vst3, path: "/no/otro.vst3".into(), uid: "otro".into(), name: "otro".into(), vendor: String::new(), instrument: false };
+        other.vst_new(info);
+        // El pattern A01 de la otra está en uso: su part no se pisa.
+        other.set_trig(0, 0, true);
+        one.copy_pattern(0);
+        other.paste_pattern(5);
+        let part = *other.song.part(other.song.part_of(5));
+        let kick = other.pool.iter().position(|e| e.source == "builtin:kick").unwrap();
+        assert_eq!(other.gui.patterns.notice.map(|n| (n.0, n.1)), Some((5, Notice::Pasted)), "y su celda lo avisa");
+        assert_eq!((other.song.part_of(5), other.pool.len()), (1, 2), "sólo viaja lo que usa, sin repetir");
+        assert_eq!(part.tracks[2].params[smpl] as usize, kick);
+        assert_eq!(other.song.pat(5).tracks[2].trigs[4].locks[smpl] as usize, snare);
+        assert_eq!(other.pool[kick].slices.len(), 4, "con sus slices");
+        let vst = other.vst_of(part.tracks[2].fx[0]).unwrap();
+        assert_eq!((other.vsts[vst].info.name.as_str(), other.vsts[vst].id != other.vsts[0].id), ("eco", true));
+        assert_eq!(other.macros.get(&1).unwrap()[3], Some((2, Param::Ptch)));
+        assert_eq!(part.tracks[0].params[smpl], NO_SAMPLE);
+        assert_eq!(part.tracks[2].params[Param::fx(0, FX_PARAMS - 1) as usize], one.song.part(0).tracks[2].params[Param::fx(0, FX_PARAMS - 1) as usize]);
+        // Otra vez: la misma part, sin otro VST ni otros samples.
+        other.paste_pattern(6);
+        assert_eq!((other.song.part_of(6), other.vsts.len(), other.pool.len()), (1, 2, 2));
+        // Un kit cargado en una part sin trigs tampoco se pisa.
+        let mut third = ui();
+        third.part_mut(0).tracks[0].params[smpl] = 9;
+        third.paste_pattern(5);
+        assert_eq!((third.song.part_of(5), third.song.part(0).tracks[0].params[smpl]), (1, 9));
+        // Lo último copiado es lo que se pega, venga de donde venga.
+        other.copy_pattern(0);
+        one.paste_pattern(7);
+        assert!(one.song.pat(7).tracks[0].trigs[0].on);
+        // Si los samples no entran, no se pega nada.
+        one.copy_pattern(0);
+        other.pool.truncate(1);
+        while other.pool.len() < NO_SAMPLE as usize {
+            other.add_to_pool(format!("builtin:{}", other.pool.len()), tele_dsp::sample::Sample::from_mono("x", 48_000.0, vec![0.0; 2])).unwrap();
+        }
+        other.paste_pattern(9);
+        assert_eq!(other.gui.patterns.notice.map(|n| (n.0, n.1)), Some((9, Notice::NoRoom)));
+        assert!(other.song.patterns[9].is_none() && other.pool.len() == NO_SAMPLE as usize, "{}", other.message);
+    }
+
+    #[test]
+    fn a_bank_is_copied_whole_to_another_place_or_another_teletrack() {
+        use crate::model::Param;
+        use tele_dsp::sample::builtin;
+        let smpl = Param::Smpl as usize;
+        let (mut one, mut other) = (ui(), ui());
+        for name in ["hat", "kick"] {
+            one.add_to_pool(format!("builtin:{name}"), builtin::by_name(name).unwrap()).unwrap();
+        }
+        // Banco B: dos patterns, uno con la part 3, un VST, nombres y color.
+        let b = PATTERNS;
+        one.set_trig(0, 0, true);
+        one.select_pattern(b);
+        one.pat_mut(b).tracks[0].trigs[3].on = true;
+        one.pat_mut(b + 5).part = 2;
+        let info = tele_vst::PluginInfo { format: tele_vst::Format::Vst3, path: "/no/eco.vst3".into(), uid: "eco".into(), name: "eco".into(), vendor: String::new(), instrument: false };
+        let plugin = one.vst_new(info);
+        one.part_mut(PARTS + 2).tracks[1].params[smpl] = 1;
+        one.part_mut(PARTS + 2).tracks[1].fx[0] = plugin;
+        (one.song.names[b], one.song.bank_names[1], one.song.colors[b + 5]) = ("UNO".into(), "LIVE".into(), 3);
+        // Shift+B elige el banco del cursor; con él, el atajo copia todo.
+        for ui in [&mut one, &mut other] {
+            key(ui, KeyCode::Tab);
+        }
+        key(&mut one, KeyCode::Down);
+        shift(&mut one, KeyCode::Char('B'));
+        assert_eq!(one.gui.patterns.bank_sel, Some(1));
+        cmd(&mut one, KeyCode::Char('c'));
+        for _ in 0..2 {
+            key(&mut other, KeyCode::Down);
+        }
+        cmd(&mut other, KeyCode::Char('v'));
+        let c = 2 * PATTERNS;
+        assert!(other.song.pat(c).tracks[0].trigs[3].on, "{}", other.message);
+        assert_eq!((other.song.names[c].as_str(), other.song.bank_names[2].as_str(), other.song.colors[c + 5]), ("UNO", "LIVE", 3));
+        let part = *other.song.part(other.song.part_of(c + 5));
+        assert_eq!((other.song.part_of(c + 5), other.pool.len(), part.tracks[1].params[smpl]), (2 * PARTS + 2, 1, 0), "sólo viaja el sample que usa");
+        assert_eq!((other.pool[0].source.as_str(), other.vsts[other.vst_of(part.tracks[1].fx[0]).unwrap()].info.name.as_str()), ("builtin:kick", "eco"));
+        assert_eq!(other.gui.patterns.notice_bank.map(|n| (n.0, n.1)), Some((2, Notice::Pasted)));
+        // Encima de un banco con algo hay que pedirlo dos veces seguidas.
+        key(&mut one, KeyCode::Up);
+        assert!(one.gui.patterns.bank_sel.is_none());
+        cmd(&mut one, KeyCode::Char('v'));
+        assert!(one.song.pat(0).tracks[0].trigs[0].on && one.song.names[0].is_empty());
+        key(&mut one, KeyCode::Right);
+        cmd(&mut one, KeyCode::Char('v'));
+        assert!(one.song.names[0].is_empty(), "en el medio hubo otra tecla");
+        cmd(&mut one, KeyCode::Char('v'));
+        assert_eq!((one.song.names[0].as_str(), one.song.pat(0).tracks[0].trigs[0].on), ("UNO", false));
+        // En la misma máquina, el VST de la copia es otro.
+        assert_ne!(one.song.part(2).tracks[1].fx[0], one.song.part(PARTS + 2).tracks[1].fx[0]);
+        assert_eq!(one.song.part(2).tracks[1].params[smpl], 1);
+        // Un banco vacío no se copia, y un pattern solo pide su lugar.
+        one.copy_bank(9);
+        assert!(matches!(one.gui.patterns.notice_bank, Some((0, Notice::Pasted, _))));
+        one.copy_pattern(0);
+        one.gui.patterns.pick_bank(8);
+        cmd(&mut one, KeyCode::Char('v'));
+        assert!(one.song.patterns[8 * PATTERNS].is_none());
+    }
+
+    #[test]
     fn a_copied_pattern_takes_its_part_along_to_another_bank() {
         use crate::model::{NO_SAMPLE, Param};
         let smpl = Param::Smpl as usize;
@@ -1100,7 +1335,7 @@ mod tests {
         assert_eq!(ui.song.part_of(d), 3 * PARTS, "en el mismo número de part");
         assert_eq!(ui.song.part(3 * PARTS), ui.song.part(0));
         assert_eq!((ui.song.part(3 * PARTS).tracks[0].params[smpl], ui.song.part(3 * PARTS).tracks[0].fx[1]), (3, 5));
-        assert!(ui.message.contains("con su part"), "{}", ui.message);
+        assert!(ui.message.contains("with its part"), "{}", ui.message);
         // Pegado otra vez en ese banco, no hace otra part: usa la que ya está.
         ui.paste_pattern(d + 1);
         assert_eq!(ui.song.part_of(d + 1), 3 * PARTS);
@@ -1115,7 +1350,7 @@ mod tests {
         // En su mismo banco, la copia comparte la part del original: no se duplica.
         ui.paste_pattern(a + 4);
         assert_eq!((ui.song.part_of(a + 4), ui.song.parts[1].is_none()), (0, true));
-        assert_eq!(ui.message, "pegado en A05");
+        assert_eq!(ui.message, "pasted in A05");
         // Un pattern que era el único con su part la deja libre: ahí va la copiada.
         let f = 5 * PATTERNS;
         ui.set_pattern_part(f, 0);
@@ -1130,7 +1365,7 @@ mod tests {
         ui.paste_pattern(e + 4);
         assert_eq!(ui.song.pat(e + 4).tracks, ui.song.pat(a).tracks);
         assert!(ui.song.parts[4 * PARTS..5 * PARTS].iter().all(|p| p.is_none()), "siguen las de fábrica");
-        assert!(ui.message.contains("sin su part") && ui.message.contains("banco E"), "{}", ui.message);
+        assert!(ui.message.contains("without its part") && ui.message.contains("bank E"), "{}", ui.message);
     }
 
     #[test]
@@ -1326,12 +1561,14 @@ mod tests {
         key(&mut ui, KeyCode::Backspace);
         key(&mut ui, KeyCode::Esc);
         assert_eq!(ui.song.bank_names[1], "DNB Y AL");
-        // Un clic en la letra lo abre y otro en un pattern lo deja puesto.
+        // Dos clics en la letra lo abren y uno en un pattern lo deja puesto.
         ui.gui.patterns.hits = vec![(Rect { x: 0, y: 0, w: 10, h: 10 }, PHit::Bank(0)), (Rect { x: 20, y: 0, w: 10, h: 10 }, PHit::Cell(0))];
         let down = |ui: &mut TeletrackUi, x| {
             ui.patterns_mouse(MouseEvent { x, y: 5, kind: MouseKind::Down, command: false, shift: false, alt: false });
             ui.patterns_mouse(MouseEvent { x, y: 5, kind: MouseKind::Up, command: false, shift: false, alt: false });
         };
+        down(&mut ui, 5);
+        assert_eq!((ui.gui.patterns.bank_sel, ui.gui.patterns.typing()), (Some(0), false), "uno solo elige el banco");
         down(&mut ui, 5);
         key(&mut ui, KeyCode::Char('x'));
         down(&mut ui, 25);
@@ -1477,9 +1714,10 @@ mod tests {
         mouse(&mut ui, MouseKind::Up, 150);
         assert_eq!(ui.song.bank_names[1], "DNB");
         assert!(ui.song.pat(PATTERNS + 2).tracks[0].trigs[0].on && ui.song.pat(3 * PATTERNS).tracks[0].trigs[5].on);
-        // Un clic sin mover sigue abriendo el nombre.
-        mouse(&mut ui, MouseKind::Down, 150);
-        mouse(&mut ui, MouseKind::Up, 150);
+        // Dos clics sin mover abren el nombre.
+        for kind in [MouseKind::Down, MouseKind::Up, MouseKind::Down, MouseKind::Up] {
+            mouse(&mut ui, kind, 150);
+        }
         assert_eq!(ui.gui.patterns.bank_rename.as_ref().map(|r| r.0), Some(1));
     }
 

@@ -23,10 +23,16 @@ pub const CC_PARAMS: [u8; 8] = [70, 71, 72, 73, 74, 75, 76, 77];
 /// Lo copiado, para pegar.
 #[derive(Clone)]
 pub(crate) enum Clip {
-    Pattern(Arc<Pattern>),
     Trig(Box<Trig>),
     /// Notas del roll: cuánto después de la primera, y la nota.
     Notes(Vec<(i32, NoteEv)>),
+}
+
+thread_local! {
+    /// El pattern copiado. Es uno para todas las telefemme (sus ventanas
+    /// corren en el mismo hilo), así se pega también en otra: lleva adentro
+    /// sus sonidos, sus efectos y las perillas de la miniatura.
+    pub(crate) static COPIED: std::cell::RefCell<Option<Arc<Pattern>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Lo que se deshace.

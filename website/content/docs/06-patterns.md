@@ -65,18 +65,27 @@ Un clic en un pattern (o `f`) abre un cajón al costado con todo lo suyo. Los ca
 - **retrig quant**: cuánto espera `RETRIG` para volver a empezar el pattern.
 - **color**: una paleta para pintar el casillero y reconocerlo de un vistazo.
 
-La misma ficha se abre desde la ventana principal, haciendo clic en la leyenda `PATTERN A01` de la barra de título.
+La misma ficha se abre desde la ventana principal, haciendo clic en la leyenda `A01` de la barra de título.
 
 ## Copiar y pegar
 
 `⌘C` copia el pattern del cursor y `⌘V` lo pega donde estés. Es la forma más rápida de armar variaciones: copiás la base, la pegás al lado y cambiás dos o tres trigs.
 
+La celda se enciende en verde un momento con la palabra `pegado`, para que veas dónde quedó.
+
 Como el sonido vive en la part, **copiar un pattern lleva también su part**:
 
 - **En el mismo banco**, la copia comparte la part con el original. Si cambiás un sample, cambia en los dos.
 - **En otro banco**, la part se copia a ese banco, a un lugar que no use ningún otro pattern.
+- **En otra teletrack** viajan también los samples, con sus slices, los VST y las perillas de la miniatura: `⌘C` en PATTERNS de una, `⌘V` en PATTERNS de la otra.
 
 > **Ojo:** si las cuatro parts del banco de destino ya están en uso, no se pisa ninguna: el pattern se pega sin su part y un mensaje lo avisa.
+
+### Un banco entero
+
+Hacé clic en la letra del banco (o `Shift` + `B`): su fila queda marcada. `⌘C` lo copia, y `⌘V` lo pega sobre otro banco, en la misma teletrack o en otra. Van los 16 patterns, las 4 parts, los samples y los VST.
+
+Si el banco de destino no está vacío, `⌘V` pide que lo aprietes otra vez antes de reemplazarlo.
 
 ## Elegir varios a la vez
 
@@ -115,7 +124,7 @@ Desde la miniatura del lienzo también se cambia: `BANK` convierte las dieciséi
 
 ## Nombres de banco
 
-Además de su letra, un banco puede llevar un nombre de hasta 8 letras. Hacé clic en la letra, a la izquierda de la fila (o `Shift` + `R`), escribilo y confirmá con `Enter`. Vacío, vuelve a ser sólo la letra. En la captura de arriba los bancos A y B se llaman «demo» y «live».
+Además de su letra, un banco puede llevar un nombre de hasta 8 letras. Hacé doble clic en la letra, a la izquierda de la fila (o `Shift` + `R`), escribilo y confirmá con `Enter`. Vacío, vuelve a ser sólo la letra. En la captura de arriba los bancos A y B se llaman «demo» y «live».
 
 Para **cambiar el orden**, arrastrá un banco de su letra hacia arriba o abajo: toda la fila pasa al lugar donde la soltás. Las letras son del lugar, así que siguen en orden.
 

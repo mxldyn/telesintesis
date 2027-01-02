@@ -17,6 +17,8 @@ Dos cosas para saber antes de tocar nada:
 - **Cada cambio se aplica en el momento** y se guarda solo. No hay botón de aceptar.
 - Se guarda en `~/.telesintesis/config.toml`.
 
+Abajo a la derecha ves la versión que está corriendo, para compararla con la de la [página de descarga](/es/descargar).
+
 Con el teclado: `↑` `↓` `←` `→` mueven el foco, `Enter` elige, `Tab` pasa a la parte siguiente y `Esc` cierra.
 
 ## El audio

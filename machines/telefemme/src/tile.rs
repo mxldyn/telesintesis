@@ -1,5 +1,5 @@
 //! La miniatura: el frente de una máquina de verdad, con su pantalla, ocho
-//! perillas que se asignan, las dieciséis pistas y dieciséis teclas. Sus zonas van en la misma lista que
+//! perillas que se asignan y dieciséis teclas. Sus zonas van en la misma lista que
 //! las de la ventana (nunca se ven las dos a la vez), así el ratón es uno solo.
 
 use crate::draw::{algo_diagram, pink};
@@ -126,19 +126,7 @@ impl TelefemmeUi {
 
         let kx = sx + 154;
         for k in 0..MACROS {
-            self.draw_tile_knob(c, k, kx + 20 + (k as i32 % 4) * 40, y + 28 + (k as i32 / 4) * 57);
-        }
-
-        // Las dieciséis pistas, siempre a mano.
-        for i in 0..TRACKS {
-            let r = Rect { x: kx + (i as i32 % 8) * 20, y: y + 118 + (i as i32 / 8) * 24, w: 19, h: 22 };
-            let (on, muted) = (i == self.track, self.mutes[i]);
-            let dy = skin::key(c, r, on);
-            small_c(c, r.cx(), r.y + 7 + dy, &(i + 1).to_string(), if muted { tok::off() } else if on { tok::lit() } else { tok::label() });
-            // La luz: apagada si está muteada, y verde mientras suena.
-            let light = if muted { tok::groove() } else if self.track_sounding(i) { tok::go() } else { pink() };
-            c.rect(r.x + r.w - 6, r.y + 3 + dy, 3, 3, light);
-            self.zone(r, Hit::Track(i));
+            self.draw_tile_knob(c, k, kx + 20 + (k as i32 % 4) * 40, y + 38 + (k as i32 / 4) * 80);
         }
 
         let ky = y + 170;
@@ -414,7 +402,11 @@ impl TelefemmeUi {
                     self.press(who, ((self.octave + 1) * 12 + at).min(127));
                 }
             }
-            Mode::Trk => self.select_track(i),
+            Mode::Trk => {
+                // Otra pista: la pantalla vuelve a su algoritmo.
+                (self.gui.param, self.gui.tile.touched) = (None, None);
+                self.select_track(i);
+            }
             Mode::Mute => self.set_mute(i, !self.mutes[i]),
             Mode::Ptn => self.select_pattern(self.pattern_index() / BANK * BANK + i),
             Mode::Bank if i < PATTERNS / BANK => {
@@ -434,10 +426,6 @@ impl TelefemmeUi {
         let busy = self.gui.drag.is_some() || !self.held.is_empty();
         if e.kind == MouseKind::Down {
             self.message.clear();
-            // Otra pista: la pantalla vuelve a su algoritmo.
-            if matches!(hit, Some(Hit::Track(_))) {
-                (self.gui.param, self.gui.tile.touched) = (None, None);
-            }
         }
         self.gui_mouse(e);
         match e.kind {

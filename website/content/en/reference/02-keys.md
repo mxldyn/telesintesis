@@ -84,7 +84,7 @@ sample, a click on the empty waveform opens the sample browser.
 `←` `→` change track (the audio ones and then the MIDI ones) in any zone; with `⌥` they do the zone's own thing (another knob, another
 step, another slice), and with `Shift` the usual.
 
-The **title bar** shows the pattern (`PATTERN A01 - NAME`) and controls it. That caption is a button: a click opens
+The **title bar** shows the pattern (`A01 - NAME`) and controls it. That caption is a button: a click opens
 the **pattern sheet**, with everything that belongs to it in rows of switch buttons: the name (a field to type in: click, `r` or
 `Enter` on its row), the part (`1` `2` `3` `4`), the length (`AUTO` `16` `32` `64` `128` and, next to them, `-` and `+` one
 step at a time; with `⌘`, 16 at a time), the speed (with per-track scale each track has its own: the switch sets it on
@@ -132,7 +132,7 @@ below the sheet, is the chain with its switch: `ON` plays the list in order (eac
 only a single pattern plays. If a pattern that is in the chain is picked by hand, the chain carries on from it.
 
 **Bank names.** Besides its letter, a bank can carry a name of up to 8 letters:
-`Shift`+`R` (the bank of the pattern under the cursor) or a click on its letter, to the left of the
+`Shift`+`R` (the bank of the pattern under the cursor) or two clicks on its letter, to the left of the
 row, lets you type it; `Enter` or a click elsewhere sets it, `Esc` leaves it as it was and
 an empty name goes back to just the letter. It is shown below the letter: when any bank has a name, that
 column gets wider and the pads become slightly narrower. It is saved with the project
@@ -151,6 +151,13 @@ Parts (samples, effects, knobs and scenes) belong to each bank: four per bank, a
 original (they share it). In another bank, the part is copied to that bank: if an identical one already exists that one is used, and otherwise it goes to
 a slot that no other pattern uses (preferably the same number). If all four parts of the destination bank
 are in use by other patterns, none is overwritten: the pattern is pasted without its part and a message says so.
+
+On copying and pasting, the pattern's cell says so for a moment: `copied`, `pasted` in green, `no part` in yellow or `no room` in red.
+
+**From one teletrack to another** it is the same: `⌘C` in PATTERNS of one and `⌘V` in PATTERNS of the other. Besides the part, the
+thumbnail's knobs travel, and so do the samples it uses (with their slices, tempo and QUANT; those the other already has are not
+repeated, and keep the slices they had there) and its VSTs, as separate plugins. If the samples do not fit in the pool nothing is pasted, and a message says so.
+It also brings a pattern from another project: copy it, open the other one and paste. What was copied is lost when the program closes.
 
 **Opening a project**: the OPEN button or `⌘O` / `Ctrl-O`. It is a folder browser that starts in the current project's folder
 and shows the projects in each one (`↑` `↓`, `Enter` or a click goes in, `⌫` or `←` goes up). It opens in the last folder that was looked at, and `Tab`, `R` or the
@@ -433,9 +440,10 @@ a knob of the thumbnail or takes them back to their factory value (with a step h
   (`per track`; `master` is how often they all start over). `change` says when the requested pattern comes in.
 - **Trigs**: up to eight notes per step, each with its velocity, length and microtiming; condition (FILL, PRE, NEI, 1ST, LST, A:B;
   another click inverts it), probability and retrig.
+- **Copying patterns**: `⌘C` and `⌘V` in PATTERNS, within a telefemme or from one to another; they go with their sounds, their effects and the thumbnail's knobs.
 - **Presets**: 26 from the factory. Your own are saved in `~/.telesintesis/telefemme.presets` and are there in every project.
-- **On the thumbnail**: the buttons `1`…`16` choose the track (`⌘`-click mutes it, the wheel changes its level; the light goes out on
-  muted ones and is green while it sounds). The sixteen keys are the steps, or whatever PRESET, MUTE, KEYS, TRK, PTN and BANK choose.
+- **On the thumbnail**: the sixteen keys are the steps, or whatever PRESET, MUTE, KEYS, TRK, PTN and BANK choose: with TRK they choose
+  the track and with MUTE they mute it.
   On the keyboard, `a`…`k` and `z`…`,` are those sixteen, and `1`–`8` mute.
 - **The thumbnail's eight knobs** (`a`…`h`) move whatever you assign to them from any track, and stay put when you choose another one. In
   the window, a double click on a knob opens the list of the eight: a click on a row assigns it (on the one that already has it, lets it

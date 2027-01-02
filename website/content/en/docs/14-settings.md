@@ -17,6 +17,8 @@ Two things to know before you touch anything:
 - **Every change applies right away** and saves itself. There's no OK button.
 - It's saved in `~/.telesintesis/config.toml`.
 
+At the bottom right you see the version that's running, to compare it with the one on the [download page](/download).
+
 From the keyboard: `↑` `↓` `←` `→` move the focus, `Enter` chooses, `Tab` jumps to the next section and `Esc` closes.
 
 ## Audio
