@@ -1,3 +1,9 @@
+## 0.1.45 · January 2, 2027
+
+- **APC40, track selection**: pressing the channel that is already selected opens its machine's detail, and once more goes back to the composer.
+- **APC40, the pads as mutes**: with the detail of a teletrack or a telefemme open, DEV. ON/OFF turns the pads into the mutes of its sixteen tracks.
+- **APC40, the slices** move to CLIP/DEV. VIEW. That button still opens the detail from the composer, but no longer leaves it.
+
 ## 0.1.44 · January 2, 2027
 
 - **Copying patterns between machines**: `⌘C` and `⌘V` in PATTERNS take a pattern from one teletrack to another, with its part, its samples and its VSTs, and from one telefemme to another.
