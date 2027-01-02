@@ -1,3 +1,10 @@
+## 0.1.42 · January 1, 2027
+
+- **APC40, levels**: with the detail of a teletrack or a telefemme open, the eight knobs at the top are the level of its tracks. The ← → arrows of BANK SELECT go from 1-8 to 9-16.
+- **APC40, DEV. LOCK**: keeps the A-B slider on one machine's crossfader, even if you go to another.
+
+With the detail open, teletrack's slices 9-16 and telefemme's octave are now changed with SHIFT and the ← → arrows.
+
 ## 0.1.41 · January 1, 2027
 
 - **APC40, scenes**: a channel's A|B button presses `A` or `B` on the crossfader of its teletrack, and CLIP STOP 1-8 pick that side's scene. The ← → arrows of BANK SELECT go to scenes 9-16.

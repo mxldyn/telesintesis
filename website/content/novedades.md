@@ -1,3 +1,10 @@
+## 0.1.42 · 1 de enero de 2027
+
+- **APC40, los niveles**: con el detalle de una teletrack o una telefemme abierto, las ocho perillas de arriba son el nivel de sus pistas. Las flechas ← → de BANK SELECT pasan de las 1-8 a las 9-16.
+- **APC40, DEV. LOCK**: deja el deslizador A-B en el crossfader de una máquina, aunque pases a otra.
+
+Con el detalle abierto, los slices 9-16 de teletrack y la octava de telefemme se cambian ahora con SHIFT y las flechas ← →.
+
 ## 0.1.41 · 1 de enero de 2027
 
 - **APC40, las scenes**: el botón A|B de un canal aprieta la `A` o la `B` del crossfader de su teletrack, y CLIP STOP 1-8 eligen la scene de ese lado. Las flechas ← → de BANK SELECT pasan a las scenes 9-16.
