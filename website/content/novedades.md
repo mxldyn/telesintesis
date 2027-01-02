@@ -1,3 +1,12 @@
+## 0.1.4 · 1 de enero de 2027
+
+- **Una máquina adentro de otra**: en la patchera, la salida de una telefemme (o de cualquier máquina) va también a la entrada de una pista de teletrack, y pasa por sus efectos. En el panel de teletrack, `AUDIO IN` está ahora arriba y `AUDIO OUT` abajo.
+- **Las ocho perillas de la miniatura de telefemme** se asignan en cada pattern, y van con él al copiarlo.
+- **APC40, los canales**: TRACK SELECTION elige el canal y la máquina conectada a él. Las ocho perillas de la derecha son siempre las de la miniatura; las de arriba, el ecualizador, el pan y los envíos del canal.
+- **APC40, los patterns**: SESSION lleva los pads a la fila del pattern que suena, y telefemme también muestra en la pantalla el recuadro de los pads.
+
+En un proyecto anterior, las perillas asignadas de telefemme pasan a todos los patterns con algo y al elegido; los vacíos empiezan sin ninguna.
+
 ## 0.1.3 · 1 de enero de 2027
 
 - **La miniatura de telefemme** tiene un selector con las 16 pistas y ocho perillas que se asignan a cualquier parámetro de cualquier pista. Las perillas del APC40 y los CC 70–77 mueven esas mismas.

@@ -1,3 +1,12 @@
+## 0.1.4 · January 1, 2027
+
+- **One machine inside another**: in the patch bay, the output of a telefemme (or of any machine) can also go to the input of a teletrack track, and through its effects. On teletrack's panel, `AUDIO IN` is now at the top and `AUDIO OUT` below.
+- **The eight knobs of the telefemme tile** are assigned in each pattern, and go with it when you copy it.
+- **APC40, the channels**: TRACK SELECTION picks the channel and the machine connected to it. The eight knobs on the right are always the tile's; the ones at the top, the channel's EQ, pan and sends.
+- **APC40, the patterns**: SESSION takes the pads to the row of the pattern that is playing, and telefemme shows the pad frame on screen too.
+
+In an earlier project, the assigned telefemme knobs go to every pattern with something in it and to the chosen one; the empty ones start with none.
+
 ## 0.1.3 · January 1, 2027
 
 - **The telefemme tile** has a selector with the 16 tracks and eight knobs you can assign to any parameter of any track. The APC40 knobs and CC 70–77 move those same eight.
