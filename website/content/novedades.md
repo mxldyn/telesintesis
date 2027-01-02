@@ -1,3 +1,7 @@
+## 0.1.43 · 2 de enero de 2027
+
+- **APC40, los pads como slices**: con el detalle de una teletrack abierto, DEV. ON/OFF cambia los pads del secuenciador a los slices de la pista elegida, y al revés. La fila de abajo elige entre las ocho pistas de audio.
+
 ## 0.1.42 · 1 de enero de 2027
 
 - **APC40, los niveles**: con el detalle de una teletrack o una telefemme abierto, las ocho perillas de arriba son el nivel de sus pistas. Las flechas ← → de BANK SELECT pasan de las 1-8 a las 9-16.

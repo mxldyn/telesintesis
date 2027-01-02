@@ -1,3 +1,7 @@
+## 0.1.43 · January 2, 2027
+
+- **APC40, the pads as slices**: with a teletrack's detail open, DEV. ON/OFF switches the pads from the sequencer to the slices of the chosen track, and back. The bottom row picks one of the eight audio tracks.
+
 ## 0.1.42 · January 1, 2027
 
 - **APC40, levels**: with the detail of a teletrack or a telefemme open, the eight knobs at the top are the level of its tracks. The ← → arrows of BANK SELECT go from 1-8 to 9-16.
