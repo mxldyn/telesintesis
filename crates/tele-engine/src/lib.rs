@@ -74,6 +74,8 @@ pub enum EngineCmd {
     Play,
     Stop,
     SetTempo(f64),
+    /// A cuántos Hz va el la de referencia, para todas las máquinas.
+    Tuning(f64),
     /// Empuja el transporte mientras dure: corre esa fracción más rápido
     /// (o, negativa, más lento) sin cambiar el tempo, para ponerlo a mano a
     /// la par de algo que suena afuera. 0 lo suelta. Siguiendo un clock de
@@ -875,6 +877,8 @@ pub struct Rt {
     nudge: f64,
     /// Lo que se lo empuja ahora: va hacia `nudge` de a poco.
     nudge_now: f64,
+    /// La afinación del proyecto: la recibe también la máquina que llega después.
+    a4: f32,
     /// La sesión de tempo de la red, si el transporte la sigue (`link`), lo
     /// que se le va a pedir y por dónde va en este callback.
     session: Option<Box<dyn session::Session>>,
@@ -958,6 +962,7 @@ impl Rt {
             link: false,
             nudge: 0.0,
             nudge_now: 0.0,
+            a4: tele_core::A4 as f32,
             want: session::Want::default(),
             follower: session::Follower::default(),
             block_offset: 0,
@@ -1031,6 +1036,13 @@ impl Rt {
             }
             EngineCmd::Stop => self.transport.playing = false,
             EngineCmd::SetTempo(t) => self.transport.tempo = t.clamp(TEMPO_RANGE.0, TEMPO_RANGE.1),
+            EngineCmd::Tuning(a4) => {
+                let (low, high) = tele_core::A4_RANGE;
+                self.a4 = if a4.is_finite() { a4.clamp(low, high) as f32 } else { tele_core::A4 as f32 };
+                for m in self.machines.iter_mut() {
+                    m.tuning(self.a4);
+                }
+            }
             EngineCmd::Nudge(by) => self.nudge = if by.is_finite() { by.clamp(-NUDGE_MAX, NUDGE_MAX) } else { 0.0 },
             EngineCmd::Sync(port) => self.sync = port.map(usize::from).filter(|&k| k < self.followers.len()),
             EngineCmd::MachineClock { slot, source, tempo } => {
@@ -1095,6 +1107,7 @@ impl Rt {
         let mut machine = swap.machine;
         machine.realtime(self.realtime);
         machine.split(self.splits[swap.slot]);
+        machine.tuning(self.a4);
         let old = std::mem::replace(slot, machine);
         self.machine_out[swap.slot].clear();
         self.machine_prev[swap.slot].clear();
@@ -1585,6 +1598,31 @@ mod tests {
             rt.apply(EngineCmd::Bus { bus: 3, slot: Some(ear as u8) });
             assert_eq!(heard(&mut rt).0, 0.0);
         }
+    }
+
+    #[test]
+    fn the_tuning_reaches_every_machine_and_the_ones_that_come_later() {
+        struct Tuned(Arc<Mutex<Vec<f32>>>);
+        impl Machine for Tuned {
+            fn name(&self) -> &str {
+                "tuned"
+            }
+            fn prepare(&mut self, _sample_rate: f32, _max_block: usize) {}
+            fn process(&mut self, _ctx: &mut ProcessContext) {}
+            fn tuning(&mut self, a4: f32) {
+                self.0.lock().unwrap().push(a4);
+            }
+        }
+        use std::sync::Mutex;
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let cfg = EngineConfig { tempo: 120.0, machines: vec![Box::new(Tuned(seen.clone()))], midi_in: vec![], midi_out: None, midi_out_ports: 0, audio_inputs: vec![] };
+        let mut rt = Rt::new(cfg, Layout { machines: 1, ext_in: 0, ext_out: 0, audio_in: 0 }, 48_000.0, None, 0);
+        rt.apply(EngineCmd::Tuning(432.0));
+        rt.swap_machine(MachineSwap { slot: 0, machine: Box::new(Tuned(seen.clone())) });
+        // Lo que se va de rango queda en el borde, y lo que no es un número, en 440.
+        rt.apply(EngineCmd::Tuning(1000.0));
+        rt.apply(EngineCmd::Tuning(f64::NAN));
+        assert_eq!(*seen.lock().unwrap(), [432.0, 432.0, 480.0, 440.0]);
     }
 
     #[test]

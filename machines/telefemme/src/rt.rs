@@ -112,6 +112,7 @@ pub(crate) struct TelefemmeRt {
     rng: u32,
     sr: f32,
     tempo: f64,
+    a4: f32,
 }
 
 /// Cómo cuenta una pista: cuánto dura un paso, su largo y, si todas vuelven a
@@ -221,6 +222,7 @@ impl TelefemmeRt {
             rng: 0x9e37_79b9,
             sr: 48_000.0,
             tempo: 120.0,
+            a4: 440.0,
         }
     }
 
@@ -652,7 +654,7 @@ impl TelefemmeRt {
                 if v.active {
                     any = true;
                     let level = gain(patterns[p].tracks[v.track].level) * gain(patterns[p].sends[Send::Level as usize]);
-                    v.render(&mut mix, n, &BlockCtx { tempo: self.tempo, level });
+                    v.render(&mut mix, n, &BlockCtx { tempo: self.tempo, level, a4: self.a4 });
                 }
             };
             for s in self.slots.iter_mut() {
@@ -744,6 +746,10 @@ impl Machine for TelefemmeRt {
         self.sr = sample_rate;
         self.sends = Some(Sends::new(sample_rate, max_block));
         warm_up();
+    }
+
+    fn tuning(&mut self, a4: f32) {
+        self.a4 = a4;
     }
 
     fn process(&mut self, ctx: &mut ProcessContext) {

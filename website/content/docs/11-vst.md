@@ -10,7 +10,7 @@ telesintesis carga plugins **VST 2 y VST 3**. Los de efectos van en las cadenas 
 
 ## Primero, escanear
 
-El programa no busca plugins solo: hay que pedírselo una vez. Abrí la configuración (`⌘;` o el botón **config**) y andá a la parte **plugins vst**:
+El programa no busca plugins solo: hay que pedírselo una vez. Abrí la configuración (`⌘;` o el botón **config**) y andá a la solapa **plugins**:
 
 - `system folders` prende o apaga las carpetas donde el sistema instala los plugins: `/Library/Audio/Plug-Ins/VST` y `VST3`, y las mismas de tu usuario.
 - `custom folder` prende o apaga una carpeta tuya, que elegís con `browse…`.
@@ -18,7 +18,7 @@ El programa no busca plugins solo: hay que pedírselo una vez. Abrí la configur
 
 Debajo queda cuántos efectos e instrumentos encontró y cuántos no cargaron. La lista se guarda, así que sólo hace falta volver a escanear cuando instalás o quitás plugins.
 
-![La hoja de configuración: abajo a la derecha, la parte «plugins vst» con sus cuatro botones. Acá todavía no se escaneó nunca.](/img/shots/config-hoja.png)
+![La solapa plugins de la configuración, con sus cuatro botones. Acá todavía no se escaneó nunca.](/img/shots/config-plugins.png)
 
 > **Idea:** cada plugin se prueba en un proceso aparte. Si uno está roto o se cuelga, el escaneo lo deja de lado y sigue con el resto.
 

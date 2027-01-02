@@ -317,9 +317,32 @@ struct VstEvents {
     events: [*mut VstMidiEvent; MIDI_ROOM],
 }
 
+/// Un mensaje con la nota corrida `cents`. El evento de VST 2 no lleva más que
+/// ±64 centésimos: lo que pasa de medio semitono va en el número de la nota.
+fn retune(shifts: &mut [[i8; 128]; 16], cents: f32, bytes: [u8; 3]) -> ([u8; 3], i8) {
+    let [status, note, value] = bytes;
+    let Some(shift) = shifts[status as usize & 15].get_mut(note as usize) else { return (bytes, 0) };
+    let moved = |shift: i8| (note as i32 + shift as i32).clamp(0, 127) as u8;
+    match status & 0xF0 {
+        0x90 if value > 0 => {
+            let semis = (cents / 100.0).round();
+            *shift = semis as i8;
+            ([status, moved(*shift), value], (cents - semis * 100.0).round() as i8)
+        }
+        0x80 | 0x90 => ([status, moved(std::mem::take(shift)), value], 0),
+        0xA0 => ([status, moved(*shift), value], 0),
+        _ => (bytes, 0),
+    }
+}
+
 struct Rt {
     /// MIDI por mandar en el próximo bloque: (cuadro, mensaje).
     midi: Vec<(u32, [u8; 3])>,
+    /// Lo que se corre cada nota que empieza, en centésimos de semitono.
+    cents: f32,
+    /// Las notas que se mandaron corridas de semitono, por canal: se sueltan
+    /// con el mismo número.
+    shifts: Box<[[i8; 128]; 16]>,
     midi_store: Box<[VstMidiEvent; MIDI_ROOM]>,
     midi_list: Box<VstEvents>,
     ins: Vec<Vec<f32>>,
@@ -339,7 +362,7 @@ impl Rt {
         let base = midi_store.as_mut_ptr();
         // SAFETY: punteros a lugares de `midi_store`, que no se mueve (está en un Box).
         let midi_list = Box::new(VstEvents { num_events: 0, reserved: 0, events: std::array::from_fn(|i| unsafe { base.add(i) }) });
-        Self { midi: Vec::with_capacity(MIDI_ROOM), midi_store, midi_list, ins, outs, in_ptrs, out_ptrs, block }
+        Self { midi: Vec::with_capacity(MIDI_ROOM), cents: 0.0, shifts: Box::new([[0; 128]; 16]), midi_store, midi_list, ins, outs, in_ptrs, out_ptrs, block }
     }
 }
 
@@ -421,7 +444,8 @@ impl Instance for Proxy {
                 if at < done || at >= done + n {
                     continue;
                 }
-                rt.midi_store[count] = VstMidiEvent { kind: 1, byte_size: std::mem::size_of::<VstMidiEvent>() as i32, delta_frames: (at - done) as i32, flags: 1, midi_data: [bytes[0], bytes[1], bytes[2], 0], ..VstMidiEvent::default() };
+                let (bytes, detune) = retune(&mut rt.shifts, rt.cents, bytes);
+                rt.midi_store[count] = VstMidiEvent { kind: 1, byte_size: std::mem::size_of::<VstMidiEvent>() as i32, delta_frames: (at - done) as i32, flags: 1, midi_data: [bytes[0], bytes[1], bytes[2], 0], detune, ..VstMidiEvent::default() };
                 count += 1;
             }
             if count > 0 {
@@ -462,6 +486,11 @@ impl crate::Synth for Proxy {
         if rt.midi.len() < MIDI_ROOM {
             rt.midi.push((frame, bytes));
         }
+    }
+
+    fn detune(&mut self, cents: f32) {
+        // SAFETY: sólo el hilo de audio toca `rt`.
+        unsafe { &mut *self.0.rt.get() }.cents = cents;
     }
 }
 
@@ -662,5 +691,22 @@ impl Backend for Vst2 {
 impl Drop for Vst2 {
     fn drop(&mut self) {
         self.close_editor();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_retuned_note_is_let_go_with_the_number_it_was_sent_with() {
+        let mut shifts = [[0; 128]; 16];
+        assert_eq!(retune(&mut shifts, -32.0, [0x90, 69, 100]), ([0x90, 69, 100], -32));
+        // 415 Hz: casi un semitono entero para abajo.
+        assert_eq!(retune(&mut shifts, -101.0, [0x91, 69, 100]), ([0x91, 68, 100], -1));
+        assert_eq!(retune(&mut shifts, 0.0, [0x81, 69, 0]), ([0x81, 68, 0], 0));
+        assert_eq!(retune(&mut shifts, 0.0, [0x80, 69, 0]), ([0x80, 69, 0], 0));
+        // Lo que no es una nota pasa como vino.
+        assert_eq!(retune(&mut shifts, -101.0, [0xB0, 69, 100]), ([0xB0, 69, 100], 0));
     }
 }

@@ -688,6 +688,8 @@ struct Rt {
     out_events: ComWrapper<Events>,
     /// MIDI por mandar en el próximo bloque: (cuadro, mensaje).
     midi: Vec<(u32, [u8; 3])>,
+    /// Lo que se corre cada nota que empieza, en centésimos de semitono.
+    cents: f32,
     ins: Side,
     outs: Side,
     block: usize,
@@ -754,6 +756,11 @@ impl crate::Synth for Proxy {
             rt.midi.push((frame, bytes));
         }
     }
+
+    fn detune(&mut self, cents: f32) {
+        // SAFETY: sólo el hilo de audio toca `rt`.
+        unsafe { &mut *self.0.rt.get() }.cents = cents;
+    }
 }
 
 impl Instance for Proxy {
@@ -816,7 +823,7 @@ impl Instance for Proxy {
                 match kind {
                     0x90 if bytes[2] > 0 => {
                         e.r#type = Event_::EventTypes_::kNoteOnEvent as uint16;
-                        e.__field0.noteOn = NoteOnEvent { channel: channel as int16, pitch: bytes[1] as int16, tuning: 0.0, velocity: bytes[2] as f32 / 127.0, length: 0, noteId: -1 };
+                        e.__field0.noteOn = NoteOnEvent { channel: channel as int16, pitch: bytes[1] as int16, tuning: rt.cents, velocity: bytes[2] as f32 / 127.0, length: 0, noteId: -1 };
                         events.push(e);
                     }
                     0x80 | 0x90 => {
@@ -997,6 +1004,7 @@ pub fn load(info: &PluginInfo, sample_rate: f32, max_block: usize) -> Result<Vst
             out_changes: Changes::new(128),
             events: Events::new(),
             out_events: Events::new(),
+            cents: 0.0,
             midi: Vec::with_capacity(MIDI_ROOM),
             ins: Side::new(&bus_channels(&component, INPUT), block),
             outs: Side::new(&bus_channels(&component, OUTPUT), block),

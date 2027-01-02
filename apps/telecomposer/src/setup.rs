@@ -384,6 +384,10 @@ pub fn default_channels(sources: &[String]) -> Vec<Channel> {
 pub struct Setup {
     #[serde(default = "default_tempo")]
     pub tempo: f64,
+    /// A cuántos Hz va el la de referencia: lo siguen las máquinas que
+    /// sintetizan, y los VST a los que se les pida.
+    #[serde(default = "default_a4", skip_serializing_if = "is_a4")]
+    pub tuning: f64,
     /// Formato viejo: el volumen del principal suelto. Se lee y pasa a `main`.
     #[serde(default, skip_serializing)]
     pub master: Option<u8>,
@@ -446,6 +450,13 @@ pub struct Parked {
     pub outs: Vec<[usize; 2]>,
 }
 
+fn default_a4() -> f64 {
+    tele_core::A4
+}
+fn is_a4(v: &f64) -> bool {
+    *v == tele_core::A4
+}
+
 fn default_tempo() -> f64 {
     120.0
 }
@@ -488,13 +499,15 @@ impl Setup {
                 }
             }
         }
-        Self { tempo: 120.0, master: None, machines: None, external, routes, mixer: BTreeMap::new(), channels: Vec::new(), main: default_main(), clock: BTreeMap::new(), tiles: BTreeMap::new(), cables: BTreeMap::new(), patch_in: String::new(), patch_out: String::new(), parked: BTreeMap::new(), buses: Vec::new() }
+        Self { tempo: 120.0, tuning: default_a4(), master: None, machines: None, external, routes, mixer: BTreeMap::new(), channels: Vec::new(), main: default_main(), clock: BTreeMap::new(), tiles: BTreeMap::new(), cables: BTreeMap::new(), patch_in: String::new(), patch_out: String::new(), parked: BTreeMap::new(), buses: Vec::new() }
     }
 
     /// Deja `channels` con los 16 canales en orden. Un proyecto sin canales
     /// (nuevo o del formato viejo) recibe los de fábrica, conservando volumen,
     /// mute y pan viejos.
     pub fn normalize(&mut self, sources: &[String]) {
+        let (low, high) = tele_core::A4_RANGE;
+        self.tuning = if self.tuning.is_finite() { self.tuning.clamp(low, high) } else { default_a4() };
         if self.channels.is_empty() {
             self.channels = default_channels(sources);
             for c in self.channels.iter_mut() {
@@ -668,6 +681,20 @@ impl Names {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tuning_is_kept_in_the_project_and_an_old_one_is_at_440() {
+        let mut setup = Setup::default_for(&["teletrack"], &[], &[]);
+        assert!(!toml::to_string(&setup).unwrap().contains("tuning"), "en 440 no se escribe");
+        setup.tuning = 432.5;
+        let text = toml::to_string(&setup).unwrap();
+        assert_eq!(toml::from_str::<Setup>(&text).unwrap().tuning, 432.5);
+        assert_eq!(toml::from_str::<Setup>("tempo = 120.0").unwrap().tuning, 440.0);
+        // Un archivo tocado a mano, fuera de rango, queda en el borde.
+        setup.tuning = 9000.0;
+        setup.normalize(&[]);
+        assert_eq!(setup.tuning, 480.0);
+    }
 
     #[test]
     fn default_setup_routes_machine_to_every_port() {

@@ -1,25 +1,25 @@
 ---
 title: Settings
-summary: The settings sheet: audio interface, sample rate, buffer, cue, metronome, MIDI clock and plugins, plus what to check when the audio drops out.
+summary: The settings sheet: audio interface, sample rate, buffer, cue, metronome, MIDI clock, plugins and the project's tuning, plus what to check when the audio drops out.
 group: Settings
 ---
 
-The global settings fit on a single sheet. They don't belong to the project: they apply to all of them.
+The settings are a single sheet with five tabs: **audio**, **midi**, **plugins**, **look** and **project**. The first four apply to every project; the last one belongs to the one you have open.
 
 ## Opening it
 
 Click the **config** button in the top bar, or press `⌘;` (also `⌘,`) from any screen. If something was open on top, it closes.
 
-![The settings sheet: audio and the color palette on the left; MIDI clock, the metronome and VST plugins on the right.](/img/shots/en/config-hoja.png)
+![The settings sheet on the audio tab: the interfaces on the left; the cue and the metronome on the right.](/img/shots/en/config-hoja.png)
 
 Two things to know before you touch anything:
 
 - **Every change applies right away** and saves itself. There's no OK button.
-- It's saved in `~/.telesintesis/config.toml`.
+- It's saved in `~/.telesintesis/config.toml`; what's on the **project** tab, with the project.
 
 At the bottom right you see the version that's running, to compare it with the one on the [download page](/download).
 
-From the keyboard: `↑` `↓` `←` `→` move the focus, `Enter` chooses, `Tab` jumps to the next section and `Esc` closes.
+From the keyboard: `↑` `↓` `←` `→` move the focus, `Enter` chooses, `Tab` jumps to the next tab and `Esc` closes.
 
 ## Audio
 
@@ -38,11 +38,11 @@ You need an input for channels that take audio from outside, such as [external m
 
 ### Sample rate
 
-You get the rates the output interface accepts, between 44.1 and 192 kHz. In the screenshot, the interface offers four and is running at 48 kHz.
+You get the rates the output interface accepts, between 44.1 and 192 kHz. In the screenshot, the interface offers four and is running at 44.1 kHz.
 
 ### Buffer size
 
-This is the number of frames per block requested from the interface: `auto` (whatever it has), 128, 256, 512, 1024 or 2048. Next to it you see the one in use and how long it lasts: in the screenshot, `512 · 10.7 ms`.
+This is the number of frames per block requested from the interface: `auto` (whatever it has), 128, 256, 512, 1024 or 2048. Next to it you see the one in use and how long it lasts: in the screenshot, `512 · 11.6 ms`.
 
 | Buffer | What you gain | What you lose |
 |---|---|---|
@@ -58,7 +58,7 @@ This is the number of frames per block requested from the interface: `auto` (wha
 
 ## Colors
 
-Under **color palette**, at the bottom left, there are nine swatches. Click one and the whole interface changes right away:
+The **look** tab has nine palettes. Click one and the whole interface changes right away:
 
 | Palette | What it looks like |
 |---|---|
@@ -80,18 +80,16 @@ Each color means the same in all of them: what's lit, MIDI, loops, solo and what
 
 ## The metronome
 
-The metronome is switched on and off with the **click** button in the top bar. Here you choose where it comes out and how loud:
+The metronome is switched on and off with the **click** button in the top bar. On the **audio** tab you choose where it comes out and how loud:
 
 - **metronome output**:
   - `cue`: it goes to the cue output, at the cue level. If the cue goes to a different pair from the master, only the player hears it.
   - `main`: it goes to the master outputs, summed in after the fader. The master volume doesn't move it, and it doesn't show on the master meters.
 - **metronome level**: 0 to 127; 100 is unity.
 
-![The sheet stepped through with Tab: the focus, marked with a frame, is on the metronome output.](/img/shots/en/config-teclado.png)
-
 ## MIDI clock and sync
 
-In the right-hand column:
+On the **midi** tab:
 
 - **midi clock out**: the ports the composer's clock goes to. You can tick several. A ticked port that isn't connected stays in the list, so you can untick it.
 - **midi clock in**: the port an outside clock arrives on, or `<none>`.
@@ -107,13 +105,31 @@ How to use each one is covered in [MIDI and sync](/docs/midi).
 
 ## VST plugins
 
-This is where you tell the program where to look for VST 2 and VST 3 plugins:
+On the **plugins** tab you tell the program where to look for VST 2 and VST 3 plugins:
 
 - `system folders`: the folders where the system installs them.
 - `custom folder`: a folder of your own, which you pick with `browse…` (only with `custom folder` switched on).
 - `rescan`: walks those folders and builds the list.
 
 Below, you'll see how many effects and instruments it found and how many failed to load. The list is saved in `~/.telesintesis/vst-plugins.toml`: you only need to scan when you install or remove plugins. The rest is in [VST plugins](/docs/vst).
+
+## The project's tuning
+
+Almost every instrument is tuned with A at 440 Hz. On the **project** tab you can change that base, from 400 to 480 Hz: drag the bar, or click the number and type it.
+
+![The project tab: the tuning and, below, how each VST instrument follows it.](/img/shots/en/config-proyecto.png)
+
+telefemme and teletaur always follow it. Each VST instrument works out its own tuning, so you choose how it follows:
+
+| Option | What it does |
+|---|---|
+| `off` | Nothing: it sounds as the plugin tunes it. |
+| `per note` | Each note carries its offset. Exact, but most plugins don't read it. |
+| `bend` | A fixed pitch bend. It works in almost all of them, if the range you set next to it with `−` and `+` is the one the plugin has. |
+
+Try `per note` first. If the plugin's pitch doesn't change, check its window for its pitch bend range, choose `bend` and set that one. Diva and ACE, for example, come with 7 semitones down.
+
+> **Warning:** teletrack's samples, teledrumz and outside gear don't follow it. With another tuning, they'll sound off against the rest.
 
 ## Where things are saved
 
@@ -122,6 +138,7 @@ Below, you'll see how many effects and instruments it found and how many failed 
 | The global settings | `~/.telesintesis/config.toml` |
 | The list of scanned plugins | `~/.telesintesis/vst-plugins.toml` |
 | Each machine's MIDI routes | In the project |
+| The tuning | In the project |
 
 ## Diagnostics: when something's not right
 

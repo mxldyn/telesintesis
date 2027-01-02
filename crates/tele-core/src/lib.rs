@@ -9,6 +9,11 @@ pub mod thread;
 
 pub use midi::{MidiBuffer, MidiEvent, MidiMsg};
 
+/// A cuántos Hz suena el la de referencia (la nota MIDI 69) si nadie dice otra
+/// cosa, y entre cuánto y cuánto se puede poner.
+pub const A4: f64 = 440.0;
+pub const A4_RANGE: (f64, f64) = (400.0, 480.0);
+
 /// Estado del transporte para un bloque de audio.
 #[derive(Clone, Copy, Debug)]
 pub struct Transport {
@@ -103,12 +108,16 @@ pub trait Machine: Send {
     fn name(&self) -> &str;
     /// Se llama antes del primer `process`, fuera del hilo de audio.
     fn prepare(&mut self, sample_rate: f32, max_block: usize);
-/// Si le puede entrar el audio de otras máquinas: se procesa después que
+    /// Si le puede entrar el audio de otras máquinas: se procesa después que
     /// las que no, para oírlas en el mismo bloque.
     fn listens(&self) -> bool {
         false
     }
-        fn process(&mut self, ctx: &mut ProcessContext);
+    fn process(&mut self, ctx: &mut ProcessContext);
+    /// La afinación del proyecto: a cuántos Hz va el la de referencia. La
+    /// siguen las que sintetizan a partir de notas. Se llama en el hilo de
+    /// audio, entre dos `process`; sin este aviso, [`A4`].
+    fn tuning(&mut self, _a4: f32) {}
     /// Suma en `l`/`r` lo que la máquina manda a la salida de escucha (CUE)
     /// en este bloque. Se llama después de `process`, en el hilo de audio.
     fn render_cue(&mut self, _l: &mut [f32], _r: &mut [f32]) {}

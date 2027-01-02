@@ -25,6 +25,7 @@ pub(crate) struct TeletaurRt {
     held_len: usize,
     sample_rate: f32,
     tempo: f64,
+    a4: f32,
 }
 
 impl TeletaurRt {
@@ -43,6 +44,7 @@ impl TeletaurRt {
             held_len: 0,
             sample_rate: 48_000.0,
             tempo: 120.0,
+            a4: 440.0,
         }
     }
 
@@ -157,6 +159,12 @@ impl Machine for TeletaurRt {
     fn prepare(&mut self, sample_rate: f32, _max_block: usize) {
         self.sample_rate = sample_rate;
         self.mono = Mono::new(sample_rate);
+        self.mono.tune(self.a4);
+    }
+
+    fn tuning(&mut self, a4: f32) {
+        self.a4 = a4;
+        self.mono.tune(a4);
     }
 
     fn process(&mut self, ctx: &mut ProcessContext) {

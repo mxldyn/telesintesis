@@ -138,6 +138,8 @@ pub struct NoteOn {
 
 pub struct Mono {
     sr: f32,
+    /// La afinación del proyecto, respecto de 440 Hz.
+    tuning: f32,
     v: Values,
     note: f32,
     target: f32,
@@ -166,6 +168,7 @@ impl Mono {
     pub fn new(sr: f32) -> Self {
         Self {
             sr,
+            tuning: 1.0,
             v: default_patch(),
             note: 36.0,
             target: 36.0,
@@ -186,6 +189,11 @@ impl Mono {
             velocity: 1.0,
             accent: false,
         }
+    }
+
+    /// A cuántos Hz va el la de referencia.
+    pub fn tune(&mut self, a4: f32) {
+        self.tuning = a4 / 440.0;
     }
 
     pub fn is_sounding(&self) -> bool {
@@ -296,8 +304,8 @@ impl Mono {
             self.note = self.target + (self.note - self.target) * self.glide;
 
             let base = self.note + self.lfo_pitch;
-            let f1 = note_hz(base) / self.sr;
-            let f2 = note_hz(base + detune) / self.sr;
+            let f1 = note_hz(base) * self.tuning / self.sr;
+            let f2 = note_hz(base + detune) * self.tuning / self.sr;
             let fs = f1 * 0.5;
             let o1 = osc(self.phase[0], f1, shape1);
             let o2 = osc(self.phase[1], f2, shape2);
@@ -352,6 +360,11 @@ mod tests {
         let out = render(&mut m, 48_000);
         let crossings = out[4800..].windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
         assert!((crossings as f32 - 110.0 * 0.9).abs() < 2.0, "{crossings}");
+        // Con el la en 480 Hz, la misma nota es un la de 120.
+        m.tune(480.0);
+        let out = render(&mut m, 48_000);
+        let crossings = out.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+        assert!((crossings as f32 - 120.0).abs() < 2.0, "{crossings}");
     }
 
     #[test]

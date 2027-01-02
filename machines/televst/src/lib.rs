@@ -21,6 +21,8 @@ pub(crate) enum Cmd {
     Channel(u8),
     /// El MIDI que entra, callado.
     MidiOff(bool),
+    /// Cómo sigue la afinación del proyecto.
+    Follow(tele_ui::Follow),
 }
 
 /// Una máquina VST. Con `info`, arranca con ese instrumento (y abre su

@@ -48,6 +48,18 @@ pub struct TileIo {
     pub level_out: f32,
 }
 
+/// Cómo sigue un instrumento ajeno (un VST) la afinación del proyecto.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Follow {
+    /// No la sigue: suena como lo afine el plugin.
+    #[default]
+    Off,
+    /// Con el corrimiento que lleva cada nota, si el plugin lo entiende.
+    Note,
+    /// Con un pitch bend fijo: el plugin tiene que tener ese rango, en semitonos.
+    Bend(u8),
+}
+
 /// Lo que una máquina le pide al host sobre de dónde recibe MIDI.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MidiReq {
@@ -237,6 +249,12 @@ pub trait MachineUi {
     fn surface_mutes_on(&self) -> bool {
         false
     }
+    /// Cómo sigue la afinación del proyecto, si es cosa de elegir (las
+    /// máquinas propias la siguen siempre).
+    fn follow(&self) -> Option<Follow> {
+        None
+    }
+    fn set_follow(&mut self, _follow: Follow) {}
     /// El botón de la superficie que lleva a la vista de conjunto de la
     /// máquina (teletrack: PATTERNS), o vuelve de ella. `false` = no tiene.
     fn surface_overview(&mut self) -> bool {

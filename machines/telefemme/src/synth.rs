@@ -530,6 +530,8 @@ pub struct BlockCtx {
     pub tempo: f64,
     /// Nivel de la pista en la mezcla.
     pub level: f32,
+    /// A cuántos Hz va el la de referencia.
+    pub a4: f32,
 }
 
 /// Envíos: delay, reverb y chorus.
@@ -557,6 +559,8 @@ pub struct Voice {
     pub locks: Values,
     sr: f32,
     tempo: f32,
+    /// La afinación del proyecto, respecto de 440 Hz.
+    tuning: f32,
     held: bool,
     /// Los valores de la perilla, y con los LFO sumados.
     base: [f32; PARAMS],
@@ -617,6 +621,7 @@ impl Default for Voice {
             locks: EMPTY_LOCKS,
             sr: 48_000.0,
             tempo: 120.0,
+            tuning: 1.0,
             held: false,
             base: [0.0; PARAMS],
             now: [0.0; PARAMS],
@@ -889,7 +894,7 @@ impl Voice {
         let n = out.len();
         let algo = &ALGOS[(self.at(Param::Algo).round() as usize).min(ALGOS.len() - 1)];
         let tune = self.at(Param::Tune) - TUNE_MAX as f32 + self.detune + (self.base[Param::Oct as usize] - 4.0) * 12.0;
-        let hz = note_hz(self.pitch + tune);
+        let hz = note_hz(self.pitch + tune) * self.tuning;
         // Hasta unos 4 radianes, derecho.
         let fdbk = self.at(Param::Fdbk) * 0.0313 / (2.0 * PI);
         let mix = self.at(Param::Mix) / 127.0;
@@ -1054,6 +1059,7 @@ impl Voice {
             self.tempo = ctx.tempo as f32;
             self.refresh(None);
         }
+        self.tuning = ctx.a4 / 440.0;
         self.run_lfos(secs, ctx.tempo);
         if self.pitch != self.target {
             let next = self.pitch + self.glide * secs;
@@ -1162,7 +1168,7 @@ mod tests {
     use super::*;
 
     const SR: f32 = 48_000.0;
-    const CTX: BlockCtx = BlockCtx { tempo: 120.0, level: 1.0 };
+    const CTX: BlockCtx = BlockCtx { tempo: 120.0, level: 1.0, a4: 440.0 };
 
     fn patch(set: &[(Param, u8)]) -> Values {
         let mut v = default_patch();
@@ -1223,6 +1229,19 @@ mod tests {
         let x = steady(&[], 69);
         assert!((tone(&x, 440.0) - 0.5).abs() < 0.01, "{}", tone(&x, 440.0));
         assert!((2..10).all(|n| tone(&x, 440.0 * n as f32) < 1e-3));
+    }
+
+    #[test]
+    fn the_projects_tuning_moves_every_note() {
+        let mut v = voice(&[], 69, u32::MAX);
+        let mut x = Vec::new();
+        for _ in 0..4_800 {
+            let mut mix = Mix::SILENT;
+            v.render(&mut mix, CONTROL, &BlockCtx { a4: 432.0, ..CTX });
+            x.extend_from_slice(&mix.main[0]);
+        }
+        let x = &x[x.len() / 2..];
+        assert!(tone(x, 432.0) > 0.45 && tone(x, 440.0) < 0.1, "{} {}", tone(x, 432.0), tone(x, 440.0));
     }
 
     #[test]

@@ -10,7 +10,7 @@ use tele_gfx::skin::{self, tok};
 use tele_gfx::widgets::{Rect, text, text_c, text_r, text_w};
 use tele_gfx::{Canvas, MouseEvent, MouseKind};
 use tele_ui::i18n::t;
-use tele_ui::{HostView, MachineUi, MidiReq, TileIo};
+use tele_ui::{Follow, HostView, MachineUi, MidiReq, TileIo};
 use tele_vst::shared::{PresetFile, preset_file_name};
 use tele_vst::{Format, Plugin, PluginInfo, Synth, base64};
 
@@ -71,6 +71,9 @@ struct VstFile {
     channel: u8,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     midi_off: bool,
+    /// Cómo sigue la afinación del proyecto: nada, `note` o `bend N`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    tuning: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     knobs: Vec<KnobFile>,
     /// El crossfader, de A (0) a B (127).
@@ -84,6 +87,24 @@ struct VstFile {
 
 fn is_zero(v: &u8) -> bool {
     *v == 0
+}
+
+/// Cómo se guarda [`Follow`] en el proyecto.
+fn follow_tag(follow: Follow) -> String {
+    match follow {
+        Follow::Off => String::new(),
+        Follow::Note => "note".into(),
+        Follow::Bend(range) => format!("bend {range}"),
+    }
+}
+
+/// Lo que no se entiende es no seguirla.
+fn follow_from(tag: &str) -> Follow {
+    match tag.strip_prefix("bend ").and_then(|n| n.parse().ok()).filter(|n| (1..=96).contains(n)) {
+        Some(range) => Follow::Bend(range),
+        None if tag == "note" => Follow::Note,
+        None => Follow::Off,
+    }
 }
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
@@ -166,6 +187,7 @@ pub struct VstUi {
     assign: bool,
     channel: u8,
     midi_off: bool,
+    follow: Follow,
     /// La carpeta del proyecto, cuando se sabe (al guardar o abrir).
     base_dir: RefCell<Option<PathBuf>>,
     sel: usize,
@@ -202,6 +224,7 @@ impl VstUi {
             assign: false,
             channel: 0,
             midi_off: false,
+            follow: Follow::Off,
             base_dir: RefCell::new(None),
             sel: 0,
             drag: None,
@@ -238,6 +261,7 @@ impl VstUi {
                 self.send(Cmd::Synth(Some(plugin.synth())));
                 self.send(Cmd::Channel(self.channel));
                 self.send(Cmd::MidiOff(self.midi_off));
+                self.send(Cmd::Follow(self.follow));
                 if std::mem::take(&mut self.open_when_ready)
                     && let Err(e) = plugin.open_editor()
                 {
@@ -549,6 +573,15 @@ impl MachineUi for VstUi {
     fn set_midi_muted(&mut self, muted: bool) {
         self.midi_off = muted;
         self.send(Cmd::MidiOff(muted));
+    }
+
+    fn follow(&self) -> Option<Follow> {
+        self.info.is_some().then_some(self.follow)
+    }
+
+    fn set_follow(&mut self, follow: Follow) {
+        self.follow = follow;
+        self.send(Cmd::Follow(follow));
     }
 
     fn draw_tile(&mut self, c: &mut Canvas, b: Rect, _host: &HostView, io: &TileIo) -> bool {
@@ -949,6 +982,7 @@ impl MachineUi for VstUi {
             path: info.path.to_string_lossy().into_owned(),
             channel: self.channel,
             midi_off: self.midi_off,
+            tuning: follow_tag(self.follow),
             knobs: self.knobs.iter().map(|k| KnobFile { param: k.param, name: k.name.clone(), a: k.sides[0], b: k.sides[1], base: k.locked().then_some(k.base) }).collect(),
             xfade: self.xfade,
             preset: self.preset.clone(),
@@ -967,6 +1001,7 @@ impl MachineUi for VstUi {
         self.knobs = f.knobs.into_iter().take(MAX_KNOBS).map(|k| Knob { param: k.param, name: k.name, sides: [side(k.a), side(k.b)], base: side(k.base).unwrap_or(0.0) }).collect();
         (self.xfade, self.arm) = (f.xfade.min(127), None);
         (self.preset, self.channel, self.midi_off, self.open_when_ready) = (f.preset, f.channel.min(16), f.midi_off, false);
+        self.follow = follow_from(&f.tuning);
         self.ensure();
         Ok(())
     }
@@ -1006,6 +1041,8 @@ mod tests {
         ui.xfade = 90;
         (ui.channel, ui.preset) = (5, "bajo".into());
         ui.set_midi_muted(true);
+        assert!(!ui.save(&std::env::temp_dir()).contains_key("tuning"), "sin elegir nada no se escribe");
+        ui.set_follow(Follow::Bend(12));
         let dir = std::env::temp_dir();
         let table = ui.save(&dir);
         let (_rt2, mut other) = crate::new(None);
@@ -1013,7 +1050,8 @@ mod tests {
         other.load(&table, &dir).unwrap();
         assert_eq!(other.title().as_deref(), Some("Synth"));
         assert_eq!((other.knobs.clone(), other.channel, other.preset.as_str(), other.midi_muted()), (ui.knobs.clone(), 5, "bajo", Some(true)));
-        assert_eq!(other.xfade, 90);
+        assert_eq!((other.xfade, other.follow()), (90, Some(Follow::Bend(12))));
+        assert_eq!(["note", "", "bend 0", "otra"].map(follow_from), [Follow::Note, Follow::Off, Follow::Off, Follow::Off]);
         // Sin audio no cargó nada, y lo dibuja igual.
         let mut c = Canvas::new(600, 400);
         let host = HostView { playing: false, tempo: 120.0, beat: 0.0 };

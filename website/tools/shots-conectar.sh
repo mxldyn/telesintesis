@@ -24,8 +24,9 @@ s apc40-patterns --keys "apc:90.66.7F"
 
 # Configuración
 s config-hoja --mouse "down:1415,12 up:1415,12"
-s config-teclado --keys "M-; tab tab tab tab tab tab tab tab tab tab"
-# Con otra paleta: se elige en la hoja (la sexta) y después se borra la configuración.
-s config-paleta --machine 1 --keys "M-; tab tab tab tab tab tab right right right right right enter"
+s config-plugins --keys "M-; tab tab"
+s config-proyecto vst.teleproj --keys "M-; tab tab tab tab 4 3 2 enter down right right enter right right right enter enter enter enter enter"
+# Con otra paleta: se elige en la solapa aspecto (la sexta) y después se borra la configuración.
+s config-paleta --machine 1 --keys "M-; tab tab tab right right right right right enter"
 rm -f .demo/home/.telesintesis/config.toml
 s config-entrada --channel 1

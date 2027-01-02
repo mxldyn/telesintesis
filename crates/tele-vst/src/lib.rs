@@ -39,6 +39,9 @@ pub struct Param {
 /// ese bloque.
 pub trait Synth: teleplug::Instance {
     fn midi(&mut self, frame: u32, bytes: [u8; 3]);
+    /// Cuántos centésimos de semitono se corre cada nota que empiece de acá
+    /// en más. Lo cumple el plugin, si entiende la afinación por nota.
+    fn detune(&mut self, cents: f32);
 }
 
 /// El primer número de un texto ("-3.5 dB" → -3.5; coma o punto decimal).
@@ -347,6 +350,41 @@ mod synth_tests {
         energy(&mut synth, 600);
         let after = energy(&mut synth, 20);
         assert!(after < loud / 20.0, "{bundle}: no se apaga ({loud} → {after})");
+    }
+
+    /// Con qué frecuencia suena la nota 69 en un plugin, corrida `cents` y con
+    /// ese pitch bend: la que mejor se repite (autocorrelación), cerca de 440.
+    fn pitch(bundle: &str, cents: f32, bend: i32) -> Option<f32> {
+        let found = scan::scan_file(Path::new(bundle)).ok()?;
+        let plugin = Plugin::load(found.iter().find(|p| p.instrument)?, 48_000.0, 256).ok()?;
+        let mut synth = plugin.synth();
+        let t = teleplug::Transport { sample_rate: 48_000.0, tempo: 120.0, beat: 0.0, playing: true };
+        let mut out = Vec::new();
+        synth.detune(cents);
+        synth.midi(0, [0xE0, (bend & 127) as u8, (bend >> 7) as u8]);
+        for block in 0..200 {
+            if block == 4 {
+                synth.midi(0, [0x90, 69, 100]);
+            }
+            let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+            synth.process(&mut l, &mut r, &t);
+            out.extend_from_slice(&l);
+        }
+        let x = &out[16_000..40_000];
+        // Ocho períodos de una vez, para ver diferencias de pocos centésimos.
+        let score = |lag: usize| x[lag..].iter().zip(x).map(|(a, b)| a * b).sum::<f32>();
+        let best = (780..970).max_by(|&a, &b| score(a).total_cmp(&score(b)))?;
+        (score(0) > 1e-3).then(|| 8.0 * 48_000.0 / best as f32)
+    }
+
+    #[test]
+    #[ignore = "necesita los instrumentos de TELE_VSTI (rutas separadas por :)"]
+    fn what_real_instruments_do_with_the_tuning() {
+        for bundle in std::env::var("TELE_VSTI").unwrap_or_default().split(':').filter(|b| !b.is_empty()) {
+            // 432 Hz por nota, y con un pitch bend de ±2 semitonos.
+            let hz = [pitch(bundle, 0.0, 8192), pitch(bundle, -31.8, 8192), pitch(bundle, 0.0, 8192 - 1301)];
+            eprintln!("{bundle}: 440 → {:?} · por nota → {:?} · bend → {:?}", hz[0], hz[1], hz[2]);
+        }
     }
 
     #[test]

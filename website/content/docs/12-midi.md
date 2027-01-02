@@ -57,7 +57,7 @@ Si pasás a `int` mientras suena, la máquina sigue desde donde iba. Y cuando no
 
 ## MIDI clock: mandar y seguir
 
-El clock general se arma en la [configuración](/es/docs/configuracion), en la columna de la derecha.
+El clock general se arma en la [configuración](/es/docs/configuracion), en la solapa **midi**.
 
 ### Mandar el tempo a tus aparatos
 

@@ -57,7 +57,7 @@ If you switch to `int` while it's playing, the machine carries on from where it 
 
 ## MIDI clock: sending and following
 
-The global clock is set up in the [settings](/docs/settings), in the right-hand column.
+The global clock is set up in the [settings](/docs/settings), on the **midi** tab.
 
 ### Sending tempo to your gear
 

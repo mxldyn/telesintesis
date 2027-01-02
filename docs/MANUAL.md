@@ -765,10 +765,13 @@ a la terminal); sin una elegida, esos canales quedan en silencio.
 ## Configuración
 
 El botón **CONFIG** de la barra de arriba, o `⌘;` (también `⌘,`) desde cualquier pantalla (cierra lo que
-esté abierto encima), abre la configuración general. No es del
-proyecto: vale para todos y se guarda en `~/.telesintesis/config.toml`. Cada cambio se
+esté abierto encima), abre la configuración, repartida en solapas: **AUDIO**, **MIDI**, **PLUGINS**, **ASPECTO** y
+**PROYECTO**. Las cuatro primeras no son del proyecto: valen para todos y se guardan en
+`~/.telesintesis/config.toml`. La última es del proyecto abierto y se guarda con él. Cada cambio se
 aplica en el momento (el audio se corta un instante al cambiar de interfaz o de
 frecuencia) y se guarda solo. Abajo a la derecha dice la versión que está corriendo.
+
+**AUDIO**
 
 - **Salida de audio** e **entrada de audio**: la interfaz de cada una (la entrada puede
   ser `<ninguna>`).
@@ -789,13 +792,16 @@ frecuencia) y se guarda solo. Abajo a la derecha dice la versión que está corr
   de audio, y los trabajos pesados de fondo (estirar samples, leerlos) en segundo plano.
 - **Escucha (CUE)**: el par de salidas físicas por donde sale y su nivel (0–127, 100 =
   unidad; clic, arrastre o rueda sobre la barra).
-- **PALETA DE COLORES**: los colores de toda la interfaz. Hay nueve, cada una con su muestra:
-  grafito (la de fábrica), petróleo, medianoche, bosque, vino, papel y niebla (las dos claras),
-  alto contraste y monocromo (sólo grises: ahí las cosas se distinguen por su claridad). Arriba de las muestras se lee el nombre de la puesta, o el de la que tiene el
-  foco. Cada color significa lo mismo en todas; este manual los nombra como se ven en grafito
-  (lo encendido, celeste; lo MIDI, violeta; los loops, coral). No cambian los cables de la patchera,
-  los colores que se les ponen a los patterns ni las luces del APC40.
-- **MIDI CLOCK OUT** (columna de la derecha): los puertos de salida a los que va el MIDI
+- **SALIDA DEL METRÓNOMO**: `CUE`, el clic sale por la salida de escucha (con el nivel de la
+  escucha: lo oye sólo quien toca, si la escucha va a otro par que el principal); `MAIN`, sale
+  por el par de salidas del principal, sumado a la mezcla después del fader del principal (su
+  volumen no lo mueve y no aparece en sus medidores).
+- **NIVEL DEL METRÓNOMO**: 0–127, 100 = unidad (clic, arrastre o rueda sobre la barra). Se
+  prende y se apaga con el botón `CLICK` de la barra de arriba.
+
+**MIDI**
+
+- **MIDI CLOCK OUT**: los puertos de salida a los que va el MIDI
   clock del composer (24 ppq con start/stop); se marcan de a varios. Un puerto marcado que
   no está conectado sigue en la lista, para poder quitarlo.
 - **MIDI CLOCK IN**: el puerto de entrada por el que llega un clock de afuera (o `<ninguna>`).
@@ -808,12 +814,9 @@ frecuencia) y se guarda solo. Abajo a la derecha dice la versión que está corr
   el de la sesión. Al lado dice cuántos más hay, y el botón de la barra pasa a decir `LNK`
   (encendido cuando hay alguien más; un clic lo apaga). El MIDI CLOCK OUT sigue saliendo.
   Link es GPL v2 (o posterior).
-- **SALIDA DEL METRÓNOMO**: `CUE`, el clic sale por la salida de escucha (con el nivel de la
-  escucha: lo oye sólo quien toca, si la escucha va a otro par que el principal); `MAIN`, sale
-  por el par de salidas del principal, sumado a la mezcla después del fader del principal (su
-  volumen no lo mueve y no aparece en sus medidores).
-- **NIVEL DEL METRÓNOMO**: 0–127, 100 = unidad (clic, arrastre o rueda sobre la barra). Se
-  prende y se apaga con el botón `CLICK` de la barra de arriba.
+
+**PLUGINS**
+
 - **PLUGINS VST**: dónde se buscan los VST 2 y VST 3. `SYSTEM FOLDERS` prende o apaga las
   carpetas donde el sistema los instala (`/Library/Audio/Plug-Ins/VST` y `VST3`, y las mismas
   del usuario); `CUSTOM FOLDER` prende o apaga una carpeta propia, que se elige con `BROWSE…`
@@ -824,12 +827,38 @@ frecuencia) y se guarda solo. Abajo a la derecha dice la versión que está corr
   `~/.telesintesis/vst-plugins.toml`: no hace falta escanear en cada arranque, sólo al instalar
   o quitar plugins. Ver [VST](#vst).
 
+**ASPECTO**
+
+- **PALETA DE COLORES**: los colores de toda la interfaz. Hay nueve, cada una con su muestra:
+  grafito (la de fábrica), petróleo, medianoche, bosque, vino, papel y niebla (las dos claras),
+  alto contraste y monocromo (sólo grises: ahí las cosas se distinguen por su claridad). La puesta tiene el nombre encendido. Cada color significa lo mismo en todas; este manual los nombra como se ven en grafito
+  (lo encendido, celeste; lo MIDI, violeta; los loops, coral). No cambian los cables de la patchera,
+  los colores que se les ponen a los patterns ni las luces del APC40.
+
+**PROYECTO**
+
+- **AFINACIÓN (LA 4)**: a cuántos Hz va el la de referencia, de 400 a 480 (440 de fábrica). Se
+  mueve con clic, arrastre, la rueda o `←` `→` (de a 1 Hz), y se escribe con decimales tocando el
+  número o tecleándolo (`432`, `442.5`; `Enter` confirma). Al lado, cuánto es eso en centésimos de
+  semitono. La siguen siempre telefemme y teletaur, también las notas que están sonando. No la
+  siguen los samples de teletrack, teledrumz, las notas del efecto COMB ni los aparatos de afuera.
+  Se deshace con `⌘Z`.
+- **INSTRUMENTOS VST**: cada plugin calcula su propia afinación, así que se elige cómo la sigue
+  cada uno:
+  - `NO` (de fábrica): suena como lo afine el plugin.
+  - `POR NOTA`: cada nota lleva su corrimiento. Es exacto, pero sólo sirve en los plugins que lo
+    leen; en los demás (Diva y ACE, por ejemplo) no cambia nada. Rige para las notas que empiezan después del cambio.
+  - `BEND`: un pitch bend fijo. Anda en casi todos, si el rango de al lado (`−` `+`, de 1 a 48
+    semitonos) es el mismo que tiene el plugin en su ventana; con otro, desafina. Si el plugin
+    tiene uno para bajar y otro para subir, con una afinación de menos de 440 vale el de bajar.
+    Diva y ACE traen 7 para abajo. El bend que se toque se suma.
+
 Los puertos MIDI se abren cuando algo los usa, también con el programa andando: un
 aparato enchufado después de arrancar aparece en las listas al abrir CONFIG o el menú MIDI
 de una máquina.
 
-`↑` `↓` `←` `→` mueven el foco, `Enter` elige, `Tab` pasa a la parte siguiente y `Esc`
-cierra. Si al arrancar la interfaz guardada no está conectada, se usa la salida del
+`↑` `↓` `←` `→` mueven el foco, `Enter` elige, `Tab` pasa a la solapa siguiente (`⇧Tab`, a la
+anterior) y `Esc` cierra. Si al arrancar la interfaz guardada no está conectada, se usa la salida del
 sistema (a la frecuencia que tenga) y ninguna entrada; lo guardado no se pisa, así que
 al volver a enchufarla se usa otra vez.
 

@@ -167,7 +167,7 @@ mod tests {
             let mut x = Vec::new();
             while x.len() < 96_000 {
                 let mut mix = Mix::SILENT;
-                v.render(&mut mix, CONTROL, &BlockCtx { tempo: 120.0, level: 1.0 });
+                v.render(&mut mix, CONTROL, &BlockCtx { tempo: 120.0, level: 1.0, a4: 440.0 });
                 x.extend(mix.main[0]);
             }
             let peak = x.iter().fold(0.0f32, |a, x| a.max(x.abs()));

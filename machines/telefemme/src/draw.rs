@@ -457,7 +457,7 @@ impl TelefemmeUi {
             let mut out = Vec::with_capacity(4096);
             while out.len() < 3_000 {
                 let mut mix = Mix::SILENT;
-                voice.render(&mut mix, CONTROL, &BlockCtx { tempo: 120.0, level: 1.0 });
+                voice.render(&mut mix, CONTROL, &BlockCtx { tempo: 120.0, level: 1.0, a4: 440.0 });
                 out.extend_from_slice(&mix.main[0]);
             }
             // 110 Hz: una vuelta son 436 muestras.

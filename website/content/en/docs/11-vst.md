@@ -10,7 +10,7 @@ telesintesis loads **VST 2 and VST 3** plugins. Effect plugins go in the effect 
 
 ## First, scan
 
-The program doesn't look for plugins on its own: you have to ask once. Open the settings (`⌘;` or the **config** button) and go to the **vst plugins** section:
+The program doesn't look for plugins on its own: you have to ask once. Open the settings (`⌘;` or the **config** button) and go to the **plugins** tab:
 
 - `system folders` turns on or off the folders where the system installs plugins: `/Library/Audio/Plug-Ins/VST` and `VST3`, plus the same ones in your user folder.
 - `custom folder` turns on or off a folder of your own, which you pick with `browse…`.
@@ -18,7 +18,7 @@ The program doesn't look for plugins on its own: you have to ask once. Open the 
 
 Below, you'll see how many effects and instruments it found and how many failed to load. The list is saved, so you only need to scan again when you install or remove plugins.
 
-![The settings sheet: bottom right, the "vst plugins" section with its four buttons. Here nothing has been scanned yet.](/img/shots/en/config-hoja.png)
+![The plugins tab of the settings, with its four buttons. Here nothing has been scanned yet.](/img/shots/en/config-plugins.png)
 
 > **Tip:** each plugin is tested in a separate process. If one is broken or hangs, the scan sets it aside and carries on with the rest.
 

@@ -354,7 +354,7 @@ fn levels(sounds: &[Preset]) {
             let mut peak = 0.0f32;
             for _ in 0..48_000 / CONTROL {
                 let mut mix = Mix::SILENT;
-                v.render(&mut mix, CONTROL, &BlockCtx { tempo: 120.0, level: 1.0 });
+                v.render(&mut mix, CONTROL, &BlockCtx { tempo: 120.0, level: 1.0, a4: 440.0 });
                 peak = mix.main[0].iter().fold(peak, |a, x| a.max(x.abs()));
             }
             (peak, p.name.as_str())

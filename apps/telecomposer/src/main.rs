@@ -688,6 +688,7 @@ impl App {
         self.sync_routes();
         self.sync_clocks();
         self.push_mixer();
+        self.push_tuning();
     }
 
     /// CC de los controladores (los puertos de las externas del proyecto) →
