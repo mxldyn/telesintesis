@@ -2176,11 +2176,24 @@ impl MachineUi for TeletrackUi {
     }
 
     fn surface_steps(&self, cols: usize, rows: usize) -> Vec<tele_ui::SurfacePad> {
-        self.step_pads(cols, rows)
+        if self.gui.pads_slices { self.slice_pads(cols, rows) } else { self.step_pads(cols, rows) }
     }
 
     fn surface_steps_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
-        self.press_step_pad(col, row, cols, rows);
+        if self.gui.pads_slices {
+            self.press_slice_pad(col, row, cols, rows);
+        } else {
+            self.press_step_pad(col, row, cols, rows);
+        }
+    }
+
+    fn surface_next_mode(&mut self) {
+        self.gui.pads_slices = !self.gui.pads_slices;
+        self.message = tele_ui::i18n::t(if self.gui.pads_slices { "tt.pads_slices" } else { "tt.pads_steps" }).into();
+    }
+
+    fn surface_mode_on(&self) -> bool {
+        self.gui.pads_slices
     }
 
     fn surface_steps_scroll(&mut self, dx: i32, dy: i32, cols: usize, rows: usize) {
@@ -2189,7 +2202,11 @@ impl MachineUi for TeletrackUi {
             self.scroll_triggers(dx, cols);
         }
         if dy != 0 {
-            self.scroll_step_pads(dy, cols, rows);
+            if self.gui.pads_slices {
+                self.scroll_slice_pads(dy, cols, rows);
+            } else {
+                self.scroll_step_pads(dy, cols, rows);
+            }
         }
     }
 

@@ -223,6 +223,13 @@ pub trait MachineUi {
     fn surface_steps_pad(&mut self, _col: usize, _row: usize, _cols: usize, _rows: usize) {}
     /// Las flechas, con la secuencia en la grilla.
     fn surface_steps_scroll(&mut self, _dx: i32, _dy: i32, _cols: usize, _rows: usize) {}
+    /// El botón que cambia lo que hace la grilla con el detalle abierto
+    /// (teletrack: la secuencia o los slices). Sin otro modo, nada.
+    fn surface_next_mode(&mut self) {}
+    /// Si la grilla está en ese otro modo.
+    fn surface_mode_on(&self) -> bool {
+        false
+    }
     /// El botón de la superficie que lleva a la vista de conjunto de la
     /// máquina (teletrack: PATTERNS), o vuelve de ella. `false` = no tiene.
     fn surface_overview(&mut self) -> bool {

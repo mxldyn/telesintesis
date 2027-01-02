@@ -11,6 +11,8 @@
 //! - DEVICE ← → (1 y 2): la máquina anterior y la siguiente; adentro de
 //!   una máquina, lo que ella tenga al lado (teletrack: sus pistas) o, en
 //!   su vista de conjunto, la de la máquina de al lado;
+//! - DEV. ON/OFF (5): con el detalle de una teletrack, los pads pasan de la
+//!   secuencia a los slices, y al revés;
 //! - DEV. LOCK (6): ata el deslizador A-B al crossfader de la máquina
 //!   elegida, aunque después se pase a otra;
 //! - DETAIL VIEW (8): la vista siguiente del mixer, como Tab;
@@ -66,6 +68,7 @@ const NUDGE_MINUS: u8 = 0x64;
 const NUDGE_PLUS: u8 = 0x65;
 const DEVICE_LEFT: u8 = 0x3A;
 const DEVICE_RIGHT: u8 = 0x3B;
+const DEVICE_ON: u8 = 0x3E;
 const DEVICE_LOCK: u8 = 0x3F;
 const CLIP_DEVICE_VIEW: u8 = 0x40;
 const DETAIL_VIEW: u8 = 0x41;
@@ -364,6 +367,11 @@ impl App {
                         self.home_step_machine(by);
                     }
                 }
+                DEVICE_ON => {
+                    if let Some(m) = machine.filter(|_| steps).and_then(|i| self.machines.get_mut(i)) {
+                        m.surface_next_mode();
+                    }
+                }
                 DEVICE_LOCK => self.apc_lock(),
                 DETAIL_VIEW => self.next_mix_view(),
                 CLIP_DEVICE_VIEW => match (self.view, machine) {
@@ -508,6 +516,8 @@ impl App {
         button(0, DEVICE_LEFT, several);
         button(0, DEVICE_RIGHT, several);
         button(0, CLIP_DEVICE_VIEW, self.view == View::Machine);
+        let mode = self.apc_steps() && self.machines.get(self.focus).is_some_and(|m| m.surface_mode_on());
+        button(0, DEVICE_ON, mode);
         button(0, DEVICE_LOCK, self.apc_locked().is_some());
         button(0, DETAIL_VIEW, self.home.mix != MixView::Full);
         button(0, PLAY, self.engine.status().playing());

@@ -995,6 +995,10 @@ pub struct Gui {
     pub(crate) surface_at: (usize, usize),
     /// La página de slices que muestran sus botones de disparo.
     pub(crate) surface_slices: usize,
+    /// Con el detalle abierto, los pads disparan slices en vez de mostrar la
+    /// secuencia; y la página de slices que tienen.
+    pub(crate) pads_slices: bool,
+    pads_page: usize,
     /// La página de scenes en esos botones, con A o B apretado.
     pub(crate) surface_scenes: usize,
     /// El tramo de la secuencia que muestran sus pads (ver `step_pads_from`).
@@ -1127,6 +1131,8 @@ impl Default for Gui {
             page_focus: false,
             surface_at: (0, 0),
             surface_slices: 0,
+            pads_slices: false,
+            pads_page: 0,
             surface_scenes: 0,
             surface_step: 0,
             surface_seen: Default::default(),
@@ -3438,11 +3444,17 @@ impl TeletrackUi {
     /// La luz de cada botón: encendido donde hay un slice, latiendo el que
     /// suena. Sin slices, el primero es el sample entero.
     pub(crate) fn slice_lights(&self, n: usize) -> Vec<tele_ui::PadLight> {
+        let first = self.slice_page(n).1 * n;
+        self.slices_lit(first, n)
+    }
+
+    /// Las luces de `n` slices de la pista elegida, desde `first`.
+    fn slices_lit(&self, first: usize, n: usize) -> Vec<tele_ui::PadLight> {
         use tele_ui::PadLight;
-        let (count, page) = self.slice_page(n);
+        let count = self.slice_page(n).0;
         let (slices, at) = (self.cur_slices(), self.playing_at(self.track));
-        (0..n)
-            .map(|i| match slices.get(page * n + i).filter(|_| count > 0) {
+        (first..first + n)
+            .map(|i| match slices.get(i).filter(|_| count > 0) {
                 Some(s) if at.is_some_and(|at| at >= s.0 && at < s.1) => PadLight::Playing,
                 Some(_) => PadLight::On,
                 None if count == 0 && i == 0 && !is_midi(self.track) && self.slot().is_some() => if at.is_some() { PadLight::Playing } else { PadLight::On },
@@ -3482,16 +3494,68 @@ impl TeletrackUi {
 
     /// Dispara el slice del botón `i` (el sample entero, si no tiene slices).
     pub(crate) fn fire_slice_button(&mut self, i: usize, n: usize) {
-        let (count, page) = self.slice_page(n);
-        let slice = page * n + i;
+        self.fire_slice_at(self.slice_page(n).1 * n + i);
+    }
+
+    /// Dispara el slice `slice` (desde 0) de la pista elegida.
+    fn fire_slice_at(&mut self, slice: usize) {
+        let count = self.slice_page(1).0;
         if is_midi(self.track) || self.slot().is_none() {
             return;
         }
         if slice < count {
             self.fire_slice(self.track, slice as u8 + 1);
-        } else if count == 0 && i == 0 {
+        } else if count == 0 && slice == 0 {
             self.fire_slice(self.track, 0);
         }
+    }
+
+    /// La página de slices de los pads, sin salirse de las que hay.
+    fn pads_page(&self, per: usize) -> usize {
+        self.gui.pads_page.min(self.slice_page(1).0.saturating_sub(1) / per)
+    }
+
+    /// Los pads como slices: los de la pista elegida, en azul (en verde el que
+    /// suena); la última fila, las ocho pistas de audio para pasar de una a
+    /// otra: fuerte la elegida, latiendo las que suenan.
+    pub(crate) fn slice_pads(&self, cols: usize, rows: usize) -> Vec<tele_ui::SurfacePad> {
+        use tele_ui::{PadLight, SurfacePad};
+        const BLUE: u8 = 7;
+        const GREEN: u8 = 4;
+        const WHITE: u8 = 11;
+        let per = tele_ui::steps::block_len(cols, rows);
+        let mut pads: Vec<SurfacePad> = self
+            .slices_lit(self.pads_page(per) * per, per)
+            .into_iter()
+            .map(|light| if light == PadLight::Playing { SurfacePad { color: GREEN, light: PadLight::On } } else { SurfacePad { color: BLUE, light } })
+            .collect();
+        pads.extend((0..cols).map(|t| {
+            let light = match t {
+                _ if t >= TRACKS => PadLight::Off,
+                _ if t == self.track => PadLight::On,
+                _ if self.playing_at(t).is_some() => PadLight::Playing,
+                _ if self.track_slot(t).is_some() => PadLight::Dim,
+                _ => PadLight::Off,
+            };
+            SurfacePad { color: WHITE, light }
+        }));
+        pads
+    }
+
+    pub(crate) fn press_slice_pad(&mut self, col: usize, row: usize, cols: usize, rows: usize) {
+        let per = tele_ui::steps::block_len(cols, rows);
+        if row + 1 < rows {
+            self.fire_slice_at(self.pads_page(per) * per + row * cols + col);
+        } else if col < TRACKS {
+            self.select_track(col);
+            self.gui.pads_page = 0;
+        }
+    }
+
+    pub(crate) fn scroll_slice_pads(&mut self, by: i32, cols: usize, rows: usize) {
+        let per = tele_ui::steps::block_len(cols, rows);
+        let last = self.slice_page(1).0.saturating_sub(1) / per;
+        self.gui.pads_page = (self.pads_page(per) as i32 + by).clamp(0, last as i32) as usize;
     }
 
     fn fire_or_stop(&mut self, slice: u8) {
@@ -10141,6 +10205,51 @@ mod tile_slice_tests {
         assert_eq!((levels.len(), levels[5], levels[TRACKS + 1], ui.track), (ALL_TRACKS, 40, 90, 0));
         let tracks = &ui.part().tracks;
         assert_eq!((tracks[5].params[Param::Vol as usize], tracks[TRACKS + 1].params[Param::Vel as usize]), (40, 90));
+    }
+
+    #[test]
+    fn the_pads_can_fire_the_slices_and_go_from_track_to_track() {
+        use tele_ui::{MachineUi, PadLight};
+        let (mut rt, mut ui) = crate::new(Arc::new(teleplug::Registry::default()));
+        tele_ui::MachineUi::audio_ready(&mut ui, 48_000.0, 256);
+        rt.prepare(48_000.0, 256);
+        ui.gui.active = true;
+        ui.gui_drop(&tests::wav("surface-slice-pads.wav", 48_000));
+        let slot = ui.slot().unwrap();
+        ui.set_slices(slot, slices::grid(40));
+        assert!(!ui.surface_mode_on());
+        ui.surface_next_mode();
+        let pads = ui.surface_steps(8, 5);
+        assert!(ui.surface_mode_on() && pads.len() == 40 && pads[..32].iter().all(|p| (p.color, p.light) == (7, PadLight::On)));
+        assert_eq!((pads[32].light, pads[33].light), (PadLight::On, PadLight::Off));
+        let mut run = || {
+            for _ in 0..2 {
+                let t = Transport { sample_rate: 48_000.0, tempo: 120.0, playing: false, beat: 0.0, beats_per_frame: 0.0 };
+                let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+                rt.process(&mut ProcessContext { audio_in: tele_core::AudioIn::NONE, transport: &t, out_l: &mut l, out_r: &mut r, midi_in: &[], midi_out: &mut MidiBuffer::default() });
+            }
+        };
+        // Segunda fila, tercer pad: el slice 11. No toca la secuencia.
+        let before = ui.trig(0, 10).on;
+        ui.surface_steps_pad(2, 1, 8, 5);
+        run();
+        assert_eq!((ui.shared.playing_slice[0].load(Ordering::Relaxed), ui.trig(0, 10).on), (11, before));
+        assert_eq!(ui.surface_steps(8, 5)[10].color, 4, "el que suena, en verde");
+        // Más abajo, los ocho que faltan.
+        ui.surface_steps_scroll(0, 1, 8, 5);
+        ui.surface_steps_scroll(0, 1, 8, 5);
+        assert_eq!(ui.surface_steps(8, 5).iter().take(32).filter(|p| p.light == PadLight::On).count(), 8);
+        ui.surface_steps_pad(7, 0, 8, 5);
+        run();
+        assert_eq!(ui.shared.playing_slice[0].load(Ordering::Relaxed), 40);
+        // La última fila elige la pista; en una sin sample no hay qué disparar.
+        ui.surface_steps_pad(3, 4, 8, 5);
+        assert_eq!(ui.track, 3);
+        assert!(ui.surface_steps(8, 5)[..32].iter().all(|p| p.light == PadLight::Off));
+        ui.surface_steps_pad(0, 0, 8, 5);
+        ui.surface_next_mode();
+        ui.surface_steps_pad(0, 0, 8, 5);
+        assert!(ui.trig(3, 0).on, "y de vuelta, la secuencia");
     }
 
     #[test]
